@@ -164,8 +164,21 @@
         padding: 0 !important;
       }
       #modal-batch-badges .modal-header,
-      #modal-batch-badges .modal-footer {
+      #modal-batch-badges .modal-footer,
+      #modal-stage-rollcall .modal-header,
+      #modal-stage-rollcall .modal-footer {
         display: none !important;
+      }
+      #modal-stage-rollcall, #modal-stage-rollcall * {
+        visibility: visible !important;
+      }
+      #modal-stage-rollcall {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100vw !important;
+        background: white !important;
+        padding: 0 !important;
       }
     }
   </style>
@@ -816,7 +829,15 @@
               <h2 class="font-headline-md text-2xl font-bold text-slate-900">Cultural Tracks &amp; Competitions Manager</h2>
               <p class="text-sm text-slate-500 mt-0.5">Configure schedules, maximum capacity, venues, and competition guidelines</p>
             </div>
-            <div class="flex items-center gap-2.5">
+            <div class="flex items-center gap-2.5 flex-wrap">
+              <button id="btn-open-bulk-events-modal" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold text-sm border border-amber-200 transition-all shadow-sm cursor-pointer" type="button" title="Bulk Import Programmes from CSV">
+                <span class="material-symbols-outlined text-[19px] text-amber-700">upload_file</span>
+                <span>Bulk CSV Import</span>
+              </button>
+              <button id="btn-events-open-rollcall" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-semibold text-sm border border-indigo-200 transition-all shadow-sm cursor-pointer" type="button" title="Print Programme Stage Roll-Call Attendance Sheet">
+                <span class="material-symbols-outlined text-[19px] text-indigo-700">fact_check</span>
+                <span>Stage Roll-Call</span>
+              </button>
               <button id="btn-open-categories-modal" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm border border-slate-300 transition-all shadow-sm cursor-pointer" type="button" title="Manage Festival Categories & Sections">
                 <span class="material-symbols-outlined text-[19px] text-red-600">category</span>
                 <span>Manage Categories</span>
@@ -825,6 +846,15 @@
                 <span class="material-symbols-outlined text-[20px]">add_circle</span>
                 <span>Add New Programme</span>
               </button>
+            </div>
+          </div>
+
+          <!-- Venue / Time Collision Alert -->
+          <div id="events-collision-alert" class="hidden p-4 rounded-xl bg-amber-50 border border-amber-300 text-amber-950 flex items-start gap-3 shadow-xs">
+            <span class="material-symbols-outlined text-amber-700 text-[22px] shrink-0 mt-0.5">warning</span>
+            <div class="text-xs space-y-1 flex-1">
+              <div class="font-bold text-sm">Stage Schedule Overlap Detected</div>
+              <ul id="events-collision-list" class="list-disc pl-4 space-y-0.5 text-amber-900"></ul>
             </div>
           </div>
 
@@ -886,7 +916,11 @@
               <p class="text-sm text-slate-500 mt-1">Live performance timing, backstage green room queue, emergency schedule delay cascade, and AV cue sheets.</p>
             </div>
             
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <a href="kiosk.html" target="_blank" id="btn-open-stage-kiosk" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white font-bold text-xs shadow-sm transition-all flex items-center gap-1.5">
+                <span class="material-symbols-outlined text-[18px] text-amber-400">tv</span>
+                <span>Auditorium Kiosk Display</span>
+              </a>
               <button type="button" id="btn-open-stage-video-modal" class="px-3.5 py-2 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-bold text-xs shadow-sm transition-all flex items-center gap-1.5">
                 <span class="material-symbols-outlined text-[18px]">smart_display</span>
                 <span>Edit Broadcast Video (Drive Link)</span>
@@ -1260,6 +1294,14 @@
                 <span class="material-symbols-outlined text-[18px]">open_in_new</span>
                 <span>Open Leader Portal</span>
               </a>
+              <button type="button" id="btn-auto-chest-numbers" class="px-4 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer" title="Generate clean category-prefixed chest numbers for students without standardized chest codes">
+                <span class="material-symbols-outlined text-[18px]">confirmation_number</span>
+                <span>Auto Chest Nos.</span>
+              </button>
+              <button type="button" id="btn-leaders-print-chest-cards" class="px-4 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer" title="Print Chest Number Cards & QR Badges for all Delegation Students">
+                <span class="material-symbols-outlined text-[18px]">badge</span>
+                <span>Print Chest Cards</span>
+              </button>
               <button type="button" id="btn-open-team-leader-add-programme" onclick="window.openAddProgrammeModal()" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs flex items-center gap-2 shadow-sm transition-all active:scale-[0.98]">
                 <span class="material-symbols-outlined text-[18px]">add_circle</span>
                 <span>+ Add Programme</span>
@@ -1597,8 +1639,8 @@
             <div class="w-16 h-16 rounded-2xl bg-red-50 text-red-600 flex items-center justify-center mx-auto mb-4 border border-red-200 shadow-sm">
               <span class="material-symbols-outlined text-[32px]">qr_code_scanner</span>
             </div>
-            <h3 class="font-headline-sm text-2xl font-bold text-slate-900">Gate Ticket Verification</h3>
-            <p class="text-sm text-slate-500 mt-1 mb-6">Enter attendee ticket code (e.g., <strong>ALM-XXXX</strong>)</p>
+            <h3 class="font-headline-sm text-2xl font-bold text-slate-900">Gate Ticket &amp; Student Chest Verification</h3>
+            <p class="text-sm text-slate-500 mt-1 mb-6">Enter attendee ticket (<strong>ALM-XXXX</strong>) or Delegation Student chest/code (<strong>STU-101</strong>)</p>
 
             <!-- Quick Action Toolbar: Live Camera Scanner & Batch Badges -->
             <div class="flex flex-wrap items-center justify-center gap-3 mb-6">
@@ -1609,7 +1651,12 @@
 
               <button type="button" id="btn-open-batch-badges" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-sm border border-slate-300 flex items-center gap-1.5 transition-all">
                 <span class="material-symbols-outlined text-[18px]">badge</span>
-                <span>Batch Print Badges</span>
+                <span>Badges &amp; Chest Cards</span>
+              </button>
+
+              <button type="button" id="btn-open-stage-rollcall" class="px-4 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 font-bold text-sm border border-indigo-200 flex items-center gap-1.5 transition-all cursor-pointer">
+                <span class="material-symbols-outlined text-[18px]">fact_check</span>
+                <span>Stage Roll-Call Sheet</span>
               </button>
 
               <!-- Access Zone Selector -->
@@ -1626,7 +1673,7 @@
             </div>
 
             <form id="checkin-search-form" class="flex gap-2 max-w-md mx-auto">
-              <input type="text" id="checkin-ticket-input" class="flex-1 h-12 px-4 bg-slate-50 border-2 border-slate-200 rounded-xl text-center uppercase tracking-wider font-bold text-lg text-slate-900 focus:outline-none focus:border-red-500 focus:bg-white" placeholder="ALM-XXXX" maxlength="24" required autofocus/>
+              <input type="text" id="checkin-ticket-input" class="flex-1 h-12 px-4 bg-slate-50 border-2 border-slate-200 rounded-xl text-center uppercase tracking-wider font-bold text-lg text-slate-900 focus:outline-none focus:border-red-500 focus:bg-white" placeholder="ALM-XXXX or STU-101" maxlength="40" required autofocus/>
               <button type="submit" class="px-6 h-12 bg-red-600 hover:bg-red-700 text-white font-bold rounded-xl shadow-md transition-all flex items-center gap-1.5">
                 <span class="material-symbols-outlined text-[20px]">search</span>
                 <span>Verify</span>
@@ -2189,6 +2236,10 @@
                   <span class="material-symbols-outlined text-[16px]">link</span>
                   <span>Copy Direct Login Link</span>
                 </button>
+                <a id="btn-whatsapp-generated-judge" href="#" target="_blank" rel="noopener" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm">
+                  <span class="material-symbols-outlined text-[16px]">share</span>
+                  <span>WhatsApp</span>
+                </a>
                 <a id="judge-generated-open-link" href="judge.html" target="_blank" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-black text-white font-bold text-xs flex items-center gap-1.5 shadow-sm">
                   <span class="material-symbols-outlined text-[16px]">open_in_new</span>
                   <span>Test Portal</span>
@@ -2240,6 +2291,31 @@
             </div>
           </div>
 
+          <!-- Multi-Judge Consensus & Push to Official Podium -->
+          <div id="judgments-consensus-card" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
+              <div>
+                <h3 class="font-headline-sm text-base font-bold text-slate-900 flex items-center gap-2">
+                  <span class="material-symbols-outlined text-amber-600">leaderboard</span>
+                  <span>Multi-Judge Consensus &amp; Direct Podium Publisher</span>
+                </h3>
+                <p class="text-xs text-slate-500">Aggregates scores across all assigned judges for a Fest, detects ties, and pushes the Top 3 directly to Official Results.</p>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <select id="consensus-fest-select" class="h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-600">
+                  <option value="">Select Fest to Aggregate...</option>
+                </select>
+                <button type="button" id="btn-push-consensus-podium" class="h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50" disabled>
+                  <span class="material-symbols-outlined text-[16px]">award_star</span>
+                  <span>Push Top 3 to Podium</span>
+                </button>
+              </div>
+            </div>
+            <div id="consensus-standings-body" class="p-5 text-xs text-slate-500">
+              Select a Fest with judge scoring grid submissions to inspect combined rankings.
+            </div>
+          </div>
+
           <!-- Live Judgment & Rules Review Panel -->
           <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -2280,10 +2356,16 @@
               <h2 class="font-headline-md text-2xl font-bold text-slate-900">Competition Results &amp; Podium Publisher</h2>
               <p class="text-sm text-slate-500 mt-0.5">Directly pick or enter 1st, 2nd, and 3rd place winners (or auto-fill from Jury Scoring) to publish on the website.</p>
             </div>
-            <button type="button" onclick="window.switchTab('scoring')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer shrink-0">
-              <span class="material-symbols-outlined text-[16px]">gavel</span>
-              <span>Back to Jury Scoring</span>
-            </button>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" id="btn-bulk-print-certificates" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition-colors cursor-pointer">
+                <span class="material-symbols-outlined text-[16px]">workspace_premium</span>
+                <span>Print All Winner Certificates</span>
+              </button>
+              <button type="button" onclick="window.switchTab('scoring')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer shrink-0">
+                <span class="material-symbols-outlined text-[16px]">gavel</span>
+                <span>Back to Jury Scoring</span>
+              </button>
+            </div>
           </div>
 
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-space-lg">
@@ -2380,7 +2462,11 @@
               <p class="text-sm text-slate-500 mt-1">Institutional championship points calculation, automated medal tables, and 1-click comprehensive exports.</p>
             </div>
             
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-2 flex-wrap">
+              <a href="kiosk.html" target="_blank" class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all">
+                <span class="material-symbols-outlined text-[16px]">tv</span>
+                <span>Auditorium Kiosk</span>
+              </a>
               <button type="button" id="btn-export-trophy-report" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all">
                 <span class="material-symbols-outlined text-[16px]">print</span>
                 <span>Print Trophy Standings</span>
@@ -2490,7 +2576,7 @@
                     <span class="material-symbols-outlined text-amber-500 text-[22px]">trophy</span>
                     <span>Al Murafaqa Overall Championship Trophy</span>
                   </h4>
-                  <p class="text-xs text-slate-500 font-medium">Official Weightage: Gold (1st) = 10 Pts | Silver (2nd) = 7 Pts | Bronze (3rd) = 5 Pts</p>
+                  <p class="text-xs text-slate-500 font-medium">Per-event points configured on each track (default: 1st = 10 Pts, 2nd = 5 Pts, 3rd = 3 Pts) • Unified with Public Standings</p>
                 </div>
               </div>
 
@@ -2570,6 +2656,38 @@
 
             </div>
 
+          </div>
+
+          <!-- Division Champions, Star Contenders & Festival Progress -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div class="lg:col-span-6 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <div>
+                  <h4 class="font-headline-sm text-base font-bold text-slate-900 flex items-center gap-1.5">
+                    <span class="material-symbols-outlined text-purple-600 text-[20px]">category</span>
+                    <span>Division Championship Leaders</span>
+                  </h4>
+                  <p class="text-xs text-slate-500">Top scoring institution per section (Senior, Junior, Sub-Junior, General)</p>
+                </div>
+                <span id="analytics-completion-pill" class="px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 text-[11px] font-bold">0 / 0 Declared</span>
+              </div>
+              <div id="analytics-division-champions" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div class="col-span-full py-6 text-center text-slate-400">No division points recorded yet.</div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-6 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+              <div class="border-b border-slate-100 pb-3">
+                <h4 class="font-headline-sm text-base font-bold text-slate-900 flex items-center gap-1.5">
+                  <span class="material-symbols-outlined text-amber-500 text-[20px]">workspace_premium</span>
+                  <span>Top Individual &amp; Team Star Scorers</span>
+                </h4>
+                <p class="text-xs text-slate-500">Highest total championship points earned across declared competitions</p>
+              </div>
+              <div id="analytics-top-individuals" class="space-y-2 text-xs">
+                <div class="py-6 text-center text-slate-400">No individual laureates recorded yet.</div>
+              </div>
+            </div>
           </div>
 
         </div>
@@ -3766,17 +3884,79 @@
         <button type="button" class="btn-close-modal btn-icon text-white">&times;</button>
       </div>
 
-      <div class="p-6 max-h-[70vh] overflow-y-auto bg-slate-100">
+      <div class="px-6 py-3 bg-white border-b border-slate-200 flex flex-wrap items-center gap-2.5">
+        <select id="batch-badges-source" class="h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800">
+          <option value="all">All Passes &amp; Chest Cards</option>
+          <option value="students">Delegation Student Chest Cards</option>
+          <option value="registrations">Registration Passes Only</option>
+        </select>
+        <select id="batch-badges-filter-event" class="h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700">
+          <option value="all">All Competitions</option>
+        </select>
+        <select id="batch-badges-filter-category" class="h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700">
+          <option value="all">All Divisions</option>
+        </select>
+        <select id="batch-badges-filter-status" class="h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700">
+          <option value="all">All Statuses</option>
+          <option value="verified">Accredited / Verified Only</option>
+          <option value="checked_in">Checked-In Only</option>
+        </select>
+        <span id="batch-badges-count" class="text-xs font-bold text-slate-500 ml-auto">0 Badges</span>
+      </div>
+
+      <div class="p-6 max-h-[65vh] overflow-y-auto bg-slate-100">
         <div id="batch-badges-container" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
           <!-- Populated dynamically -->
         </div>
       </div>
 
       <div class="modal-footer p-4 bg-white flex items-center justify-between">
-        <span class="text-xs text-slate-500">Prints standard A4 badge sheets with lanyard cut guides</span>
+        <span class="text-xs text-slate-500">Prints standard A4 badge &amp; chest card sheets with QR codes</span>
         <button type="button" id="btn-trigger-print-badges" class="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-md">
           <span class="material-symbols-outlined text-[16px]">print</span>
-          <span>Print All Badges</span>
+          <span>Print All Cards</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: PROGRAMME STAGE ROLL-CALL & STEWARD SIGN-IN SHEET ================= -->
+  <div id="modal-stage-rollcall" class="modal-backdrop">
+    <div class="modal-box max-w-5xl bg-white p-0 overflow-hidden shadow-2xl">
+      <div class="modal-header bg-slate-900 text-white p-4 flex items-center justify-between">
+        <h3 class="flex items-center gap-2 text-white font-bold text-base">
+          <span class="material-symbols-outlined text-amber-400">fact_check</span>
+          <span>Stage Roll-Call &amp; Steward Sign-In Sheet</span>
+        </h3>
+        <button type="button" class="btn-close-modal btn-icon text-white">&times;</button>
+      </div>
+
+      <div class="modal-header px-6 py-3 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center gap-3 text-xs">
+        <select id="rollcall-event-select" class="h-9 px-3 bg-white border border-slate-200 rounded-xl font-bold text-slate-800 min-w-[240px]">
+          <option value="">Select Competition Programme...</option>
+        </select>
+        <select id="rollcall-gate-filter" class="h-9 px-3 bg-white border border-slate-200 rounded-xl font-semibold text-slate-700">
+          <option value="all">All Participants</option>
+          <option value="checked_in">Gate Admitted Only</option>
+          <option value="pending">Pending Gate Ingress</option>
+        </select>
+        <span id="rollcall-summary-pill" class="ml-auto px-3 py-1 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 font-bold">
+          0 Participants
+        </span>
+      </div>
+
+      <div id="stage-rollcall-table-container" class="p-6 max-h-[65vh] overflow-y-auto bg-white">
+        <div class="py-10 text-center text-xs text-slate-400">Select a programme above to generate the backstage roll-call sheet.</div>
+      </div>
+
+      <div class="modal-footer p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2 flex-wrap">
+        <button type="button" id="btn-download-rollcall-csv" class="px-4 py-2 rounded-xl bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 cursor-pointer">
+          <span class="material-symbols-outlined text-[16px]">download</span>
+          <span>Download CSV</span>
+        </button>
+        <button type="button" id="btn-print-stage-rollcall" class="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm cursor-pointer">
+          <span class="material-symbols-outlined text-[16px]">print</span>
+          <span>Print Stage Roll-Call Sheet</span>
         </button>
       </div>
     </div>
@@ -4137,6 +4317,59 @@
             <span>Publish to Public</span>
           </button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: BULK CSV EVENTS IMPORT ================= -->
+  <div id="modal-bulk-import-events" class="modal-backdrop">
+    <div class="modal-box max-w-2xl bg-white rounded-2xl p-0 overflow-hidden shadow-2xl">
+      <div class="modal-header bg-slate-900 text-white p-4 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <span class="material-symbols-outlined text-amber-400">upload_file</span>
+          <h3 class="text-white font-bold text-base">Bulk Import Competition Programmes (CSV)</h3>
+        </div>
+        <button type="button" class="btn-close-modal btn-icon text-white">&times;</button>
+      </div>
+      <div class="p-6 space-y-4 text-xs">
+        <div class="p-3 bg-amber-50 border border-amber-200 rounded-xl text-amber-900 space-y-1">
+          <div class="font-bold">CSV Format (Header Optional):</div>
+          <code class="block font-mono text-[11px] bg-white px-2.5 py-1.5 rounded border border-amber-200 overflow-x-auto">code,title,category,day_number,time_slot,venue,participation_type,team_size_min,team_size_max,max_capacity,points_first,points_second,points_third</code>
+        </div>
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <input type="file" id="bulk-events-csv-file" accept=".csv,text/csv" class="text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-slate-100 file:text-slate-700 file:font-bold"/>
+          <button type="button" id="btn-fill-sample-events-csv" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer">Load Sample Rows</button>
+        </div>
+        <textarea id="bulk-events-csv-text" rows="7" class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl font-mono text-[11px] text-slate-900 focus:outline-none focus:border-red-500" placeholder="SNR-101,Arabic Elocution,Senior,1,10:00 AM - 12:00 PM,Grand Andalusian Dome,individual,1,1,40,10,5,3"></textarea>
+        <div id="bulk-events-preview-status" class="text-[11px] text-slate-500 font-semibold">Paste CSV rows or select a .csv file above.</div>
+      </div>
+      <div class="modal-footer p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-end gap-2">
+        <button type="button" class="btn-close-modal btn-secondary">Cancel</button>
+        <button type="button" id="btn-run-bulk-events-import" class="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm cursor-pointer">
+          <span class="material-symbols-outlined text-[16px]">cloud_upload</span>
+          <span>Import Programmes</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: BULK PRINT WINNER CERTIFICATES ================= -->
+  <div id="modal-bulk-certificates" class="modal-backdrop">
+    <div class="modal-box max-w-5xl bg-white p-0 overflow-hidden shadow-2xl">
+      <div class="modal-header bg-slate-900 text-white p-4 flex items-center justify-between">
+        <h3 class="flex items-center gap-2 text-white font-bold text-base">
+          <span class="material-symbols-outlined text-amber-400">workspace_premium</span>
+          <span>Bulk Podium Merit Certificates</span>
+        </h3>
+        <button type="button" class="btn-close-modal btn-icon text-white">&times;</button>
+      </div>
+      <div class="p-6 max-h-[72vh] overflow-y-auto bg-amber-50/30 space-y-6" id="bulk-certificates-container"></div>
+      <div class="modal-footer p-4 bg-white border-t border-slate-200 flex items-center justify-between">
+        <span id="bulk-certificates-count" class="text-xs font-semibold text-slate-500">0 certificates ready</span>
+        <button type="button" id="btn-trigger-bulk-print-certs" class="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-black text-white font-bold text-xs flex items-center gap-1.5 shadow-sm cursor-pointer">
+          <span class="material-symbols-outlined text-[16px]">print</span>
+          <span>Print All Certificates</span>
+        </button>
       </div>
     </div>
   </div>

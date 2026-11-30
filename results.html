@@ -365,19 +365,30 @@
 
     <!-- Overall Team Championship Standings Card -->
     <div id="team-standings-section" class="w-full bg-white/90 backdrop-blur-md rounded-3xl p-5 sm:p-6 border border-neutral-200/90 shadow-sm flex flex-col gap-4">
-      <div class="flex items-center justify-between pb-3 border-b border-neutral-200/70">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-neutral-200/70">
         <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-800 flex items-center justify-center">
+          <div class="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-800 flex items-center justify-center shrink-0">
             <span class="material-symbols-outlined text-[20px]">military_tech</span>
           </div>
           <div>
-            <h3 class="font-headline text-base sm:text-lg font-bold text-neutral-900 leading-none">Overall Team Standings</h3>
-            <span class="font-body text-[11px] text-neutral-500">Points tally derived from certified podium positions (1st: 5 pts, 2nd: 3 pts, 3rd: 1 pt)</span>
+            <h3 class="font-headline text-base sm:text-lg font-bold text-neutral-900 leading-none">Championship &amp; Division Standings</h3>
+            <span class="font-body text-[11px] text-neutral-500">Unified scoring using each programme's official weightage (default 1st: 10, 2nd: 5, 3rd: 3 pts)</span>
           </div>
         </div>
-        <span id="standings-status-badge" class="text-[10px] font-extrabold uppercase tracking-wider text-fest-red bg-fest-red/10 border border-fest-red/20 px-2.5 py-1 rounded-lg">
-          Live Tally
-        </span>
+        <div class="flex flex-wrap items-center gap-2">
+          <div id="standings-view-tabs" class="inline-flex items-center gap-1 p-1 rounded-xl bg-neutral-100 border border-neutral-200 text-xs">
+            <button type="button" data-standings-view="overall" class="standings-view-btn px-2.5 py-1 rounded-lg font-bold bg-fest-red text-white shadow-xs cursor-pointer">Overall</button>
+            <button type="button" data-standings-view="divisions" class="standings-view-btn px-2.5 py-1 rounded-lg font-bold text-neutral-600 hover:text-neutral-900 cursor-pointer">Divisions</button>
+            <button type="button" data-standings-view="individuals" class="standings-view-btn px-2.5 py-1 rounded-lg font-bold text-neutral-600 hover:text-neutral-900 cursor-pointer">Top Scorers</button>
+          </div>
+          <button type="button" id="btn-print-results" onclick="window.print()" class="px-2.5 py-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer">
+            <span class="material-symbols-outlined text-[14px]">print</span>
+            <span>Print</span>
+          </button>
+          <span id="standings-status-badge" class="text-[10px] font-extrabold uppercase tracking-wider text-fest-red bg-fest-red/10 border border-fest-red/20 px-2.5 py-1 rounded-lg">
+            Live Tally
+          </span>
+        </div>
       </div>
 
       <!-- Leaderboard Cards Container -->
@@ -502,7 +513,12 @@
 
   <!-- Scripts: Supabase Integration & UI Logic -->
   <script type="module">
-    import { db, getSupabaseClient, evaluateFestLiveStatus } from './supabase-config.js';
+    import {
+      db,
+      getSupabaseClient,
+      evaluateFestLiveStatus,
+      computeChampionshipStandings
+    } from './supabase-config.js';
 
     function applyResultsLiveStatus(settings) {
       const status = evaluateFestLiveStatus(settings?.fest_dates || []);
@@ -537,8 +553,22 @@
     // Results State
     let cachedWinnersList = [];
     let cachedEventsMap = {};
+    let publishedJudgmentFestIds = new Set();
     let activeResultCategory = 'ALL';
+    let activeEventFilter = new URLSearchParams(window.location.search).get('event') || '';
+    let standingsView = 'overall';
     let resultSearchQuery = '';
+
+    document.querySelectorAll('.standings-view-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        standingsView = btn.getAttribute('data-standings-view') || 'overall';
+        document.querySelectorAll('.standings-view-btn').forEach((b) => {
+          b.className = 'standings-view-btn px-2.5 py-1 rounded-lg font-bold text-neutral-600 hover:text-neutral-900 cursor-pointer';
+        });
+        btn.className = 'standings-view-btn px-2.5 py-1 rounded-lg font-bold bg-fest-red text-white shadow-xs cursor-pointer';
+        renderTeamStandings();
+      });
+    });
 
     function escapeHtml(str) {
       if (!str) return '';
@@ -550,38 +580,67 @@
         .replace(/'/g, '&#39;');
     }
 
-    // Calculate & Render Team Standings
+    // Calculate & Render Unified Team / Division / Individual Standings
     function renderTeamStandings() {
       const container = document.getElementById('team-standings-grid');
       if (!container) return;
 
-      // Points system: 1st Place = 5, 2nd Place = 3, 3rd Place = 1
-      const teamPoints = {};
+      const standings = computeChampionshipStandings(cachedWinnersList, Object.values(cachedEventsMap), { publishedOnly: true });
 
-      cachedWinnersList.forEach(w => {
-        const teamName = (w.college_name || 'Independent').trim();
-        if (!teamPoints[teamName]) {
-          teamPoints[teamName] = { name: teamName, points: 0, gold: 0, silver: 0, bronze: 0 };
+      if (standingsView === 'divisions') {
+        const divEntries = Object.entries(standings.divisions || {});
+        if (divEntries.length === 0) {
+          container.innerHTML = `<div class="col-span-full py-6 text-center text-xs text-neutral-500 font-medium">No division standings calculated yet.</div>`;
+          return;
         }
-        const pos = Number(w.position);
-        if (pos === 1) {
-          teamPoints[teamName].points += 5;
-          teamPoints[teamName].gold += 1;
-        } else if (pos === 2) {
-          teamPoints[teamName].points += 3;
-          teamPoints[teamName].silver += 1;
-        } else if (pos === 3) {
-          teamPoints[teamName].points += 1;
-          teamPoints[teamName].bronze += 1;
+        container.innerHTML = divEntries.map(([divName, leaders]) => {
+          const champ = leaders[0];
+          return `
+            <div class="p-4 rounded-2xl bg-neutral-50/80 border border-neutral-200/90 shadow-sm flex flex-col gap-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10px] font-extrabold uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-fest-red/10 text-fest-red">${escapeHtml(divName)}</span>
+                <span class="font-mono font-black text-base text-fest-red">${champ?.points || 0} <span class="text-[10px] text-neutral-500">PTS</span></span>
+              </div>
+              <div class="font-headline font-bold text-sm text-neutral-900 truncate">${escapeHtml(champ?.institution || 'TBA')}</div>
+              <div class="space-y-1 text-[11px] text-neutral-600 border-t border-neutral-200/70 pt-2">
+                ${leaders.slice(0, 3).map((t, i) => `
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="truncate">#${i + 1} ${escapeHtml(t.institution)}</span>
+                    <span class="font-mono font-bold text-neutral-800 shrink-0">${t.points} pts</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          `;
+        }).join('');
+        return;
+      }
+
+      if (standingsView === 'individuals') {
+        const tops = standings.topIndividuals || [];
+        if (tops.length === 0) {
+          container.innerHTML = `<div class="col-span-full py-6 text-center text-xs text-neutral-500 font-medium">No individual contenders scored yet.</div>`;
+          return;
         }
-      });
+        container.innerHTML = tops.slice(0, 6).map((person, idx) => `
+          <div class="p-4 rounded-2xl bg-neutral-50/80 border border-neutral-200/90 shadow-sm flex flex-col justify-between gap-2">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-extrabold uppercase px-2.5 py-0.5 rounded-full ${idx === 0 ? 'bg-amber-400 text-amber-950' : 'bg-neutral-200 text-neutral-700'}">#${idx + 1} Performer</span>
+              <span class="font-headline text-lg font-black text-fest-red">${person.points} <span class="text-[10px] text-neutral-500">PTS</span></span>
+            </div>
+            <div>
+              <h4 class="font-headline text-sm font-bold text-neutral-900 truncate">${escapeHtml(person.name)}</h4>
+              <p class="text-[11px] text-neutral-500 truncate">${escapeHtml(person.institution)}</p>
+              <div class="flex items-center gap-3 mt-1 text-[11px] font-bold text-neutral-600">
+                <span>🥇 ${person.first}</span><span>🥈 ${person.second}</span><span>🥉 ${person.third}</span>
+              </div>
+            </div>
+          </div>
+        `).join('');
+        return;
+      }
 
-      const sortedTeams = Object.values(teamPoints).sort((a, b) => {
-        if (b.points !== a.points) return b.points - a.points;
-        if (b.gold !== a.gold) return b.gold - a.gold;
-        return b.silver - a.silver;
-      });
-
+      const sortedTeams = standings.teams || [];
       if (sortedTeams.length === 0) {
         container.innerHTML = `
           <div class="col-span-full py-6 text-center text-xs text-neutral-500 font-medium">
@@ -592,13 +651,13 @@
       }
 
       const rankBadges = [
-        { label: '1st Leader', color: 'from-amber-400 to-amber-600', text: 'text-amber-950', ring: 'ring-amber-400/50' },
-        { label: '2nd Place', color: 'from-slate-300 to-slate-400', text: 'text-slate-900', ring: 'ring-slate-300/50' },
-        { label: '3rd Place', color: 'from-orange-300 to-amber-700', text: 'text-orange-950', ring: 'ring-orange-400/50' }
+        { label: '1st Leader', color: 'from-amber-400 to-amber-600', text: 'text-amber-950' },
+        { label: '2nd Place', color: 'from-slate-300 to-slate-400', text: 'text-slate-900' },
+        { label: '3rd Place', color: 'from-orange-300 to-amber-700', text: 'text-orange-950' }
       ];
 
       container.innerHTML = sortedTeams.map((team, idx) => {
-        const badge = rankBadges[idx] || { label: `#${idx + 1}`, color: 'from-neutral-200 to-neutral-300', text: 'text-neutral-800', ring: 'ring-neutral-200' };
+        const badge = rankBadges[idx] || { label: `#${idx + 1}`, color: 'from-neutral-200 to-neutral-300', text: 'text-neutral-800' };
         return `
           <div class="p-4 rounded-2xl bg-neutral-50/80 border border-neutral-200/90 shadow-sm flex flex-col justify-between gap-3 hover:border-fest-orange/40 transition-all">
             <div class="flex items-center justify-between">
@@ -609,13 +668,12 @@
                 ${team.points} <span class="text-xs font-bold text-neutral-500 uppercase">PTS</span>
               </span>
             </div>
-            
             <div>
-              <h4 class="font-headline text-sm sm:text-base font-bold text-neutral-900 truncate">${escapeHtml(team.name)}</h4>
+              <h4 class="font-headline text-sm sm:text-base font-bold text-neutral-900 truncate">${escapeHtml(team.institution)}</h4>
               <div class="flex items-center gap-3 mt-1.5 text-[11px] font-bold text-neutral-600">
-                <span class="flex items-center gap-1 text-amber-700"><span>🥇</span>${team.gold}</span>
-                <span class="flex items-center gap-1 text-slate-700"><span>🥈</span>${team.silver}</span>
-                <span class="flex items-center gap-1 text-orange-800"><span>🥉</span>${team.bronze}</span>
+                <span class="flex items-center gap-1 text-amber-700"><span>🥇</span>${team.first}</span>
+                <span class="flex items-center gap-1 text-slate-700"><span>🥈</span>${team.second}</span>
+                <span class="flex items-center gap-1 text-orange-800"><span>🥉</span>${team.third}</span>
               </div>
             </div>
           </div>
@@ -637,6 +695,11 @@
       });
 
       let eventIds = Object.keys(byEvent);
+
+      // Filter by explicit ?event= URL param if provided
+      if (activeEventFilter && eventIds.includes(activeEventFilter)) {
+        eventIds = [activeEventFilter];
+      }
 
       // Filter by Category
       if (activeResultCategory && activeResultCategory !== 'ALL') {
@@ -687,6 +750,11 @@
         const eventTitle = evt?.title || winners[0]?.events?.title || 'Competition Event';
         const eventCategory = evt?.category || winners[0]?.events?.category || 'General';
         const eventCode = evt?.code || evt?.event_code || '';
+        const p1 = Number(evt?.points_first ?? winners[0]?.events?.points_first ?? 10);
+        const p2 = Number(evt?.points_second ?? winners[0]?.events?.points_second ?? 5);
+        const p3 = Number(evt?.points_third ?? winners[0]?.events?.points_third ?? 3);
+        const hasPublishedJudgment = publishedJudgmentFestIds.has(eventId);
+        const shareText = encodeURIComponent(`Al Murafaqa Results — ${eventTitle}: 1st ${winners.find((w) => Number(w.position) === 1)?.winner_name || 'TBA'}`);
 
         const w1 = winners.find(w => Number(w.position) === 1);
         const w2 = winners.find(w => Number(w.position) === 2);
@@ -723,7 +791,7 @@
                   </div>
                   <div class="flex flex-col items-end shrink-0">
                     <span class="text-[9px] font-extrabold uppercase tracking-wider text-amber-800 bg-amber-200/70 px-2 py-0.5 rounded-lg">1st Place</span>
-                    <span class="text-[9px] font-bold text-amber-900 mt-0.5">5 PTS</span>
+                    <span class="text-[9px] font-bold text-amber-900 mt-0.5">${p1} PTS</span>
                   </div>
                 </div>
               ` : ''}
@@ -742,7 +810,7 @@
                   </div>
                   <div class="flex flex-col items-end shrink-0">
                     <span class="text-[9px] font-extrabold uppercase tracking-wider text-slate-700 bg-slate-200/80 px-2 py-0.5 rounded-lg">2nd Place</span>
-                    <span class="text-[9px] font-bold text-slate-800 mt-0.5">3 PTS</span>
+                    <span class="text-[9px] font-bold text-slate-800 mt-0.5">${p2} PTS</span>
                   </div>
                 </div>
               ` : ''}
@@ -761,10 +829,24 @@
                   </div>
                   <div class="flex flex-col items-end shrink-0">
                     <span class="text-[9px] font-extrabold uppercase tracking-wider text-orange-800 bg-orange-200/70 px-2 py-0.5 rounded-lg">3rd Place</span>
-                    <span class="text-[9px] font-bold text-orange-900 mt-0.5">1 PT</span>
+                    <span class="text-[9px] font-bold text-orange-900 mt-0.5">${p3} PT${p3 === 1 ? '' : 'S'}</span>
                   </div>
                 </div>
               ` : ''}
+            </div>
+
+            <!-- Card Footer Actions -->
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-neutral-100 text-[11px]">
+              ${hasPublishedJudgment ? `
+                <a href="judgment.html?festId=${encodeURIComponent(eventId)}" class="inline-flex items-center gap-1 font-bold text-emerald-700 hover:underline">
+                  <span class="material-symbols-outlined text-[14px]">fact_check</span>
+                  <span>View Score Sheet</span>
+                </a>
+              ` : '<span class="text-neutral-400 font-medium">Jury Certified</span>'}
+              <a href="https://wa.me/?text=${shareText}" target="_blank" rel="noopener" class="inline-flex items-center gap-1 font-bold text-fest-red hover:underline">
+                <span class="material-symbols-outlined text-[14px]">share</span>
+                <span>Share</span>
+              </a>
             </div>
           </div>
         `;
@@ -777,12 +859,18 @@
       const chipsContainer = document.getElementById('results-category-chips');
 
       try {
-        const [winnersData, eventsData, settingsData, restrictions] = await Promise.all([
+        const [winnersData, eventsData, settingsData, restrictions, pubJudgments] = await Promise.all([
           db.getWinners(),
           db.getEvents(),
           db.getSettings ? db.getSettings() : null,
-          db.getRestrictions ? db.getRestrictions() : null
+          db.getRestrictions ? db.getRestrictions() : null,
+          db.getPublicFestJudgments ? db.getPublicFestJudgments() : []
         ]);
+        publishedJudgmentFestIds = new Set(
+          (Array.isArray(pubJudgments) ? pubJudgments : [])
+            .filter((j) => j && j.is_published === true && j.fest_id)
+            .map((j) => String(j.fest_id))
+        );
         if (settingsData) applyResultsLiveStatus(settingsData);
 
         if (restrictions?.score_embargo) {

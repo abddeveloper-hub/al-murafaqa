@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Auditorium Live Board • Al Murafaqa</title>
+  <meta name="description" content="Live auditorium projector board for Al Murafaqa Cultural & Literary Festival: On-Stage tracker, schedule delays, and real-time championship standings." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Outfit:wght@500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            headline: ['Outfit', 'sans-serif'],
+            body: ['Plus Jakarta Sans', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace']
+          },
+          colors: {
+            fest: {
+              maroon: '#4B0A1F',
+              maroonDark: '#16050B',
+              gold: '#D4AF37',
+              cream: '#FAF8F5'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    @keyframes tickerSlide {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-50%); }
+    }
+    .kiosk-ticker-track {
+      display: inline-flex;
+      white-space: nowrap;
+      animation: tickerSlide 32s linear infinite;
+    }
+    .kiosk-ticker-track:hover {
+      animation-play-state: paused;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-[#16050B] via-[#260712] to-[#110308] text-white font-body antialiased overflow-x-clip selection:bg-[#D4AF37] selection:text-[#16050B]">
+  <!-- Ambient radial glow -->
+  <div class="pointer-events-none fixed inset-0 overflow-hidden z-0">
+    <div class="absolute -top-40 -left-40 w-[520px] h-[520px] rounded-full bg-[#4B0A1F]/40 blur-3xl"></div>
+    <div class="absolute bottom-0 -right-32 w-[460px] h-[460px] rounded-full bg-[#D4AF37]/10 blur-3xl"></div>
+  </div>
+
+  <div class="relative z-10 max-w-[1600px] mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 flex flex-col gap-4 sm:gap-5 min-h-screen">
+    <!-- Top Auditorium Header -->
+    <header class="rounded-2xl bg-white/5 border border-[#D4AF37]/25 backdrop-blur-xl px-4 sm:px-6 py-3.5 sm:py-4 flex flex-wrap items-center justify-between gap-3 shadow-2xl">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-[#D4AF37] to-[#9A7B1C] text-[#16050B] flex items-center justify-center font-headline font-black text-xl shadow-lg shrink-0">
+          AM
+        </div>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="font-headline font-extrabold text-lg sm:text-2xl tracking-tight text-white truncate">AL MURAFAQA • AUDITORIUM BOARD</h1>
+            <span id="kiosk-live-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/30">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              Syncing...
+            </span>
+          </div>
+          <p class="text-[11px] sm:text-xs text-white/65 truncate">Live Stage Feed, Schedule Adjustments & Real-Time Team Championship</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+        <div class="text-right px-3 py-1.5 rounded-xl bg-black/30 border border-white/10">
+          <div id="kiosk-clock" class="font-mono font-extrabold text-base sm:text-xl text-[#D4AF37] leading-none">--:--:--</div>
+          <div id="kiosk-updated" class="text-[10px] text-white/55 mt-1">Refreshing...</div>
+        </div>
+        <button id="btn-kiosk-cycle" type="button" class="px-3 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 border border-white/15 transition-all cursor-pointer">
+          Cycle: ON
+        </button>
+        <button id="btn-kiosk-refresh" type="button" class="px-3 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 border border-white/15 transition-all cursor-pointer">
+          Refresh
+        </button>
+        <button id="btn-kiosk-fullscreen" type="button" class="px-3 py-2 rounded-xl text-xs font-bold bg-[#D4AF37] text-[#16050B] hover:bg-[#e7c552] transition-all cursor-pointer shadow">
+          Fullscreen
+        </button>
+        <a href="home.html" class="px-3 py-2 rounded-xl text-xs font-bold bg-white/10 hover:bg-white/20 border border-white/15 transition-all">
+          Main Site
+        </a>
+      </div>
+    </header>
+
+    <!-- Ticker & Directives Bar -->
+    <section id="kiosk-ticker-bar" class="hidden rounded-xl bg-gradient-to-r from-[#4B0A1F] via-[#68122E] to-[#4B0A1F] border border-[#D4AF37]/40 px-4 py-2.5 overflow-hidden shadow-lg">
+      <div class="flex items-center gap-3 min-w-0">
+        <span class="shrink-0 px-2.5 py-0.5 rounded-md bg-[#D4AF37] text-[#16050B] font-extrabold text-[10px] uppercase tracking-wider">LIVE NOTICE</span>
+        <div class="flex-1 overflow-hidden min-w-0">
+          <div id="kiosk-ticker-content" class="kiosk-ticker-track text-xs sm:text-sm font-semibold text-amber-100"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Stage Directives / Restrictions Alerts -->
+    <section id="kiosk-restrictions-bar" class="hidden flex flex-wrap items-center gap-2 rounded-xl bg-rose-950/60 border border-rose-400/35 px-4 py-2.5 text-xs font-semibold text-rose-100"></section>
+
+    <!-- Primary Auditorium Dashboard Grid -->
+    <main class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 flex-1 min-w-0">
+      <!-- Left: Now On Stage + Up Next -->
+      <section class="lg:col-span-7 flex flex-col gap-4 min-w-0">
+        <div class="rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md p-4 sm:p-5 flex flex-col gap-4">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="text-[10px] font-bold uppercase tracking-[0.2em] text-[#D4AF37]">Live Venue Telemetry</span>
+              <h2 class="font-headline font-extrabold text-xl sm:text-2xl text-white">Now On Stage</h2>
+            </div>
+            <span id="kiosk-spotlight-pill" class="px-3 py-1 rounded-full text-[11px] font-bold bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/30">
+              Spotlight: Stages
+            </span>
+          </div>
+
+          <div id="kiosk-stages-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div class="col-span-full py-10 text-center text-white/60 text-sm">Loading live stage feed...</div>
+          </div>
+        </div>
+
+        <!-- Up Next Queue -->
+        <div class="rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md p-4 sm:p-5 flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-headline font-extrabold text-lg sm:text-xl text-white">Up Next & Stage Schedule</h2>
+            <a href="schedule.html" class="text-xs font-bold text-[#D4AF37] hover:underline">Full Schedule →</a>
+          </div>
+          <div id="kiosk-upnext-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="col-span-full py-6 text-center text-white/55 text-xs">Checking upcoming programmes...</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right: Live Standings + Latest Podium + Scan QR -->
+      <section class="lg:col-span-5 flex flex-col gap-4 min-w-0">
+        <!-- Team Championship Standings -->
+        <div class="rounded-2xl bg-white/5 border border-[#D4AF37]/25 backdrop-blur-md p-4 sm:p-5 flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <span class="text-[10px] font-bold uppercase tracking-[0.2em] text-[#D4AF37]">Official Tally</span>
+              <h2 class="font-headline font-extrabold text-xl sm:text-2xl text-white">Championship Standings</h2>
+            </div>
+            <a href="results.html" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-bold text-white transition-all">Details</a>
+          </div>
+          <div id="kiosk-standings-list" class="flex flex-col gap-2.5">
+            <div class="py-6 text-center text-white/55 text-xs">Loading live standings...</div>
+          </div>
+          <div id="kiosk-top-individual" class="hidden mt-1 rounded-xl bg-gradient-to-r from-[#D4AF37]/15 to-transparent border border-[#D4AF37]/30 px-3.5 py-2.5 text-xs"></div>
+        </div>
+
+        <!-- Latest Declared Results -->
+        <div class="rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md p-4 sm:p-5 flex flex-col gap-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="font-headline font-extrabold text-lg sm:text-xl text-white">Latest Podium Results</h2>
+            <span id="kiosk-results-count" class="text-[11px] font-mono font-bold text-[#D4AF37]">0 Published</span>
+          </div>
+          <div id="kiosk-latest-winners" class="flex flex-col gap-2.5">
+            <div class="py-6 text-center text-white/55 text-xs">No published podiums yet.</div>
+          </div>
+        </div>
+
+        <!-- Auditorium Audience QR -->
+        <div class="rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md p-4 flex items-center gap-4">
+          <div class="w-20 h-20 rounded-xl bg-white p-1.5 shrink-0 flex items-center justify-center overflow-hidden">
+            <img id="kiosk-qr-img" alt="Scan for Live Schedule & Results" class="w-full h-full object-contain" />
+          </div>
+          <div class="min-w-0">
+            <p class="text-[10px] font-bold uppercase tracking-widest text-[#D4AF37]">Audience Access</p>
+            <h3 class="font-headline font-bold text-base text-white">Scan for Live Schedule & Passes</h3>
+            <p class="text-xs text-white/65 mt-0.5">Open Al Murafaqa on your phone for stage alerts, delegate passes, and verified scores.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module">
+    import {
+      db,
+      evaluateFestLiveStatus,
+      computeChampionshipStandings,
+      getEventStageStatus,
+      buildQrImageUrl,
+      buildFallbackQrDataUri
+    } from './supabase-config.js';
+
+    const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+    const state = {
+      cycleEnabled: true,
+      spotlightIndex: 0,
+      spotlights: ['Stages', 'Standings', 'Results']
+    };
+
+    function updateClock() {
+      const el = document.getElementById('kiosk-clock');
+      if (el) {
+        el.textContent = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      }
+    }
+
+    function initQr() {
+      const qrEl = document.getElementById('kiosk-qr-img');
+      if (!qrEl) return;
+      const targetUrl = new URL('schedule.html', window.location.href).href;
+      qrEl.onerror = () => {
+        qrEl.onerror = null;
+        qrEl.src = buildFallbackQrDataUri('SCHEDULE');
+      };
+      qrEl.src = buildQrImageUrl(targetUrl, 160);
+    }
+
+    async function refreshBoard() {
+      try {
+        const [settings, events, stageOps, restrictions, announcements, winners] = await Promise.all([
+          db.getSettings(),
+          db.getEvents(),
+          db.getStageOps(),
+          db.getRestrictions(),
+          db.getAnnouncements(),
+          db.getWinners()
+        ]);
+
+        // Live Fest Badge
+        const liveStatus = evaluateFestLiveStatus(settings?.fest_dates || []);
+        const badgeEl = document.getElementById('kiosk-live-badge');
+        if (badgeEl) {
+          badgeEl.innerHTML = `<span class="w-2 h-2 rounded-full ${liveStatus.isLive ? 'bg-emerald-400 animate-pulse' : 'bg-amber-400'}"></span> ${esc(liveStatus.shortLabel || liveStatus.label || 'Festival Feed')}`;
+        }
+
+        // Ticker & Announcements
+        const tickerBar = document.getElementById('kiosk-ticker-bar');
+        const tickerContent = document.getElementById('kiosk-ticker-content');
+        const parts = [];
+        if (settings?.live_ticker_enabled && settings?.live_ticker_text) {
+          parts.push(settings.live_ticker_text);
+        }
+        (announcements || []).filter((a) => a.is_active !== false).slice(0, 5).forEach((a) => {
+          parts.push(`${a.urgent ? '[URGENT] ' : ''}${a.title}: ${a.content}`);
+        });
+        if (tickerBar && tickerContent) {
+          if (parts.length > 0) {
+            const joined = parts.map((p) => esc(p)).join(' &nbsp;&nbsp;•&nbsp;&nbsp; ');
+            tickerContent.innerHTML = `${joined} &nbsp;&nbsp;•&nbsp;&nbsp; ${joined}`;
+            tickerBar.classList.remove('hidden');
+          } else {
+            tickerBar.classList.add('hidden');
+          }
+        }
+
+        // Restrictions & Stage Directives
+        const restBar = document.getElementById('kiosk-restrictions-bar');
+        if (restBar) {
+          const alerts = [];
+          if (stageOps?.stage_curfew || restrictions?.curfew) alerts.push('Stage Curfew Active');
+          if (stageOps?.greenroom_restrict || restrictions?.greenroom) alerts.push('Greenroom Participants Only');
+          if (stageOps?.av_embargo || restrictions?.av_embargo) alerts.push('Photography / AV Embargo Enforced');
+          if (restrictions?.registration_freeze) alerts.push('Registrations Frozen');
+          if (stageOps?.directive_note) alerts.push(`Director Note: ${stageOps.directive_note}`);
+          if (alerts.length > 0) {
+            restBar.innerHTML = alerts.map((a) => `<span class="px-2.5 py-1 rounded-lg bg-rose-500/20 border border-rose-300/30">${esc(a)}</span>`).join('');
+            restBar.classList.remove('hidden');
+          } else {
+            restBar.classList.add('hidden');
+          }
+        }
+
+        // Stages Grid
+        const stagesGrid = document.getElementById('kiosk-stages-grid');
+        const stageList = Array.isArray(stageOps?.stages) ? stageOps.stages : [];
+        if (stagesGrid) {
+          if (stageList.length === 0) {
+            const activeEvts = (events || []).filter((e) => ['ongoing', 'upcoming', 'open'].includes((e.status || '').toLowerCase())).slice(0, 4);
+            if (activeEvts.length === 0) {
+              stagesGrid.innerHTML = `<div class="col-span-full py-8 text-center text-white/60 text-sm">Stage controllers are standing by.</div>`;
+            } else {
+              stagesGrid.innerHTML = activeEvts.map((ev) => {
+                const st = getEventStageStatus(stageOps, ev);
+                return `
+                  <div class="rounded-xl bg-black/30 border border-white/15 p-4 flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="text-[11px] font-bold uppercase tracking-wider text-[#D4AF37]">${esc(ev.venue || 'Main Stage')}</span>
+                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${ev.status === 'ongoing' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-white/80'}">${esc(ev.status || 'Scheduled')}</span>
+                    </div>
+                    <h3 class="font-headline font-bold text-base text-white leading-snug">${esc(ev.title)}</h3>
+                    <p class="text-xs text-white/70">${esc(ev.category || 'General')} • ${esc(st.shiftedTimeSlot || ev.time_slot || 'TBA')}</p>
+                    ${st.delayMinutes > 0 ? `<p class="text-[11px] font-bold text-amber-300">+${st.delayMinutes}m Stage Delay</p>` : ''}
+                  </div>
+                `;
+              }).join('');
+            }
+          } else {
+            stagesGrid.innerHTML = stageList.map((st, idx) => {
+              const name = st.stage_name || st.name || `Stage ${idx + 1}`;
+              const delay = Number(st.delay_minutes || st.delay || 0);
+              const performer = st.current_performer || st.active_performer || st.performer || st.current_event || 'Standby / Soundcheck';
+              const isLive = Boolean(st.is_live || st.active || performer !== 'Standby / Soundcheck');
+              return `
+                <div class="rounded-xl bg-gradient-to-br from-white/10 to-black/30 border ${isLive ? 'border-[#D4AF37]/45' : 'border-white/15'} p-4 flex flex-col gap-2 shadow-lg">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#D4AF37]">${esc(name)}</span>
+                    ${delay > 0
+                      ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">+${delay}m Delay</span>`
+                      : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isLive ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30' : 'bg-white/10 text-white/65'}">${isLive ? 'On Stage' : 'Standby'}</span>`
+                    }
+                  </div>
+                  <div class="font-headline font-bold text-base sm:text-lg text-white leading-snug">${esc(performer)}</div>
+                  ${st.current_event ? `<div class="text-xs text-white/70">Programme: <span class="text-white font-semibold">${esc(st.current_event)}</span></div>` : ''}
+                  ${st.note ? `<div class="text-[11px] text-amber-200/80">${esc(st.note)}</div>` : ''}
+                </div>
+              `;
+            }).join('');
+          }
+        }
+
+        // Up Next queue
+        const upNextEl = document.getElementById('kiosk-upnext-list');
+        if (upNextEl) {
+          const upcoming = (events || [])
+            .filter((e) => !['completed', 'closed'].includes((e.status || '').toLowerCase()))
+            .slice(0, 6);
+          if (upcoming.length === 0) {
+            upNextEl.innerHTML = `<div class="col-span-full py-4 text-center text-white/55 text-xs">All scheduled sessions have concluded or are awaiting publish.</div>`;
+          } else {
+            upNextEl.innerHTML = upcoming.map((ev) => {
+              const st = getEventStageStatus(stageOps, ev);
+              return `
+                <div class="rounded-xl bg-black/25 border border-white/10 p-3 flex flex-col gap-1 min-w-0">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[10px] font-bold uppercase tracking-wider text-[#D4AF37] truncate">${esc(ev.venue || 'Main Venue')}</span>
+                    <span class="text-[10px] font-mono text-white/70 shrink-0">Day ${esc(ev.day_number || 1)}</span>
+                  </div>
+                  <div class="font-bold text-sm text-white truncate">${esc(ev.title)}</div>
+                  <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/65">
+                    <span>${esc(ev.category || 'General')}</span>
+                    <span class="font-mono ${st.delayMinutes > 0 ? 'text-amber-300 font-bold' : ''}">${esc(st.shiftedTimeSlot || ev.time_slot || 'TBA')}${st.delayMinutes > 0 ? ` (+${st.delayMinutes}m)` : ''}</span>
+                  </div>
+                </div>
+              `;
+            }).join('');
+          }
+        }
+
+        // Unified Championship Standings
+        const standingsData = computeChampionshipStandings(winners || [], events || [], { publishedOnly: true });
+        const standingsEl = document.getElementById('kiosk-standings-list');
+        if (standingsEl) {
+          if (standingsData.teams.length === 0) {
+            standingsEl.innerHTML = `<div class="py-5 text-center text-white/55 text-xs">Awaiting first published official results.</div>`;
+          } else {
+            standingsEl.innerHTML = standingsData.teams.slice(0, 5).map((team, idx) => `
+              <div class="rounded-xl ${idx === 0 ? 'bg-gradient-to-r from-[#D4AF37]/25 to-black/30 border-[#D4AF37]/50' : 'bg-black/30 border-white/10'} border px-3.5 py-2.5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <span class="w-7 h-7 rounded-lg ${idx === 0 ? 'bg-[#D4AF37] text-[#16050B]' : 'bg-white/10 text-white'} font-mono font-extrabold text-xs flex items-center justify-center shrink-0">#${idx + 1}</span>
+                  <div class="min-w-0">
+                    <div class="font-bold text-sm text-white truncate">${esc(team.institution)}</div>
+                    <div class="text-[10px] text-white/65">🥇 ${team.first} &nbsp;🥈 ${team.second} &nbsp;🥉 ${team.third}</div>
+                  </div>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="font-mono font-extrabold text-lg text-[#D4AF37] leading-none">${team.points}</div>
+                  <div class="text-[9px] uppercase tracking-wider text-white/55">PTS</div>
+                </div>
+              </div>
+            `).join('');
+          }
+        }
+
+        const topIndEl = document.getElementById('kiosk-top-individual');
+        if (topIndEl) {
+          const topInd = standingsData.topIndividuals[0];
+          if (topInd) {
+            topIndEl.innerHTML = `<span class="font-bold text-[#D4AF37]">Star Performer:</span> <span class="font-semibold text-white">${esc(topInd.name)}</span> (${esc(topInd.institution)}) — <span class="font-mono font-bold text-[#D4AF37]">${topInd.points} pts</span>`;
+            topIndEl.classList.remove('hidden');
+          } else {
+            topIndEl.classList.add('hidden');
+          }
+        }
+
+        // Latest Published Podiums
+        const published = (winners || []).filter((w) => w.is_published !== false);
+        const resultsCountEl = document.getElementById('kiosk-results-count');
+        if (resultsCountEl) resultsCountEl.textContent = `${published.length} Podiums`;
+
+        const latestEl = document.getElementById('kiosk-latest-winners');
+        if (latestEl) {
+          if (published.length === 0) {
+            latestEl.innerHTML = `<div class="py-5 text-center text-white/55 text-xs">No published podiums yet.</div>`;
+          } else {
+            const evtMap = Object.fromEntries((events || []).map((e) => [String(e.id), e]));
+            const grouped = new Map();
+            published.forEach((w) => {
+              const key = String(w.event_id);
+              if (!grouped.has(key)) grouped.set(key, []);
+              grouped.get(key).push(w);
+            });
+            const cards = Array.from(grouped.entries()).slice(0, 4).map(([evtId, rows]) => {
+              const ev = evtMap[evtId] || {};
+              const sorted = [...rows].sort((a, b) => Number(a.position) - Number(b.position));
+              return `
+                <div class="rounded-xl bg-black/25 border border-white/10 p-3 flex flex-col gap-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-bold text-xs sm:text-sm text-white truncate">${esc(ev.title || rows[0]?.events?.title || 'Event')}</span>
+                    <span class="text-[10px] font-bold uppercase px-2 py-0.5 rounded bg-[#D4AF37]/15 text-[#D4AF37] shrink-0">${esc(ev.category || rows[0]?.events?.category || 'Open')}</span>
+                  </div>
+                  <div class="flex flex-col gap-0.5 text-[11px] text-white/80">
+                    ${sorted.slice(0, 3).map((r) => `
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="truncate">${r.position === 1 ? '🥇' : r.position === 2 ? '🥈' : '🥉'} <span class="font-semibold text-white">${esc(r.winner_name)}</span></span>
+                        <span class="text-white/55 truncate max-w-[40%]">${esc(r.institution || '')}</span>
+                      </div>
+                    `).join('')}
+                  </div>
+                </div>
+              `;
+            });
+            latestEl.innerHTML = cards.join('');
+          }
+        }
+
+        const updatedEl = document.getElementById('kiosk-updated');
+        if (updatedEl) {
+          updatedEl.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
+        }
+      } catch (err) {
+        console.warn('Kiosk sync hiccup:', err);
+      }
+    }
+
+    document.getElementById('btn-kiosk-refresh')?.addEventListener('click', refreshBoard);
+    document.getElementById('btn-kiosk-fullscreen')?.addEventListener('click', () => {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen?.().catch(() => {});
+      } else {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    });
+    document.getElementById('btn-kiosk-cycle')?.addEventListener('click', (e) => {
+      state.cycleEnabled = !state.cycleEnabled;
+      e.currentTarget.textContent = `Cycle: ${state.cycleEnabled ? 'ON' : 'OFF'}`;
+    });
+
+    setInterval(() => {
+      if (!state.cycleEnabled) return;
+      state.spotlightIndex = (state.spotlightIndex + 1) % state.spotlights.length;
+      const pill = document.getElementById('kiosk-spotlight-pill');
+      if (pill) pill.textContent = `Spotlight: ${state.spotlights[state.spotlightIndex]}`;
+    }, 12000);
+
+    initQr();
+    updateClock();
+    setInterval(updateClock, 1000);
+    refreshBoard();
+    setInterval(refreshBoard, 15000);
+  </script>
+</body>
+</html>

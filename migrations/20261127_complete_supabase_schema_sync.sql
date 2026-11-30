@@ -227,11 +227,20 @@ CREATE TABLE IF NOT EXISTS public.team_students (
     email TEXT DEFAULT '',
     notes TEXT DEFAULT '',
     assigned_events JSONB DEFAULT '[]'::jsonb,
+    checked_in BOOLEAN NOT NULL DEFAULT false,
+    checked_in_at TIMESTAMPTZ,
+    checked_in_gate TEXT DEFAULT '',
     created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
     CONSTRAINT unique_leader_student_code UNIQUE (team_leader_id, student_code)
 );
 ALTER TABLE public.team_students ADD COLUMN IF NOT EXISTS chest_number TEXT DEFAULT '';
+ALTER TABLE public.team_students ADD COLUMN IF NOT EXISTS checked_in BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE public.team_students ADD COLUMN IF NOT EXISTS checked_in_at TIMESTAMPTZ;
+ALTER TABLE public.team_students ADD COLUMN IF NOT EXISTS checked_in_gate TEXT DEFAULT '';
 CREATE INDEX IF NOT EXISTS idx_team_students_leader ON public.team_students(team_leader_id);
+CREATE INDEX IF NOT EXISTS idx_team_students_code ON public.team_students (lower(student_code));
+CREATE INDEX IF NOT EXISTS idx_team_students_chest ON public.team_students (lower(chest_number));
+CREATE INDEX IF NOT EXISTS idx_team_students_checked_in ON public.team_students (checked_in_at DESC) WHERE checked_in = true;
 
 -- 10. TEAM ASSIGNMENTS
 CREATE TABLE IF NOT EXISTS public.team_assignments (

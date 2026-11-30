@@ -3,7 +3,15 @@
 // Vanilla ES Module with Token Access, Student Roster & Programme Allocation Desk
 // ==============================================================================
 
-import { db, isConfigured, getShareablePortalUrl } from './supabase-config.js';
+import {
+  db,
+  isConfigured,
+  getShareablePortalUrl,
+  computeChampionshipStandings,
+  eventsTimeOverlap,
+  parseCsvRows,
+  buildFallbackQrDataUri
+} from './supabase-config.js';
 
 // Global Controller State
 let activeLeader = null;
@@ -12,6 +20,9 @@ let cachedEvents = [];
 let cachedAssignments = [];
 let cachedTeams = [];
 let cachedCategories = [];
+let cachedWinners = [];
+let cachedSettings = null;
+let cachedRestrictions = null;
 let currentTab = 'students';
 let activeAllocEvent = null;
 
@@ -122,12 +133,15 @@ async function loadDelegationData() {
       await db.syncAllDelegationData().catch(() => {});
     }
 
-    const [students, events, assignments, teams, categories] = await Promise.all([
+    const [students, events, assignments, teams, categories, winners, settings, restrictions] = await Promise.all([
       db.getTeamStudents(activeLeader.id),
       db.getEvents(),
       db.getTeamAssignments(activeLeader.id),
       db.getTeamGroups(activeLeader.id),
       db.getCategories ? db.getCategories() : [],
+      db.getWinners ? db.getWinners() : [],
+      db.getSettings ? db.getSettings() : null,
+      db.getRestrictions ? db.getRestrictions() : null,
     ]);
 
     cachedStudents = students || [];
@@ -135,6 +149,9 @@ async function loadDelegationData() {
     cachedAssignments = assignments || [];
     cachedTeams = teams || [];
     cachedCategories = categories || [];
+    cachedWinners = winners || [];
+    cachedSettings = settings;
+    cachedRestrictions = restrictions;
 
     populateLeaderCategoryDropdowns();
     updateTelemetry();
@@ -142,6 +159,7 @@ async function loadDelegationData() {
     renderTeamsGrid();
     renderProgrammesGrid();
     renderPrintRoster();
+    renderResultsAndCheckinTab();
   } catch (err) {
     console.error('Error loading delegation data:', err);
     showToast('Error syncing delegation records: ' + err.message, 'error');
@@ -330,10 +348,14 @@ function renderStudentsTable() {
 
     tr.innerHTML = `
       <td class="py-3 px-4 font-mono font-bold text-brand-700">
-        ${escapeHtml(student.student_code)}
+        <div>${escapeHtml(student.chest_number || student.student_code)}</div>
+        ${student.chest_number && student.chest_number !== student.student_code ? `<div class="text-[10px] text-slate-400 font-normal">${escapeHtml(student.student_code)}</div>` : ''}
       </td>
       <td class="py-3 px-4">
-        <div class="font-bold text-slate-900">${escapeHtml(student.student_name)}</div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <span class="font-bold text-slate-900">${escapeHtml(student.student_name)}</span>
+          ${student.checked_in ? `<span class="px-1.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[9px] font-bold uppercase">Gate Admitted</span>` : ''}
+        </div>
         <div class="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5">
           ${student.phone ? `<span><span class="material-symbols-outlined text-[12px] align-middle">call</span> ${escapeHtml(student.phone)}</span>` : ''}
           ${student.email ? `<span><span class="material-symbols-outlined text-[12px] align-middle">mail</span> ${escapeHtml(student.email)}</span>` : ''}
@@ -963,9 +985,17 @@ function openAllocationModal(eventId) {
   const min = event.team_size_min || 1;
   const max = event.team_size_max || 1;
   const maxInst = event.max_teams_per_institution || 1;
-  document.getElementById('modal-alloc-event-rules').textContent = max > 1 
-    ? `Team Event: Must select between ${min} and ${max} participants. (Quota: max ${maxInst} entry per delegation).`
-    : `Individual Competition: Select exactly 1 student participant. (Quota: max ${maxInst} entry per delegation).`;
+  const isRegLocked = Boolean(
+    cachedRestrictions?.registration_freeze ||
+    (cachedSettings && cachedSettings.registrations_open === false) ||
+    event.is_restricted ||
+    event.registration_frozen
+  );
+  document.getElementById('modal-alloc-event-rules').textContent = isRegLocked
+    ? 'Registrations are currently locked or restricted for this programme by Festival Admin.'
+    : (max > 1
+      ? `Team Event: Must select between ${min} and ${max} participants. (Quota: max ${maxInst} entry per delegation).`
+      : `Individual Competition: Select exactly 1 student participant. (Quota: max ${maxInst} entry per delegation).`);
 
   document.getElementById('alloc-rule-hint').textContent = max > 1 ? `Min: ${min} / Max: ${max} (Max ${maxInst} entry/inst)` : `Required: 1 (Max ${maxInst} entry/inst)`;
 
@@ -986,10 +1016,18 @@ function openAllocationModal(eventId) {
     return;
   }
 
-  document.getElementById('btn-confirm-allocation').disabled = false;
+  document.getElementById('btn-confirm-allocation').disabled = isRegLocked;
 
   cachedStudents.forEach((student) => {
     const isChecked = currentAssignedIds.includes(student.id);
+    const otherAssigned = (student.assigned_events || []).filter((ae) => ae.event_id !== event.id);
+    const catMeta = (cachedCategories || []).find((c) => (c.name || '').toLowerCase() === (student.category || '').toLowerCase());
+    const catMax = catMeta?.max_events ? Number(catMeta.max_events) : null;
+    const hitCatMax = catMax !== null && otherAssigned.length >= catMax;
+    const conflictingEv = otherAssigned.find((ae) => {
+      const meta = cachedEvents.find((ce) => ce.id === ae.event_id) || ae;
+      return eventsTimeOverlap(event, meta);
+    });
 
     const label = document.createElement('label');
     label.className = 'flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition-colors';
@@ -999,16 +1037,19 @@ function openAllocationModal(eventId) {
         value="${student.id}" 
         class="alloc-student-checkbox rounded text-brand-600 focus:ring-brand-500 w-4 h-4" 
         ${isChecked ? 'checked' : ''}
+        ${isRegLocked ? 'disabled' : ''}
       />
       <div class="min-w-0 flex-1">
         <div class="flex items-center justify-between gap-2">
           <span class="font-bold text-slate-900 text-xs truncate">${escapeHtml(student.student_name)}</span>
           <span class="font-mono text-[10px] font-bold text-slate-500 shrink-0">${escapeHtml(student.student_code)}</span>
         </div>
-        <div class="text-[11px] text-slate-500 flex items-center gap-2 mt-0.5">
+        <div class="text-[11px] text-slate-500 flex flex-wrap items-center gap-1.5 mt-0.5">
           <span>${escapeHtml(student.category)}</span>
           <span>•</span>
-          <span>${(student.assigned_events || []).length} other events assigned</span>
+          <span>${otherAssigned.length} other events assigned</span>
+          ${conflictingEv ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold">Time Conflict: ${escapeHtml(conflictingEv.event_title || conflictingEv.title || 'Slot')}</span>` : ''}
+          ${hitCatMax ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">Division Cap (${catMax})</span>` : ''}
         </div>
       </div>
     `;
@@ -1062,6 +1103,11 @@ function updateAllocSelectionCounter() {
 async function handleConfirmAllocation() {
   if (!activeAllocEvent || !activeLeader) return;
 
+  if (cachedRestrictions?.registration_freeze || (cachedSettings && cachedSettings.registrations_open === false) || activeAllocEvent.registration_frozen) {
+    showToast('Registrations are currently frozen or closed by Admin.', 'warning');
+    return;
+  }
+
   const checkedBoxes = Array.from(document.querySelectorAll('#alloc-students-list .alloc-student-checkbox:checked'));
   const selectedIds = checkedBoxes.map((cb) => cb.value);
 
@@ -1081,6 +1127,25 @@ async function handleConfirmAllocation() {
   if (selectedIds.length > max) {
     showToast(`This event allows a maximum of ${max} participants (you selected ${selectedIds.length}).`, 'warning');
     return;
+  }
+
+  for (const sid of selectedIds) {
+    const stu = cachedStudents.find((s) => s.id === sid);
+    if (!stu) continue;
+    const otherEvs = (stu.assigned_events || []).filter((ae) => ae.event_id !== activeAllocEvent.id);
+    const catMeta = (cachedCategories || []).find((c) => (c.name || '').toLowerCase() === (stu.category || '').toLowerCase());
+    if (catMeta?.max_events && otherEvs.length >= Number(catMeta.max_events)) {
+      showToast(`${stu.student_name} has reached the ${stu.category} division cap (${catMeta.max_events} events).`, 'warning');
+      return;
+    }
+    const conflict = otherEvs.find((ae) => {
+      const meta = cachedEvents.find((ce) => ce.id === ae.event_id) || ae;
+      return eventsTimeOverlap(activeAllocEvent, meta);
+    });
+    if (conflict) {
+      showToast(`Schedule conflict for ${stu.student_name} with "${conflict.event_title || conflict.title || 'another programme'}".`, 'warning');
+      return;
+    }
   }
 
   const btn = document.getElementById('btn-confirm-allocation');
@@ -1181,9 +1246,10 @@ function openStudentPassModal(studentId) {
   const qrImg = document.getElementById('pass-qr-img');
   if (qrImg) {
     const primaryUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(profileUrl)}`;
-    const fallbackUrl = `https://quickchart.io/qr?size=250&text=${encodeURIComponent(profileUrl)}`;
+    const fallbackSvg = buildFallbackQrDataUri(ticketCode);
     qrImg.onerror = function() {
-      if (this.src !== fallbackUrl) this.src = fallbackUrl;
+      this.onerror = null;
+      this.src = fallbackSvg;
     };
     qrImg.src = primaryUrl;
   }
@@ -1274,6 +1340,15 @@ function setupEventListeners() {
   // Quick Action Buttons
   document.getElementById('btn-quick-add-student')?.addEventListener('click', openAddStudentModal);
   document.getElementById('btn-open-add-student-modal')?.addEventListener('click', openAddStudentModal);
+  document.getElementById('btn-open-bulk-csv-students')?.addEventListener('click', openBulkCsvStudentsModal);
+  document.getElementById('btn-run-bulk-csv-students')?.addEventListener('click', handleBulkCsvStudentImport);
+  document.getElementById('bulk-students-csv-file')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    const area = document.getElementById('bulk-students-csv-text');
+    if (area) area.value = text;
+  });
   document.getElementById('btn-quick-add-team')?.addEventListener('click', openAddTeamModal);
   document.getElementById('btn-open-add-team-modal')?.addEventListener('click', openAddTeamModal);
   document.getElementById('btn-empty-add-team')?.addEventListener('click', openAddTeamModal);
@@ -1313,7 +1388,7 @@ function setupEventListeners() {
   });
 
   // Close modals clicking outside
-  ['modal-student', 'modal-team-group', 'modal-allocation', 'modal-pass'].forEach((modalId) => {
+  ['modal-student', 'modal-team-group', 'modal-allocation', 'modal-pass', 'modal-bulk-students-csv'].forEach((modalId) => {
     const el = document.getElementById(modalId);
     if (el) {
       el.addEventListener('click', (e) => {
@@ -1321,6 +1396,124 @@ function setupEventListeners() {
       });
     }
   });
+}
+
+function openBulkCsvStudentsModal() {
+  const modal = document.getElementById('modal-bulk-students-csv');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+async function handleBulkCsvStudentImport() {
+  if (!activeLeader) return;
+  const raw = document.getElementById('bulk-students-csv-text')?.value || '';
+  const rows = parseCsvRows(raw);
+  if (rows.length === 0) {
+    showToast('Please paste CSV rows or select a .csv file first.', 'warning');
+    return;
+  }
+  const btn = document.getElementById('btn-run-bulk-csv-students');
+  if (btn) btn.disabled = true;
+
+  let imported = 0;
+  let skipped = 0;
+  try {
+    const quotaMax = activeLeader.max_students ? Number(activeLeader.max_students) : null;
+    for (let i = 0; i < rows.length; i++) {
+      const cols = rows[i].map((c) => c.trim());
+      if (!cols[0] || (i === 0 && /name|student/i.test(cols[0]))) continue;
+      if (quotaMax !== null && cachedStudents.length + imported >= quotaMax) {
+        skipped++;
+        continue;
+      }
+      const studentName = cols[0];
+      const category = cols[1] || 'Senior';
+      const gender = cols[2] || 'Male';
+      const randSuffix = Math.floor(1000 + Math.random() * 8999);
+      const studentCode = `STU-${activeLeader.institution_name?.slice(0, 3).toUpperCase().replace(/[^A-Z]/g, 'X') || 'DEL'}-${randSuffix}`;
+      await db.addTeamStudent({
+        team_leader_id: activeLeader.id,
+        student_name: studentName,
+        student_code: studentCode,
+        category,
+        gender,
+        phone: '',
+        email: ''
+      });
+      imported++;
+    }
+    showToast(`Imported ${imported} student(s)${skipped ? ` (${skipped} skipped at quota limit)` : ''}.`, imported > 0 ? 'success' : 'warning');
+    closeAllModals();
+    await loadDelegationData();
+  } catch (err) {
+    showToast('Bulk CSV import error: ' + err.message, 'error');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function renderResultsAndCheckinTab() {
+  if (!activeLeader) return;
+  const instName = (activeLeader.institution_name || '').trim().toLowerCase();
+  const teamName = (activeLeader.team_name || '').trim().toLowerCase();
+
+  const publishedWins = (cachedWinners || []).filter((w) => w && w.published !== false);
+  const standings = computeChampionshipStandings(publishedWins, cachedEvents, { publishedOnly: true });
+  const myTeam = standings.teams.find((t) => {
+    const ti = (t.institution || '').trim().toLowerCase();
+    return ti && (ti === instName || (teamName && ti === teamName));
+  });
+
+  const ptsEl = document.getElementById('leader-results-total-points');
+  const medalsEl = document.getElementById('leader-results-medals');
+  const ratioEl = document.getElementById('leader-results-checkin-ratio');
+  if (ptsEl) ptsEl.textContent = String(myTeam?.points || 0);
+  if (medalsEl) {
+    medalsEl.textContent = `🥇 ${myTeam?.first || 0}  🥈 ${myTeam?.second || 0}  🥉 ${myTeam?.third || 0}`;
+  }
+  const admittedCount = cachedStudents.filter((s) => Boolean(s.checked_in)).length;
+  if (ratioEl) ratioEl.textContent = `${admittedCount} / ${cachedStudents.length}`;
+
+  const winsListEl = document.getElementById('leader-results-winners-list');
+  if (winsListEl) {
+    const myWins = publishedWins.filter((w) => {
+      const col = (w.college_name || '').trim().toLowerCase();
+      return col && (col === instName || (teamName && col === teamName));
+    });
+    if (myWins.length === 0) {
+      winsListEl.innerHTML = `<div class="py-4 text-center text-slate-400">No published podium finishes recorded for ${escapeHtml(activeLeader.institution_name)} yet.</div>`;
+    } else {
+      winsListEl.innerHTML = myWins.map((w) => `
+        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+          <div>
+            <span class="font-bold text-slate-900">${w.position === 1 ? '🥇' : w.position === 2 ? '🥈' : '🥉'} ${escapeHtml(w.winner_name)}</span>
+            <div class="text-[11px] text-slate-500">${escapeHtml(w.events?.title || w.event_title || 'Programme')}</div>
+          </div>
+          <span class="px-2 py-0.5 rounded-full bg-brand-50 text-brand-700 font-bold text-[10px]">Position #${w.position}</span>
+        </div>
+      `).join('');
+    }
+  }
+
+  const checkinEl = document.getElementById('leader-checkin-status-list');
+  if (checkinEl) {
+    if (cachedStudents.length === 0) {
+      checkinEl.innerHTML = `<div class="py-4 text-center text-slate-400">No enrolled students yet.</div>`;
+    } else {
+      checkinEl.innerHTML = cachedStudents.map((s) => `
+        <div class="py-2.5 flex items-center justify-between gap-2">
+          <div>
+            <span class="font-bold text-slate-900">${escapeHtml(s.student_name)}</span>
+            <span class="font-mono text-[10px] text-slate-500 ml-1.5">${escapeHtml(s.student_code)}</span>
+          </div>
+          <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${s.checked_in ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-100 text-slate-600'}">
+            ${s.checked_in ? 'Gate Checked In' : 'Pending Ingress'}
+          </span>
+        </div>
+      `).join('');
+    }
+  }
 }
 
 function switchLeaderTab(tabName) {
@@ -1344,7 +1537,7 @@ function switchLeaderTab(tabName) {
 }
 
 function closeAllModals() {
-  ['modal-student', 'modal-team-group', 'modal-allocation', 'modal-pass'].forEach((id) => {
+  ['modal-student', 'modal-team-group', 'modal-allocation', 'modal-pass', 'modal-bulk-students-csv'].forEach((id) => {
     const el = document.getElementById(id);
     if (el) {
       el.classList.add('hidden');

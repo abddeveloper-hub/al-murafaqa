@@ -406,11 +406,27 @@
         </button>
       </div>
 
-      <!-- Quick Venues Filter Pill -->
-      <div class="flex items-center gap-2 w-full sm:w-auto justify-end">
-        <div class="relative w-full sm:w-56">
+      <!-- Quick Venues, Mode & Saved Agenda Filters -->
+      <div class="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
+        <select id="schedule-venue-filter" aria-label="Filter by Venue" class="h-9 px-3 rounded-xl bg-neutral-100 border border-neutral-200 text-xs font-semibold text-neutral-700 focus:outline-none focus:ring-2 focus:ring-fest-red/30">
+          <option value="all">All Venues</option>
+        </select>
+        <select id="schedule-mode-filter" aria-label="Filter by Participation Mode" class="h-9 px-3 rounded-xl bg-neutral-100 border border-neutral-200 text-xs font-semibold text-neutral-700 focus:outline-none focus:ring-2 focus:ring-fest-red/30">
+          <option value="all">All Modes</option>
+          <option value="individual">Individual</option>
+          <option value="team">Team / Group</option>
+        </select>
+        <button id="btn-schedule-saved-only" type="button" class="h-9 px-3 rounded-xl bg-neutral-100 hover:bg-neutral-200 border border-neutral-200 text-xs font-bold text-neutral-700 flex items-center gap-1.5 transition-all cursor-pointer">
+          <span class="material-symbols-outlined text-[15px] text-fest-red">bookmark</span>
+          <span>My Agenda (<span id="schedule-saved-count">0</span>)</span>
+        </button>
+        <button id="btn-schedule-export-ics" type="button" title="Download Calendar (.ics)" class="h-9 px-3 rounded-xl bg-fest-red/10 hover:bg-fest-red/20 border border-fest-red/20 text-xs font-bold text-fest-red flex items-center gap-1 transition-all cursor-pointer">
+          <span class="material-symbols-outlined text-[15px]">calendar_add_on</span>
+          <span>.ics</span>
+        </button>
+        <div class="relative w-full sm:w-52">
           <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-[18px]">search</span>
-          <input id="schedule-search" type="text" placeholder="Search programmes..." class="w-full pl-9 pr-3 py-2 rounded-xl bg-neutral-100 border border-neutral-200 text-xs font-body focus:outline-none focus:ring-2 focus:ring-fest-red/30">
+          <input id="schedule-search" type="text" placeholder="Search programmes..." class="w-full h-9 pl-9 pr-3 rounded-xl bg-neutral-100 border border-neutral-200 text-xs font-body focus:outline-none focus:ring-2 focus:ring-fest-red/30">
         </div>
       </div>
     </div>
@@ -486,31 +502,59 @@
         <span class="font-body text-[12px] text-neutral-500">All-Access Cultural Gathering Accreditation</span>
       </div>
 
-      <div class="w-48 h-48 rounded-2xl bg-neutral-50 border-2 border-dashed border-fest-gold p-3 flex items-center justify-center shadow-inner">
-        <svg class="w-full h-full text-fest-dark fill-current" viewBox="0 0 100 100">
-          <rect height="30" width="30" x="0" y="0"></rect>
-          <rect fill="white" height="18" width="18" x="6" y="6"></rect>
-          <rect height="10" width="10" x="10" y="10"></rect>
-          <rect height="30" width="30" x="70" y="0"></rect>
-          <rect fill="white" height="18" width="18" x="76" y="6"></rect>
-          <rect height="10" width="10" x="80" y="10"></rect>
-          <rect height="30" width="30" x="0" y="70"></rect>
-          <rect fill="white" height="18" width="18" x="6" y="76"></rect>
-          <rect height="10" width="10" x="10" y="80"></rect>
-          <rect height="10" width="15" x="40" y="10"></rect>
-          <rect height="10" width="20" x="45" y="30"></rect>
-          <rect height="20" width="10" x="35" y="50"></rect>
-          <rect height="15" width="20" x="55" y="55"></rect>
-          <rect height="15" width="15" x="80" y="45"></rect>
-          <rect height="10" width="25" x="40" y="80"></rect>
-          <rect height="15" width="15" x="75" y="75"></rect>
-        </svg>
+      <form id="schedule-pass-lookup-form" class="w-full flex items-center gap-2">
+        <input id="schedule-pass-code-input" type="text" placeholder="Ticket / Student code (ALM-... or STU-...)" class="flex-1 min-w-0 h-9 px-3 rounded-xl bg-neutral-50 border border-neutral-200 text-xs font-mono text-neutral-900 focus:outline-none focus:border-fest-red" />
+        <button type="submit" class="h-9 px-3 rounded-xl bg-fest-red hover:bg-fest-red-light text-white text-xs font-bold cursor-pointer shrink-0">Load</button>
+      </form>
+
+      <div class="w-48 h-48 rounded-2xl bg-neutral-50 border-2 border-dashed border-fest-gold p-3 flex items-center justify-center shadow-inner overflow-hidden">
+        <img id="schedule-pass-qr-img" src="" alt="Digital Delegate QR Code" class="w-full h-full object-contain" />
       </div>
 
       <div class="flex flex-col items-center text-center">
         <span id="schedule-pass-holder-label" class="font-body text-[12px] text-neutral-800 font-mono font-bold tracking-wider">Passholder: Guest / Delegate</span>
         <span class="font-body text-[11px] text-fest-orange font-semibold mt-1">Maximum screen brightness recommended</span>
       </div>
+    </div>
+  </div>
+
+  <!-- ================= PUBLIC EVENT REGISTRATION MODAL ================= -->
+  <div id="public-reg-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-md hidden items-center justify-center p-4">
+    <div class="relative w-full max-w-md rounded-3xl bg-white p-6 flex flex-col gap-4 shadow-2xl border border-neutral-200">
+      <button type="button" id="close-public-reg-modal" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-neutral-100 hover:bg-neutral-200 flex items-center justify-center text-neutral-700 transition-colors cursor-pointer">
+        <span class="material-symbols-outlined text-[20px]">close</span>
+      </button>
+      <div class="pr-8">
+        <span class="text-[10px] font-bold uppercase tracking-widest text-fest-orange">Open Programme Registration</span>
+        <h3 id="pub-reg-event-title" class="font-headline text-xl font-extrabold text-neutral-900 mt-0.5">Programme Title</h3>
+        <p id="pub-reg-event-meta" class="text-xs text-neutral-500 mt-0.5"></p>
+      </div>
+      <form id="public-reg-form" class="space-y-3">
+        <input type="hidden" id="pub-reg-event-id" />
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-600 mb-1">Participant / Lead Name *</label>
+          <input id="pub-reg-name" type="text" required placeholder="Full Name" class="w-full h-10 px-3 rounded-xl bg-neutral-50 border border-neutral-200 text-xs text-neutral-900 focus:outline-none focus:border-fest-red" />
+        </div>
+        <div>
+          <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-600 mb-1">Institution / Delegation *</label>
+          <input id="pub-reg-institution" type="text" required placeholder="College / Madrasa / Team" class="w-full h-10 px-3 rounded-xl bg-neutral-50 border border-neutral-200 text-xs text-neutral-900 focus:outline-none focus:border-fest-red" />
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-600 mb-1">Phone / WhatsApp *</label>
+            <input id="pub-reg-phone" type="tel" required placeholder="+91 9876543210" class="w-full h-10 px-3 rounded-xl bg-neutral-50 border border-neutral-200 text-xs text-neutral-900 focus:outline-none focus:border-fest-red" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold uppercase tracking-wider text-neutral-600 mb-1">Team Size / Notes</label>
+            <input id="pub-reg-team-note" type="text" placeholder="Solo or Member names" class="w-full h-10 px-3 rounded-xl bg-neutral-50 border border-neutral-200 text-xs text-neutral-900 focus:outline-none focus:border-fest-red" />
+          </div>
+        </div>
+        <div id="pub-reg-status-msg" class="hidden text-xs font-semibold rounded-xl p-2.5"></div>
+        <div class="flex items-center justify-end gap-2 pt-2">
+          <button type="button" id="cancel-public-reg-modal" class="px-4 py-2 rounded-xl bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-xs font-bold cursor-pointer">Cancel</button>
+          <button type="submit" id="btn-pub-reg-submit" class="px-5 py-2 rounded-xl bg-fest-red hover:bg-fest-red-light text-white text-xs font-bold shadow cursor-pointer">Confirm Registration</button>
+        </div>
+      </form>
     </div>
   </div>
 
@@ -626,15 +670,67 @@
 
   <!-- Scripts -->
   <script type="module">
-    import { db, evaluateFestLiveStatus } from './supabase-config.js';
+    import {
+      db,
+      evaluateFestLiveStatus,
+      getEventStageStatus,
+      buildQrImageUrl,
+      buildFallbackQrDataUri
+    } from './supabase-config.js';
     const showToast = (msg) => window.showToast?.(msg);
 
     // Dynamic Events State & Rendering
+    const SAVED_AGENDA_KEY = 'almurafaqa_saved_schedule_reminders';
     let allEvents = [];
     let publishedJudgmentFestIds = new Set();
     let currentFilter = 'all';
     let currentDay = 'all';
+    let currentVenue = 'all';
+    let currentMode = 'all';
+    let savedOnlyMode = false;
+    let savedAgendaIds = new Set();
+    try {
+      const parsed = JSON.parse(localStorage.getItem(SAVED_AGENDA_KEY) || '[]');
+      if (Array.isArray(parsed)) savedAgendaIds = new Set(parsed.map(String));
+    } catch {}
+    let latestSettings = null;
+    let latestRestrictions = null;
+    let latestStageOps = null;
     let currentFestStatus = evaluateFestLiveStatus([]);
+
+    function persistSavedAgenda() {
+      try {
+        localStorage.setItem(SAVED_AGENDA_KEY, JSON.stringify(Array.from(savedAgendaIds)));
+      } catch {}
+      const countEl = document.getElementById('schedule-saved-count');
+      if (countEl) countEl.textContent = String(savedAgendaIds.size);
+    }
+
+    function hydratePassQr(passData = {}) {
+      const qrImg = document.getElementById('schedule-pass-qr-img');
+      const labelEl = document.getElementById('schedule-pass-holder-label');
+      const code = passData.ticket_code || passData.code || passData.chest_number || 'ALM-GUEST-PASS';
+      const holder = passData.name || passData.leader_name || 'Guest / Delegate';
+      const targetUrl = new URL(`profile.html?code=${encodeURIComponent(code)}`, window.location.href).href;
+      if (qrImg) {
+        qrImg.onerror = () => {
+          qrImg.onerror = null;
+          qrImg.src = buildFallbackQrDataUri(code);
+        };
+        qrImg.src = buildQrImageUrl(targetUrl, 200);
+      }
+      if (labelEl) {
+        labelEl.textContent = `${holder} (${code})`;
+      }
+    }
+
+    try {
+      const storedPass = JSON.parse(localStorage.getItem('almurafaqa_delegate_pass') || '{}') || {};
+      hydratePassQr(storedPass);
+    } catch {
+      hydratePassQr({});
+    }
+    persistSavedAgenda();
 
     function bindDayTabListeners() {
       const dayTabs = document.querySelectorAll('.day-tab');
@@ -732,10 +828,189 @@
         .replace(/'/g, '&#39;');
     }
 
-    window.handleRemind = function(btn) {
-      btn.innerHTML = '<span class="material-symbols-outlined text-[15px] text-fest-red">notifications_active</span> Reminder Set';
-      showToast('Reminder scheduled 15 mins before session');
+    window.handleRemind = function(btn, eventId) {
+      const id = String(eventId || btn?.getAttribute('data-event-id') || '');
+      if (id) {
+        if (savedAgendaIds.has(id)) {
+          savedAgendaIds.delete(id);
+          btn.innerHTML = '<span class="material-symbols-outlined text-[15px]">notifications_none</span><span>Remind Me</span>';
+          showToast('Removed from your saved agenda');
+        } else {
+          savedAgendaIds.add(id);
+          btn.innerHTML = '<span class="material-symbols-outlined text-[15px] text-fest-red">notifications_active</span><span>Saved</span>';
+          showToast('Saved to My Agenda! Export via .ics anytime.');
+        }
+        persistSavedAgenda();
+        if (savedOnlyMode) renderScheduleCards();
+      } else {
+        btn.innerHTML = '<span class="material-symbols-outlined text-[15px] text-fest-red">notifications_active</span> Reminder Set';
+        showToast('Reminder scheduled 15 mins before session');
+      }
     };
+
+    window.openPublicRegModal = function(eventId) {
+      const evt = allEvents.find((e) => String(e.id) === String(eventId));
+      if (!evt) return;
+      const modal = document.getElementById('public-reg-modal');
+      if (!modal) return;
+      document.getElementById('pub-reg-event-id').value = evt.id;
+      document.getElementById('pub-reg-event-title').textContent = evt.title || 'Event Registration';
+      document.getElementById('pub-reg-event-meta').textContent = `${evt.category || 'General'} • Day ${evt.day_number || 1} • ${evt.time_slot || 'TBA'} • ${evt.venue || 'Main Venue'}`;
+      const statusMsg = document.getElementById('pub-reg-status-msg');
+      if (statusMsg) statusMsg.classList.add('hidden');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    function closePublicRegModal() {
+      const modal = document.getElementById('public-reg-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('close-public-reg-modal')?.addEventListener('click', closePublicRegModal);
+    document.getElementById('cancel-public-reg-modal')?.addEventListener('click', closePublicRegModal);
+    document.getElementById('public-reg-modal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'public-reg-modal') closePublicRegModal();
+    });
+
+    document.getElementById('schedule-pass-lookup-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const q = (document.getElementById('schedule-pass-code-input')?.value || '').trim().toLowerCase();
+      if (!q) return;
+      try {
+        const [regs, students] = await Promise.all([db.getRegistrations(), db.getTeamStudents()]);
+        const st = (students || []).find((s) => [s.student_code, s.code, s.chest_number, s.id, s.student_name, s.name].some((v) => String(v || '').toLowerCase() === q));
+        if (st) {
+          const payload = { id: st.id, name: st.student_name || st.name, code: st.student_code || st.code || st.chest_number };
+          localStorage.setItem('almurafaqa_delegate_pass', JSON.stringify(payload));
+          hydratePassQr(payload);
+          showToast(`Pass loaded for ${payload.name}`);
+          return;
+        }
+        const reg = (regs || []).find((r) => [r.ticket_code, r.id, r.leader_name].some((v) => String(v || '').toLowerCase() === q));
+        if (reg) {
+          const payload = { id: reg.id, name: reg.leader_name, ticket_code: reg.ticket_code || String(reg.id).slice(0, 8).toUpperCase() };
+          localStorage.setItem('almurafaqa_delegate_pass', JSON.stringify(payload));
+          hydratePassQr(payload);
+          showToast(`Pass loaded for ${payload.name}`);
+          return;
+        }
+        hydratePassQr({ ticket_code: q.toUpperCase(), name: 'Not Found' });
+        showToast('No registration or student matched that code');
+      } catch (err) {
+        console.warn('Schedule pass lookup error:', err);
+      }
+    });
+
+    document.getElementById('public-reg-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const eventId = document.getElementById('pub-reg-event-id')?.value;
+      const leaderName = document.getElementById('pub-reg-name')?.value?.trim();
+      const institution = document.getElementById('pub-reg-institution')?.value?.trim();
+      const phone = document.getElementById('pub-reg-phone')?.value?.trim();
+      const teamNote = document.getElementById('pub-reg-team-note')?.value?.trim();
+      const statusMsg = document.getElementById('pub-reg-status-msg');
+      const submitBtn = document.getElementById('btn-pub-reg-submit');
+      if (!eventId || !leaderName || !institution || !phone) return;
+
+      if (submitBtn) submitBtn.disabled = true;
+      try {
+        const ticketCode = `ALM-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
+        const members = teamNote
+          ? teamNote.split(',').map((n) => n.trim()).filter(Boolean).map((n, idx) => ({ name: n, code: `${ticketCode}-${idx + 1}` }))
+          : [{ name: leaderName, code: ticketCode }];
+        const created = await db.addRegistration({
+          event_id: eventId,
+          leader_name: leaderName,
+          college_name: institution,
+          team_name: institution,
+          phone,
+          ticket_code: ticketCode,
+          team_members: members,
+          payment_status: 'pending',
+          checked_in: false,
+          checked_in_at: null
+        });
+        const passPayload = {
+          id: created?.id || '',
+          name: leaderName,
+          ticket_code: created?.ticket_code || ticketCode,
+          institution,
+          checked_in: false
+        };
+        localStorage.setItem('almurafaqa_delegate_pass', JSON.stringify(passPayload));
+        hydratePassQr(passPayload);
+        if (statusMsg) {
+          statusMsg.className = 'text-xs font-semibold rounded-xl p-2.5 bg-emerald-50 text-emerald-800 border border-emerald-200';
+          statusMsg.textContent = `Registered! Ticket Code: ${passPayload.ticket_code}. Saved to your Delegate Pass.`;
+          statusMsg.classList.remove('hidden');
+        }
+        showToast(`Registration confirmed (${passPayload.ticket_code})`);
+      } catch (err) {
+        if (statusMsg) {
+          statusMsg.className = 'text-xs font-semibold rounded-xl p-2.5 bg-rose-50 text-rose-800 border border-rose-200';
+          statusMsg.textContent = `Could not register: ${err.message || 'Check permissions or try Team Leader Portal'}`;
+          statusMsg.classList.remove('hidden');
+        }
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    });
+
+    function exportSavedAgendaIcs() {
+      const targetEvents = allEvents.filter((ev) => savedAgendaIds.has(String(ev.id)));
+      if (targetEvents.length === 0) {
+        showToast('Bookmark at least one session with "Remind Me" first!');
+        return;
+      }
+      const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Al Murafaqa//Festival Agenda//EN'];
+      targetEvents.forEach((ev) => {
+        const dayMeta = currentFestStatus.days?.find((d) => Number(d.day_number) === Number(ev.day_number || 1));
+        const baseDateStr = (dayMeta?.date || new Date().toISOString().slice(0, 10)).replace(/-/g, '');
+        const stageInfo = getEventStageStatus(latestStageOps, ev);
+        lines.push(
+          'BEGIN:VEVENT',
+          `UID:almurafaqa-${ev.id}@almurafaqa.fest`,
+          `DTSTAMP:${new Date().toISOString().replace(/[-:]/g, '').split('.')[0]}Z`,
+          `DTSTART;VALUE=DATE:${baseDateStr}`,
+          `SUMMARY:${String(ev.title || 'Al Murafaqa Event').replace(/[,;\n]/g, ' ')}`,
+          `LOCATION:${String(ev.venue || 'Festival Venue').replace(/[,;\n]/g, ' ')}`,
+          `DESCRIPTION:${String(`${ev.category || 'General'} • ${stageInfo.shiftedTimeSlot || ev.time_slot || ''}`).replace(/[,;\n]/g, ' ')}`,
+          'END:VEVENT'
+        );
+      });
+      lines.push('END:VCALENDAR');
+      const blob = new Blob([lines.join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'al-murafaqa-my-agenda.ics';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast(`Exported ${targetEvents.length} saved session(s) to .ics`);
+    }
+
+    document.getElementById('btn-schedule-export-ics')?.addEventListener('click', exportSavedAgendaIcs);
+    document.getElementById('btn-schedule-saved-only')?.addEventListener('click', (e) => {
+      savedOnlyMode = !savedOnlyMode;
+      e.currentTarget.classList.toggle('bg-fest-red', savedOnlyMode);
+      e.currentTarget.classList.toggle('text-white', savedOnlyMode);
+      e.currentTarget.classList.toggle('bg-neutral-100', !savedOnlyMode);
+      e.currentTarget.classList.toggle('text-neutral-700', !savedOnlyMode);
+      renderScheduleCards();
+    });
+    document.getElementById('schedule-venue-filter')?.addEventListener('change', (e) => {
+      currentVenue = e.target.value || 'all';
+      renderScheduleCards();
+    });
+    document.getElementById('schedule-mode-filter')?.addEventListener('change', (e) => {
+      currentMode = e.target.value || 'all';
+      renderScheduleCards();
+    });
 
     window.handleBook = function(btn) {
       btn.textContent = 'Seat Reserved ✓';
@@ -812,12 +1087,16 @@
         const title = (evt.title || '').toLowerCase();
         const desc = (evt.rules || '').toLowerCase();
         const venue = (evt.venue || '').toLowerCase();
+        const isTeamEvt = Boolean(evt.is_team_event || Number(evt.max_team_size || 1) > 1);
 
         const matchDay = currentDay === 'all' || evtDay === currentDay;
         const matchCategory = currentFilter === 'all' || cat === currentFilter.toLowerCase();
+        const matchVenue = currentVenue === 'all' || (evt.venue || 'Grand Andalusian Dome') === currentVenue;
+        const matchMode = currentMode === 'all' || (currentMode === 'team' ? isTeamEvt : !isTeamEvt);
+        const matchSaved = !savedOnlyMode || savedAgendaIds.has(String(evt.id));
         const matchSearch = !searchTerm || title.includes(searchTerm) || desc.includes(searchTerm) || venue.includes(searchTerm) || cat.includes(searchTerm);
 
-        return matchDay && matchCategory && matchSearch;
+        return matchDay && matchCategory && matchVenue && matchMode && matchSaved && matchSearch;
       });
 
       if (filtered.length === 0) {
@@ -850,20 +1129,33 @@
         const day = `day${dayNum}`;
         const matchedDayInfo = currentFestStatus.days.find((d) => d.day_number === dayNum);
         const isFull = evt.status === 'full';
-        const timeSlot = evt.time_slot || '20:00 - 22:00';
+        const isClosed = ['closed', 'completed'].includes((evt.status || '').toLowerCase());
+        const stageInfo = getEventStageStatus(latestStageOps, evt);
+        const timeSlot = stageInfo.shiftedTimeSlot || evt.time_slot || '20:00 - 22:00';
         const venue = evt.venue || 'Grand Andalusian Dome';
         const initial = (evt.title || 'A')[0].toUpperCase();
         const dayLabel = matchedDayInfo ? `Day ${dayNum} • ${matchedDayInfo.shortDate}` : `Day ${dayNum}`;
+        const isSaved = savedAgendaIds.has(String(evt.id));
+        const canPublicRegister = Boolean(
+          latestSettings?.registrations_open &&
+          !latestRestrictions?.registration_freeze &&
+          !isFull &&
+          !isClosed &&
+          !evt.is_restricted &&
+          !evt.registration_frozen
+        );
 
         return `
           <div data-day="${day}" data-category="${escapeHtml(cat.toLowerCase())}" class="schedule-card relative rounded-2xl p-5 flex flex-col justify-between gap-4 overflow-hidden min-w-0 group bg-white border border-neutral-200/80 shadow-sm hover:shadow-md transition-all">
-            <div class="absolute left-0 top-0 bottom-0 w-1.5 ${isFull ? 'bg-indigo-500' : 'bg-fest-gold'}"></div>
+            <div class="absolute left-0 top-0 bottom-0 w-1.5 ${stageInfo.delayMinutes > 0 ? 'bg-amber-500' : isFull ? 'bg-indigo-500' : 'bg-fest-gold'}"></div>
             <div class="flex flex-col gap-2 pl-2 min-w-0">
               <div class="flex items-center justify-between gap-2 flex-wrap">
-                <span class="font-body text-[11px] bg-fest-red/10 text-fest-red border border-fest-red/20 px-2.5 py-0.5 rounded-full font-bold truncate max-w-full">
-                  ${escapeHtml(timeSlot)}
+                <span class="font-body text-[11px] ${stageInfo.delayMinutes > 0 ? 'bg-amber-100 text-amber-900 border-amber-300' : 'bg-fest-red/10 text-fest-red border-fest-red/20'} border px-2.5 py-0.5 rounded-full font-bold truncate max-w-full">
+                  ${escapeHtml(timeSlot)}${stageInfo.delayMinutes > 0 ? ` (+${stageInfo.delayMinutes}m Delay)` : ''}
                 </span>
-                ${isFull ? `
+                ${stageInfo.isCurfew ? `
+                  <span class="font-body text-[11px] text-rose-700 bg-rose-50 border border-rose-200 px-2 py-0.5 rounded-full font-semibold shrink-0">Curfew Notice</span>
+                ` : isFull ? `
                   <span class="font-body text-[11px] text-indigo-700 bg-indigo-50 border border-indigo-200 px-2 py-0.5 rounded-full font-semibold shrink-0">Capacity Full</span>
                 ` : `
                   <span class="font-body text-[11px] text-neutral-500 font-semibold shrink-0">${escapeHtml(dayLabel)}</span>
@@ -888,16 +1180,21 @@
                 </div>
                 <span class="font-body text-[12px] text-neutral-800 font-semibold truncate">${escapeHtml(cat)}</span>
               </div>
-              <div class="flex items-center gap-1.5 shrink-0">
+              <div class="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
                 ${publishedJudgmentFestIds.has(evt.id) ? `
                   <a href="judgment.html?festId=${encodeURIComponent(evt.id)}" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-body text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition-all flex items-center gap-1">
                     <span class="material-symbols-outlined text-[14px]">fact_check</span>
                     <span>Judging Rules</span>
                   </a>
                 ` : ''}
-                <button type="button" class="remind-btn bg-neutral-100 hover:bg-neutral-200 text-neutral-700 hover:text-fest-red font-body text-[12px] font-semibold px-3 py-1.5 rounded-xl active:scale-95 transition-all flex items-center gap-1 shrink-0 cursor-pointer" onclick="handleRemind(this)">
-                  <span class="material-symbols-outlined text-[15px]">notifications_none</span>
-                  <span>Remind Me</span>
+                ${canPublicRegister ? `
+                  <button type="button" class="bg-fest-red hover:bg-fest-red-light text-white font-body text-[11px] font-bold px-2.5 py-1.5 rounded-xl transition-all cursor-pointer" onclick="openPublicRegModal('${escapeHtml(evt.id)}')">
+                    Register
+                  </button>
+                ` : ''}
+                <button type="button" data-event-id="${escapeHtml(evt.id)}" class="remind-btn ${isSaved ? 'bg-fest-red/10 text-fest-red border border-fest-red/20' : 'bg-neutral-100 hover:bg-neutral-200 text-neutral-700 hover:text-fest-red'} font-body text-[12px] font-semibold px-3 py-1.5 rounded-xl active:scale-95 transition-all flex items-center gap-1 shrink-0 cursor-pointer" onclick="handleRemind(this, '${escapeHtml(evt.id)}')">
+                  <span class="material-symbols-outlined text-[15px]">${isSaved ? 'notifications_active' : 'notifications_none'}</span>
+                  <span>${isSaved ? 'Saved' : 'Remind Me'}</span>
                 </button>
               </div>
             </div>
@@ -909,19 +1206,29 @@
     async function loadScheduleEvents() {
       let categoriesData = [];
       try {
-        const [eventsData, settingsData, catsData, pubJudgments] = await Promise.all([
+        const [eventsData, settingsData, catsData, pubJudgments, stageOpsData, restrictionsData] = await Promise.all([
           db.getEvents ? db.getEvents() : [],
           db.getSettings ? db.getSettings() : null,
           db.getCategories ? db.getCategories() : [],
           db.getPublicFestJudgments ? db.getPublicFestJudgments() : [],
+          db.getStageOps ? db.getStageOps() : null,
+          db.getRestrictions ? db.getRestrictions() : null
         ]);
         allEvents = Array.isArray(eventsData) ? eventsData : [];
         categoriesData = Array.isArray(catsData) ? catsData : [];
+        latestSettings = settingsData;
+        latestStageOps = stageOpsData;
+        latestRestrictions = restrictionsData;
         publishedJudgmentFestIds = new Set(
           (Array.isArray(pubJudgments) ? pubJudgments : [])
             .filter((j) => j && j.is_published === true && j.fest_id)
             .map((j) => j.fest_id)
         );
+        const venueSel = document.getElementById('schedule-venue-filter');
+        if (venueSel) {
+          const venues = Array.from(new Set(allEvents.map((e) => (e.venue || 'Grand Andalusian Dome').trim()).filter(Boolean))).sort();
+          venueSel.innerHTML = `<option value="all">All Venues</option>` + venues.map((v) => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
+        }
         if (settingsData) applyScheduleFestStatus(settingsData);
       } catch (err) {
         console.error('Failed to load events:', err);

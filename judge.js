@@ -10,6 +10,7 @@ import {
 } from './supabase-config.js';
 
 const SESSION_KEY = 'almurafaqa_judge_session_token';
+const DRAFT_KEY_PREFIX = 'almurafaqa_judge_draft_';
 
 let activeToken = '';
 let activeTokenRecord = null;
@@ -19,6 +20,51 @@ let rulesState = [];
 let remarksState = [];
 let realtimeChannel = null;
 let heartbeatTimer = null;
+let isDirty = false;
+
+function getDraftStorageKey() {
+  if (!activeToken || !activeFest?.id) return '';
+  return `${DRAFT_KEY_PREFIX}${activeToken}_${activeFest.id}`;
+}
+
+function updateDraftStatusBadge(text, cls = 'bg-slate-100 text-slate-600') {
+  const el = document.getElementById('judge-draft-status');
+  if (!el) return;
+  el.className = `px-2 py-0.5 rounded-full font-semibold text-[10px] ${cls}`;
+  el.textContent = text;
+}
+
+function saveLocalDraft() {
+  isDirty = true;
+  const key = getDraftStorageKey();
+  if (!key) return;
+  try {
+    const summaryVal = document.getElementById('judge-rules-summary')?.value || '';
+    localStorage.setItem(key, JSON.stringify({
+      saved_at: Date.now(),
+      rules: rulesState,
+      rules_summary: summaryVal,
+      scores_or_remarks: remarksState
+    }));
+    updateDraftStatusBadge('Unsynced local draft auto-saved', 'bg-amber-100 text-amber-900');
+  } catch (_) {}
+}
+
+function clearLocalDraft() {
+  isDirty = false;
+  const key = getDraftStorageKey();
+  if (key) {
+    try { localStorage.removeItem(key); } catch (_) {}
+  }
+  updateDraftStatusBadge('Synced with Admin', 'bg-emerald-100 text-emerald-800');
+}
+
+window.addEventListener('beforeunload', (e) => {
+  if (isDirty && activeToken) {
+    e.preventDefault();
+    e.returnValue = '';
+  }
+});
 
 function escapeHtml(str) {
   if (str === null || str === undefined) return '';
@@ -170,10 +216,32 @@ function populateWorkspace(verified) {
   const summaryEl = document.getElementById('judge-rules-summary');
   if (summaryEl) {
     summaryEl.value = activeEntry?.rules_summary || '';
+    if (!summaryEl.dataset.draftBound) {
+      summaryEl.dataset.draftBound = 'true';
+      summaryEl.addEventListener('input', saveLocalDraft);
+    }
   }
 
-  rulesState = Array.isArray(activeEntry?.rules) && activeEntry.rules.length > 0
-    ? activeEntry.rules.map((r, i) => ({
+  let restoredDraft = null;
+  try {
+    const rawDraft = localStorage.getItem(getDraftStorageKey());
+    if (rawDraft) {
+      const parsed = JSON.parse(rawDraft);
+      const serverTs = activeEntry?.updated_at ? new Date(activeEntry.updated_at).getTime() : 0;
+      if (parsed && Number(parsed.saved_at || 0) > serverTs) {
+        restoredDraft = parsed;
+      }
+    }
+  } catch (_) {}
+
+  const sourceRules = restoredDraft?.rules || activeEntry?.rules;
+  const sourceRemarks = restoredDraft?.scores_or_remarks || activeEntry?.scores_or_remarks;
+  if (restoredDraft && summaryEl && restoredDraft.rules_summary !== undefined) {
+    summaryEl.value = restoredDraft.rules_summary;
+  }
+
+  rulesState = Array.isArray(sourceRules) && sourceRules.length > 0
+    ? sourceRules.map((r, i) => ({
         id: r.id || `rule_${Date.now()}_${i}`,
         title: r.title || '',
         description: r.description || '',
@@ -181,8 +249,8 @@ function populateWorkspace(verified) {
       }))
     : [{ id: `rule_${Date.now()}_0`, title: '', description: '', max_points: '' }];
 
-  remarksState = Array.isArray(activeEntry?.scores_or_remarks)
-    ? activeEntry.scores_or_remarks.map((m, i) => ({
+  remarksState = Array.isArray(sourceRemarks)
+    ? sourceRemarks.map((m, i) => ({
         id: m.id || `eval_${Date.now()}_${i}`,
         contestant_name: m.contestant_name || '',
         institution: m.institution || '',
@@ -196,6 +264,14 @@ function populateWorkspace(verified) {
   renderRulesList();
   renderScoringGrid();
   updatePublicationStatusPill(activeEntry);
+  if (restoredDraft) {
+    isDirty = true;
+    updateDraftStatusBadge('Restored unsynced draft', 'bg-amber-100 text-amber-900');
+    showToast('Restored unsynced local scoring draft.', 'info');
+  } else {
+    isDirty = false;
+    updateDraftStatusBadge('Synced with Admin', 'bg-emerald-100 text-emerald-800');
+  }
   startSessionSecurityWatch();
 }
 
@@ -313,6 +389,10 @@ function recomputeJudgeGridRanks() {
     .sort((a, b) => b.total - a.total);
 
   const rankByIdx = new Map();
+  const scoreCounts = new Map();
+  sortedValid.forEach((item) => {
+    scoreCounts.set(item.total, (scoreCounts.get(item.total) || 0) + 1);
+  });
   let lastScore = null;
   let currentRank = 0;
   sortedValid.forEach((item, pos) => {
@@ -331,18 +411,20 @@ function recomputeJudgeGridRanks() {
     const rankEl = document.querySelector(`#judge-remarks-list .judge-row-rank[data-idx="${idx}"]`);
     if (rankEl) {
       const r = rankByIdx.get(idx);
+      const isTied = total !== null && (scoreCounts.get(total) || 0) > 1;
+      const tieSuffix = isTied ? ' (TIE)' : '';
       if (r === 1) {
-        rankEl.textContent = '1ST';
-        rankEl.className = 'judge-row-rank inline-flex px-2 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-mono font-bold text-[10px]';
+        rankEl.textContent = `1ST${tieSuffix}`;
+        rankEl.className = `judge-row-rank inline-flex px-2 py-0.5 rounded ${isTied ? 'bg-amber-200 ring-2 ring-amber-500' : 'bg-amber-100'} text-amber-900 border border-amber-300 font-mono font-bold text-[10px]`;
       } else if (r === 2) {
-        rankEl.textContent = '2ND';
-        rankEl.className = 'judge-row-rank inline-flex px-2 py-0.5 rounded bg-slate-200 text-slate-800 border border-slate-300 font-mono font-bold text-[10px]';
+        rankEl.textContent = `2ND${tieSuffix}`;
+        rankEl.className = `judge-row-rank inline-flex px-2 py-0.5 rounded ${isTied ? 'bg-amber-100 ring-2 ring-amber-400 text-amber-900' : 'bg-slate-200 text-slate-800'} border border-slate-300 font-mono font-bold text-[10px]`;
       } else if (r === 3) {
-        rankEl.textContent = '3RD';
-        rankEl.className = 'judge-row-rank inline-flex px-2 py-0.5 rounded bg-orange-100 text-orange-900 border border-orange-200 font-mono font-bold text-[10px]';
+        rankEl.textContent = `3RD${tieSuffix}`;
+        rankEl.className = `judge-row-rank inline-flex px-2 py-0.5 rounded ${isTied ? 'bg-amber-100 ring-2 ring-amber-400' : 'bg-orange-100'} text-orange-900 border border-orange-200 font-mono font-bold text-[10px]`;
       } else if (r) {
-        rankEl.textContent = `#${r}`;
-        rankEl.className = 'judge-row-rank font-mono font-semibold text-[11px] text-slate-600';
+        rankEl.textContent = `#${r}${tieSuffix}`;
+        rankEl.className = `judge-row-rank font-mono font-semibold text-[11px] ${isTied ? 'text-amber-700 font-bold' : 'text-slate-600'}`;
       } else {
         rankEl.textContent = '—';
         rankEl.className = 'judge-row-rank font-mono text-[11px] text-slate-400';
@@ -487,11 +569,11 @@ function renderScoringGrid() {
   `;
 
   container.querySelectorAll('.input-rem-name').forEach((el) => {
-    el.addEventListener('input', () => { remarksState[Number(el.getAttribute('data-idx'))].contestant_name = el.value; });
+    el.addEventListener('input', () => { remarksState[Number(el.getAttribute('data-idx'))].contestant_name = el.value; saveLocalDraft(); });
     el.addEventListener('keydown', (e) => handleGridVerticalNav(e, '#judge-remarks-list'));
   });
   container.querySelectorAll('.input-rem-inst').forEach((el) => {
-    el.addEventListener('input', () => { remarksState[Number(el.getAttribute('data-idx'))].institution = el.value; });
+    el.addEventListener('input', () => { remarksState[Number(el.getAttribute('data-idx'))].institution = el.value; saveLocalDraft(); });
     el.addEventListener('keydown', (e) => handleGridVerticalNav(e, '#judge-remarks-list'));
   });
   container.querySelectorAll('.input-grid-crit').forEach((el) => {
@@ -515,6 +597,7 @@ function renderScoringGrid() {
         delete remarksState[idx].criteria_scores[ruleId];
       }
       recomputeJudgeGridRanks();
+      saveLocalDraft();
     });
     el.addEventListener('keydown', (e) => handleGridVerticalNav(e, '#judge-remarks-list'));
   });
@@ -522,17 +605,19 @@ function renderScoringGrid() {
     el.addEventListener('input', () => {
       remarksState[Number(el.getAttribute('data-idx'))].score = el.value;
       recomputeJudgeGridRanks();
+      saveLocalDraft();
     });
     el.addEventListener('keydown', (e) => handleGridVerticalNav(e, '#judge-remarks-list'));
   });
   container.querySelectorAll('.input-rem-notes').forEach((el) => {
-    el.addEventListener('input', () => { remarksState[Number(el.getAttribute('data-idx'))].remarks = el.value; });
+    el.addEventListener('input', () => { remarksState[Number(el.getAttribute('data-idx'))].remarks = el.value; saveLocalDraft(); });
     el.addEventListener('keydown', (e) => handleGridVerticalNav(e, '#judge-remarks-list'));
   });
   container.querySelectorAll('.btn-remove-remark').forEach((btn) => {
     btn.addEventListener('click', () => {
       remarksState.splice(Number(btn.getAttribute('data-idx')), 1);
       renderScoringGrid();
+      saveLocalDraft();
     });
   });
 
@@ -737,6 +822,7 @@ function bindEvents() {
 
   document.getElementById('judge-grid-search')?.addEventListener('input', renderScoringGrid);
   document.getElementById('btn-load-fest-competitors')?.addEventListener('click', loadFestCompetitorsIntoGrid);
+  document.getElementById('btn-print-judge-sheet')?.addEventListener('click', () => window.print());
 
   document.getElementById('btn-save-sync-judgment')?.addEventListener('click', async () => {
     if (!activeToken || !activeFest?.id) return;
@@ -772,6 +858,7 @@ function bindEvents() {
         scores_or_remarks: preparedRemarks,
       });
       activeEntry = saved;
+      clearLocalDraft();
       updatePublicationStatusPill(saved);
       if (saved._cloudSyncWarning) {
         showToast(saved._cloudSyncWarning, 'warning');

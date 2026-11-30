@@ -355,6 +355,15 @@
           <span class="material-symbols-outlined text-[18px]">print</span>
           <span>Delegation Passes &amp; Printouts</span>
         </button>
+
+        <button 
+          type="button" 
+          class="leader-tab-btn px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100 flex items-center gap-2 transition-all" 
+          data-tab="results"
+        >
+          <span class="material-symbols-outlined text-[18px]">emoji_events</span>
+          <span>Results &amp; Check-In</span>
+        </button>
       </nav>
 
       <!-- ================================================================== -->
@@ -388,15 +397,25 @@
             </select>
           </div>
 
-          <!-- Add Student Button -->
-          <button 
-            type="button" 
-            id="btn-open-add-student-modal" 
-            class="h-10 px-4 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all active:scale-[0.98]"
-          >
-            <span class="material-symbols-outlined text-[18px]">person_add</span>
-            <span>+ Enroll New Student</span>
-          </button>
+          <!-- Bulk CSV & Add Student Buttons -->
+          <div class="flex items-center gap-2 flex-wrap">
+            <button 
+              type="button" 
+              id="btn-open-bulk-csv-students" 
+              class="h-10 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
+            >
+              <span class="material-symbols-outlined text-[17px]">upload_file</span>
+              <span>Import CSV</span>
+            </button>
+            <button 
+              type="button" 
+              id="btn-open-add-student-modal" 
+              class="h-10 px-4 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all active:scale-[0.98]"
+            >
+              <span class="material-symbols-outlined text-[18px]">person_add</span>
+              <span>+ Enroll New Student</span>
+            </button>
+          </div>
         </div>
 
         <!-- Students List / Table Container -->
@@ -640,8 +659,71 @@
 
       </section>
 
+      <!-- ================================================================== -->
+      <!-- TAB 4: MY DELEGATION RESULTS & CHECK-IN STATUS                     -->
+      <!-- ================================================================== -->
+      <section id="pane-results" class="leader-tab-pane hidden space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Delegation Championship Points</span>
+            <div id="leader-results-total-points" class="font-mono font-black text-2xl text-brand-700 mt-1">0</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Podium Medals Won</span>
+            <div id="leader-results-medals" class="font-bold text-lg text-slate-900 mt-1">🥇 0 &nbsp;🥈 0 &nbsp;🥉 0</div>
+          </div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gate Admitted Contenders</span>
+            <div id="leader-results-checkin-ratio" class="font-mono font-black text-2xl text-emerald-700 mt-1">0 / 0</div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="font-bold text-sm text-slate-900">Published Delegation Podiums</h3>
+            <a href="results.html" class="text-xs font-bold text-brand-700 hover:underline">Open Full Results →</a>
+          </div>
+          <div id="leader-results-winners-list" class="space-y-2 text-xs text-slate-600">
+            <div class="py-4 text-center text-slate-400">Checking live competition results...</div>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+          <h3 class="font-bold text-sm text-slate-900">Student Gate Check-In Tracker</h3>
+          <div id="leader-checkin-status-list" class="divide-y divide-slate-100 text-xs"></div>
+        </div>
+      </section>
+
     </main>
 
+  </div>
+
+  <!-- ====================================================================== -->
+  <!-- MODAL: BULK CSV STUDENT IMPORT                                         -->
+  <!-- ====================================================================== -->
+  <div id="modal-bulk-students-csv" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-brand-700">Roster Accelerator</span>
+          <h3 class="font-extrabold text-lg text-slate-900">Bulk CSV Student Import</h3>
+        </div>
+        <button type="button" class="btn-close-modal p-1.5 text-slate-400 hover:text-slate-700 rounded-lg">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+      <p class="text-xs text-slate-600 leading-relaxed">
+        Paste CSV rows formatted as <code class="font-mono bg-slate-100 px-1 rounded">Name, Category, Gender</code> (e.g., <code class="font-mono bg-slate-100 px-1 rounded">Amina Tariq, Senior, Female</code>). Categories: Senior, Junior, Sub-Junior, General.
+      </p>
+      <div class="space-y-2">
+        <input type="file" id="bulk-students-csv-file" accept=".csv,text/csv" class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-brand-50 file:text-brand-700" />
+        <textarea id="bulk-students-csv-text" rows="6" placeholder="Amina Tariq, Senior, Female&#10;Yusuf Al-Kindi, Junior, Male" class="w-full p-3 rounded-xl bg-slate-50 border border-slate-200 font-mono text-xs text-slate-900 focus:outline-none focus:border-brand-600"></textarea>
+      </div>
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" class="btn-close-modal px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs">Cancel</button>
+        <button type="button" id="btn-run-bulk-csv-students" class="px-5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-xs shadow-sm">Import Roster Rows</button>
+      </div>
+    </div>
   </div>
 
   <!-- ====================================================================== -->

@@ -361,8 +361,17 @@
         </div>
       </a>
 
-      <!-- Right Corner: Navigation Menu Button -->
-      <div class="flex items-center gap-2 shrink-0">
+      <!-- Right Corner: Navigation Menu Button & Quick Actions -->
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btn-home-alerts-quick" type="button" aria-label="Festival Notices" class="relative flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-white/10 hover:bg-white/20 border border-fest-gold/30 hover:border-fest-gold/60 text-white transition-all shadow-md cursor-pointer active:scale-95 backdrop-blur-md">
+          <span class="material-symbols-outlined text-[18px] text-fest-gold">notifications</span>
+          <span class="hidden md:inline font-headline text-[12px] font-bold tracking-wide">Alerts</span>
+          <span id="home-alerts-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-[#16050B] font-mono text-[10px] font-extrabold flex items-center justify-center shadow">0</span>
+        </button>
+        <button id="btn-home-pass-quick" type="button" aria-label="Open Delegate Pass" class="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-fest-gold/20 hover:bg-fest-gold/30 border border-fest-gold/45 text-white transition-all shadow-md cursor-pointer active:scale-95 backdrop-blur-md">
+          <span class="material-symbols-outlined text-[18px] text-fest-gold">qr_code_2</span>
+          <span class="hidden sm:inline font-headline text-[12px] font-bold tracking-wide">Pass</span>
+        </button>
         <!-- Modern Luxury Menu Toggle Button -->
         <button id="mobile-menu-toggle" aria-label="Open Navigation Menu" class="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-white/10 hover:bg-white/20 border border-fest-gold/30 hover:border-fest-gold/60 text-white transition-all shadow-md group cursor-pointer active:scale-95 backdrop-blur-md">
           <span class="font-body text-[11px] sm:text-sm font-bold tracking-wider uppercase text-fest-cream group-hover:text-fest-gold transition-colors">Menu</span>
@@ -985,6 +994,53 @@
         </div>
       </section>
 
+      <!-- ================= LIVE TICKER, ANNOUNCEMENTS & ON-STAGE STRIP ================= -->
+      <section id="home-live-command-strip" class="w-full max-w-5xl mx-auto px-3 sm:px-6 mt-4 flex flex-col gap-3">
+        <!-- Dynamic Live Ticker -->
+        <div id="home-live-ticker-bar" class="hidden rounded-2xl bg-gradient-to-r from-[#4B0A1F] via-[#6B1230] to-[#4B0A1F] border border-fest-gold/40 px-4 py-2.5 text-white shadow-lg flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="shrink-0 px-2 py-0.5 rounded-md bg-fest-gold text-[#16050B] font-mono text-[10px] font-extrabold uppercase tracking-wider">LIVE</span>
+            <p id="home-live-ticker-text" class="text-xs sm:text-sm font-semibold text-amber-50 truncate"></p>
+          </div>
+          <a href="kiosk.html" class="shrink-0 text-[11px] font-bold text-fest-gold hover:underline flex items-center gap-1">
+            <span>Auditorium Board</span>
+            <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
+          </a>
+        </div>
+
+        <!-- Active / Urgent Announcements Banner -->
+        <div id="home-urgent-announcement-bar" class="hidden rounded-2xl bg-amber-50 border border-amber-300/80 px-4 py-3 text-neutral-900 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="flex items-start gap-2.5 min-w-0">
+            <span class="material-symbols-outlined text-amber-600 text-[20px] shrink-0 mt-0.5">campaign</span>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="home-announcement-badge" class="text-[10px] font-extrabold uppercase tracking-wider px-2 py-0.5 rounded-full bg-amber-200 text-amber-900">Notice</span>
+                <h3 id="home-announcement-title" class="font-headline text-sm font-bold text-neutral-900 truncate"></h3>
+              </div>
+              <p id="home-announcement-body" class="text-xs text-neutral-700 mt-0.5 line-clamp-2"></p>
+            </div>
+          </div>
+          <button type="button" id="btn-home-open-alerts-banner" class="shrink-0 self-start sm:self-center px-3 py-1.5 rounded-xl bg-amber-900/10 hover:bg-amber-900/20 text-amber-950 font-bold text-[11px] transition-all cursor-pointer">
+            View All Bulletins
+          </button>
+        </div>
+
+        <!-- Live Stage Ops & Venue Delays Strip -->
+        <div id="home-stage-ops-strip" class="hidden rounded-2xl bg-white/95 backdrop-blur-md border border-neutral-200/90 p-3.5 sm:p-4 shadow-sm flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+              <span class="font-headline text-sm font-extrabold text-neutral-900">Now On Stage &amp; Live Venue Telemetry</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <span id="home-stage-restriction-pill" class="hidden px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200"></span>
+              <a href="kiosk.html" class="text-[11px] font-bold text-fest-red hover:underline">Open Kiosk Mode →</a>
+            </div>
+          </div>
+          <div id="home-stage-ops-cards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"></div>
+        </div>
+      </section>
+
       <!-- ================= LIVE VIDEO STREAM SHOWCASE ================= -->
       <section class="reveal-slide-up w-full max-w-5xl mx-auto px-3 sm:px-6 mt-6 flex flex-col gap-3" id="video-en-vivo">
         <div class="flex items-center justify-between gap-2 px-1">
@@ -1142,7 +1198,7 @@
               <span class="material-symbols-outlined text-[19px]">groups</span>
             </div>
             <div class="flex flex-col items-center">
-              <span class="font-headline text-[24px] sm:text-[28px] font-extrabold text-[#4B0A1F] tracking-tight leading-none mb-1.5">3</span>
+              <span id="home-metric-teams" class="font-headline text-[24px] sm:text-[28px] font-extrabold text-[#4B0A1F] tracking-tight leading-none mb-1.5">3</span>
               <span class="font-body text-[10px] sm:text-[12px] font-bold text-neutral-500 uppercase tracking-wider text-center">TOTAL TEAMS</span>
             </div>
           </div>
@@ -1151,7 +1207,7 @@
               <span class="material-symbols-outlined text-[19px]">school</span>
             </div>
             <div class="flex flex-col items-center">
-              <span class="font-headline text-[24px] sm:text-[28px] font-extrabold text-[#4B0A1F] tracking-tight leading-none mb-1.5">250+</span>
+              <span id="home-metric-students" class="font-headline text-[24px] sm:text-[28px] font-extrabold text-[#4B0A1F] tracking-tight leading-none mb-1.5">250+</span>
               <span class="font-body text-[10px] sm:text-[12px] font-bold text-neutral-500 uppercase tracking-wider text-center">STUDENTS</span>
             </div>
           </div>
@@ -1160,7 +1216,7 @@
               <span class="material-symbols-outlined text-[19px]">event_note</span>
             </div>
             <div class="flex flex-col items-center">
-              <span class="font-headline text-[24px] sm:text-[28px] font-extrabold text-[#4B0A1F] tracking-tight leading-none mb-1.5">100+</span>
+              <span id="home-metric-events" class="font-headline text-[24px] sm:text-[28px] font-extrabold text-[#4B0A1F] tracking-tight leading-none mb-1.5">100+</span>
               <span class="font-body text-[10px] sm:text-[12px] font-bold text-neutral-500 uppercase tracking-wider text-center">PROGRAMMES</span>
             </div>
           </div>
@@ -1214,6 +1270,9 @@
           </div>
         </div>
 
+        <!-- Compact Top-3 Team Championship Standings Strip -->
+        <div id="home-standings-strip" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
+
         <!-- Results Grid Container -->
         <div id="results-cards-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           <!-- Loading placeholder state -->
@@ -1259,7 +1318,7 @@
                   Programmes &amp; Schedule
                   <span class="material-symbols-outlined text-[16px] text-fest-orange">arrow_forward</span>
                 </span>
-                <span class="font-body text-[12px] text-neutral-600 mt-0.5 leading-snug">3 Teams Competing • 100+ Programmes</span>
+                <span id="home-footer-programmes-summary" class="font-body text-[12px] text-neutral-600 mt-0.5 leading-snug">Delegation Teams &amp; Festival Programmes</span>
               </div>
             </a>
 
@@ -1307,7 +1366,7 @@
             </div>
 
             <div class="relative z-10 pt-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 text-[11px] text-fest-cream/65 font-body">
-              <span>© 2025 Al Murafaqa Cultural &amp; Literary Gathering. All rights reserved.</span>
+              <span id="home-footer-copyright">© 2026 Al Murafaqa Cultural &amp; Literary Gathering. All rights reserved.</span>
               <span class="text-fest-gold/90 font-semibold">Quinta Edición • Live Cultural Portal</span>
             </div>
           </div>
@@ -1316,6 +1375,56 @@
       </div>
     </div>
   </main>
+
+  <!-- ================= DELEGATE PASS & QUICK LOOKUP MODAL ================= -->
+  <div id="home-pass-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-md hidden items-center justify-center p-4">
+    <div class="relative w-full max-w-sm rounded-3xl bg-white p-6 flex flex-col gap-4 shadow-2xl border border-neutral-200">
+      <button type="button" id="close-home-pass-modal" class="absolute top-4 right-4 w-9 h-9 rounded-full bg-neutral-100 hover:bg-neutral-200 flex items-center justify-center text-neutral-700 transition-colors cursor-pointer">
+        <span class="material-symbols-outlined text-[20px]">close</span>
+      </button>
+      <div class="text-center pr-6">
+        <span class="font-body text-[10px] text-fest-orange font-bold uppercase tracking-widest">AL MURAFAQA • ENTRY ACCREDITATION</span>
+        <h3 class="font-headline text-xl font-extrabold text-neutral-900 mt-0.5">Delegate Pass &amp; Lookup</h3>
+      </div>
+
+      <form id="home-pass-lookup-form" class="flex items-center gap-2">
+        <input id="home-pass-lookup-input" type="text" placeholder="Ticket / Student code (ALM-... or STU-...)" class="flex-1 min-w-0 h-9 px-3 rounded-xl bg-neutral-50 border border-neutral-200 text-xs font-mono text-neutral-900 focus:outline-none focus:border-fest-red" />
+        <button type="submit" class="h-9 px-3.5 rounded-xl bg-fest-red hover:bg-fest-red-light text-white text-xs font-bold shrink-0 cursor-pointer">Find</button>
+      </form>
+
+      <div id="home-pass-card-body" class="rounded-2xl bg-neutral-50 border border-neutral-200 p-4 flex flex-col items-center text-center gap-2.5">
+        <div class="w-40 h-40 rounded-xl bg-white border border-neutral-200 p-2 flex items-center justify-center">
+          <img id="home-pass-qr-img" src="" alt="Delegate QR Code" class="w-full h-full object-contain" />
+        </div>
+        <div id="home-pass-holder-name" class="font-headline font-bold text-base text-neutral-900">Guest Festival Pass</div>
+        <div id="home-pass-holder-meta" class="text-[11px] font-mono font-bold text-fest-red">Present code at ingress gate</div>
+        <div id="home-pass-checkin-badge" class="hidden px-2.5 py-0.5 rounded-full text-[10px] font-bold"></div>
+      </div>
+
+      <div class="flex items-center justify-between gap-2 text-xs">
+        <a id="home-pass-profile-link" href="profile.html" class="text-fest-red font-bold hover:underline">Open Full ID Card →</a>
+        <a href="schedule.html" class="text-neutral-600 font-semibold hover:text-neutral-900">View Schedule</a>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= FESTIVAL BULLETINS MODAL ================= -->
+  <div id="home-alerts-modal" class="fixed inset-0 z-50 bg-black/75 backdrop-blur-md hidden items-center justify-center p-4">
+    <div class="relative w-full max-w-lg rounded-3xl bg-white p-6 flex flex-col gap-4 shadow-2xl border border-neutral-200 max-h-[85vh]">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <span class="text-[10px] font-bold uppercase tracking-widest text-fest-orange">Live Festival Dispatch</span>
+          <h3 class="font-headline text-xl font-extrabold text-neutral-900">Official Announcements</h3>
+        </div>
+        <button type="button" id="close-home-alerts-modal" class="w-9 h-9 rounded-full bg-neutral-100 hover:bg-neutral-200 flex items-center justify-center text-neutral-700 transition-colors cursor-pointer">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+      <div id="home-alerts-list" class="flex-1 overflow-y-auto space-y-2.5 pr-1">
+        <div class="py-8 text-center text-xs text-neutral-500">Checking official festival announcements...</div>
+      </div>
+    </div>
+  </div>
 
   <!-- Toast Notification Pill -->
   <div id="toast-banner" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-fest-dark text-white border border-fest-gold/40 px-4 py-2.5 rounded-full shadow-2xl font-body text-[12px] font-semibold flex items-center gap-2 opacity-0 pointer-events-none transition-all duration-300 translate-y-3">
@@ -1521,7 +1630,14 @@
   </script>
 
   <script type="module">
-    import { db, evaluateFestLiveStatus, formatFestDateShort } from './supabase-config.js';
+    import {
+      db,
+      evaluateFestLiveStatus,
+      formatFestDateShort,
+      computeChampionshipStandings,
+      buildQrImageUrl,
+      buildFallbackQrDataUri
+    } from './supabase-config.js';
 
     let latestSettings = null;
     let activeVideoSettings = {
@@ -1776,17 +1892,288 @@
       return false;
     };
 
-    // Hydrate active settings (Video Section, Live Dates Status, Ticker & Maintenance/Lockdown Mode)
+    // Hydrate active settings (Video Section, Live Dates Status, Ticker, Stage Ops, Metrics & Pass Lookup)
+    function renderHomePassCard(passData = {}) {
+      const qrImg = document.getElementById('home-pass-qr-img');
+      const nameEl = document.getElementById('home-pass-holder-name');
+      const metaEl = document.getElementById('home-pass-holder-meta');
+      const badgeEl = document.getElementById('home-pass-checkin-badge');
+      const profileLink = document.getElementById('home-pass-profile-link');
+
+      const code = passData.ticket_code || passData.code || passData.chest_number || 'ALM-GUEST-PASS';
+      const holder = passData.name || passData.leader_name || 'Guest / Public Delegate';
+      const inst = passData.institution || passData.college_name || passData.team_name || 'Al Murafaqa Gathering';
+      const targetUrl = new URL(`profile.html?code=${encodeURIComponent(code)}`, window.location.href).href;
+
+      if (qrImg) {
+        qrImg.onerror = () => {
+          qrImg.onerror = null;
+          qrImg.src = buildFallbackQrDataUri(code);
+        };
+        qrImg.src = buildQrImageUrl(targetUrl, 180);
+      }
+      if (nameEl) nameEl.textContent = holder;
+      if (metaEl) metaEl.textContent = `${code} • ${inst}`;
+      if (badgeEl) {
+        if (typeof passData.checked_in === 'boolean') {
+          badgeEl.className = passData.checked_in
+            ? 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200'
+            : 'px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200';
+          badgeEl.textContent = passData.checked_in ? 'Gate Checked In' : 'Registered • Ready for Gate';
+          badgeEl.classList.remove('hidden');
+        } else {
+          badgeEl.classList.add('hidden');
+        }
+      }
+      if (profileLink) {
+        profileLink.href = passData.id ? `profile.html?id=${encodeURIComponent(passData.id)}` : `profile.html?code=${encodeURIComponent(code)}`;
+      }
+    }
+
+    function openHomePassModal(prefillCode = '') {
+      const modal = document.getElementById('home-pass-modal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      let savedPass = {};
+      try {
+        savedPass = JSON.parse(localStorage.getItem('almurafaqa_delegate_pass') || '{}') || {};
+      } catch {}
+      const input = document.getElementById('home-pass-lookup-input');
+      if (input && prefillCode) input.value = prefillCode;
+      if (prefillCode) {
+        lookupPassByCode(prefillCode);
+      } else {
+        renderHomePassCard(savedPass);
+      }
+    }
+
+    function closeHomePassModal() {
+      const modal = document.getElementById('home-pass-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function lookupPassByCode(rawQuery) {
+      const q = (rawQuery || '').trim().toLowerCase();
+      if (!q) {
+        if (window.showToast) window.showToast('Enter a ticket or student code to look up');
+        return;
+      }
+      try {
+        const [regs, students] = await Promise.all([
+          db.getRegistrations(),
+          db.getTeamStudents()
+        ]);
+        const matchedStudent = (students || []).find((s) =>
+          [s.student_code, s.code, s.chest_number, s.id, s.student_name, s.name].some((v) => String(v || '').toLowerCase() === q || String(v || '').toLowerCase().includes(q))
+        );
+        if (matchedStudent) {
+          const leader = (await (db.getTeamLeaders ? db.getTeamLeaders() : [])).find((l) => l.id === matchedStudent.team_leader_id);
+          const payload = {
+            id: matchedStudent.id,
+            name: matchedStudent.student_name || matchedStudent.name || 'Delegation Student',
+            code: matchedStudent.student_code || matchedStudent.code || matchedStudent.chest_number,
+            institution: leader?.institution_name || leader?.team_name || matchedStudent.team_leaders?.institution_name || 'Delegation Member',
+            checked_in: Boolean(matchedStudent.checked_in)
+          };
+          localStorage.setItem('almurafaqa_delegate_pass', JSON.stringify(payload));
+          renderHomePassCard(payload);
+          if (window.showToast) window.showToast(`Loaded pass for ${payload.name}`);
+          return;
+        }
+        const matchedReg = (regs || []).find((r) =>
+          [r.ticket_code, r.id, r.leader_name].some((v) => String(v || '').toLowerCase() === q || String(v || '').toLowerCase().includes(q))
+        );
+        if (matchedReg) {
+          const payload = {
+            id: matchedReg.id,
+            name: matchedReg.leader_name || 'Registered Delegate',
+            ticket_code: matchedReg.ticket_code || String(matchedReg.id).slice(0, 8).toUpperCase(),
+            institution: matchedReg.college_name || matchedReg.team_name || 'Public Registration',
+            checked_in: Boolean(matchedReg.checked_in)
+          };
+          localStorage.setItem('almurafaqa_delegate_pass', JSON.stringify(payload));
+          renderHomePassCard(payload);
+          if (window.showToast) window.showToast(`Loaded pass for ${payload.name}`);
+          return;
+        }
+        renderHomePassCard({ ticket_code: rawQuery.trim().toUpperCase(), name: 'Code Not Found in Roster', institution: 'Verify spelling or check Participants directory' });
+      } catch (err) {
+        console.warn('Pass lookup failed:', err);
+      }
+    }
+
+    function openHomeAlertsModal() {
+      const modal = document.getElementById('home-alerts-modal');
+      if (!modal) return;
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeHomeAlertsModal() {
+      const modal = document.getElementById('home-alerts-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    document.getElementById('btn-home-pass-quick')?.addEventListener('click', () => openHomePassModal());
+    document.getElementById('close-home-pass-modal')?.addEventListener('click', closeHomePassModal);
+    document.getElementById('home-pass-modal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'home-pass-modal') closeHomePassModal();
+    });
+    document.getElementById('home-pass-lookup-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      lookupPassByCode(document.getElementById('home-pass-lookup-input')?.value || '');
+    });
+    document.getElementById('btn-home-alerts-quick')?.addEventListener('click', openHomeAlertsModal);
+    document.getElementById('btn-home-open-alerts-banner')?.addEventListener('click', openHomeAlertsModal);
+    document.getElementById('close-home-alerts-modal')?.addEventListener('click', closeHomeAlertsModal);
+    document.getElementById('home-alerts-modal')?.addEventListener('click', (e) => {
+      if (e.target.id === 'home-alerts-modal') closeHomeAlertsModal();
+    });
+
+    if (window.location.hash === '#open-pass') {
+      const codeParam = new URLSearchParams(window.location.search).get('code') || '';
+      setTimeout(() => openHomePassModal(codeParam), 120);
+    }
+    window.addEventListener('hashchange', () => {
+      if (window.location.hash === '#open-pass') openHomePassModal();
+    });
+
+    function hydrateLiveCommandStrip(settings, stageOps, restrictions, announcements, events, leaders, students) {
+      // Dynamic metrics
+      const activeTeamsCount = Math.max((leaders || []).length, 0);
+      const studentsCount = (students || []).length;
+      const eventsCount = (events || []).length;
+      const teamsEl = document.getElementById('home-metric-teams');
+      const studentsEl = document.getElementById('home-metric-students');
+      const eventsEl = document.getElementById('home-metric-events');
+      const summaryEl = document.getElementById('home-footer-programmes-summary');
+      const copyEl = document.getElementById('home-footer-copyright');
+
+      if (teamsEl && activeTeamsCount > 0) teamsEl.textContent = String(activeTeamsCount);
+      if (studentsEl && studentsCount > 0) studentsEl.textContent = String(studentsCount);
+      if (eventsEl && eventsCount > 0) eventsEl.textContent = String(eventsCount);
+      if (summaryEl && (activeTeamsCount > 0 || eventsCount > 0)) {
+        summaryEl.textContent = `${activeTeamsCount || 3} Teams Competing • ${eventsCount || 0} Programmes`;
+      }
+      if (copyEl) {
+        const year = new Date().getFullYear();
+        copyEl.textContent = `© ${year} Al Murafaqa Cultural & Literary Gathering. All rights reserved.`;
+      }
+
+      // Live Ticker
+      const tickerBar = document.getElementById('home-live-ticker-bar');
+      const tickerTextEl = document.getElementById('home-live-ticker-text');
+      if (tickerBar && tickerTextEl) {
+        if (settings?.live_ticker_enabled && settings?.live_ticker_text) {
+          tickerTextEl.textContent = settings.live_ticker_text;
+          tickerBar.classList.remove('hidden');
+        } else {
+          tickerBar.classList.add('hidden');
+        }
+      }
+
+      // Announcements Badge + Banner + Modal List
+      const activeAnnouncements = (announcements || []).filter((a) => a && a.is_active !== false);
+      const badgeEl = document.getElementById('home-alerts-badge');
+      if (badgeEl) {
+        if (activeAnnouncements.length > 0) {
+          badgeEl.textContent = String(activeAnnouncements.length);
+          badgeEl.classList.remove('hidden');
+        } else {
+          badgeEl.classList.add('hidden');
+        }
+      }
+
+      const alertsListEl = document.getElementById('home-alerts-list');
+      if (alertsListEl) {
+        if (activeAnnouncements.length === 0) {
+          alertsListEl.innerHTML = `<div class="py-8 text-center text-xs text-neutral-500">No active announcements at the moment.</div>`;
+        } else {
+          alertsListEl.innerHTML = activeAnnouncements.map((a) => `
+            <div class="rounded-2xl p-3.5 border ${a.urgent ? 'bg-amber-50 border-amber-300' : 'bg-neutral-50 border-neutral-200'} flex flex-col gap-1">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-headline font-bold text-sm text-neutral-900">${escapeHtml(a.title)}</span>
+                ${a.urgent ? '<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-bold uppercase">Urgent</span>' : '<span class="px-2 py-0.5 rounded-full bg-neutral-200 text-neutral-700 text-[9px] font-bold uppercase">Bulletin</span>'}
+              </div>
+              <p class="text-xs text-neutral-700 leading-relaxed">${escapeHtml(a.content)}</p>
+            </div>
+          `).join('');
+        }
+      }
+
+      const urgentBar = document.getElementById('home-urgent-announcement-bar');
+      const featuredAnnouncement = activeAnnouncements.find((a) => a.urgent) || activeAnnouncements[0];
+      if (urgentBar && featuredAnnouncement) {
+        const titleEl = document.getElementById('home-announcement-title');
+        const bodyEl = document.getElementById('home-announcement-body');
+        const pillEl = document.getElementById('home-announcement-badge');
+        if (titleEl) titleEl.textContent = featuredAnnouncement.title || 'Festival Bulletin';
+        if (bodyEl) bodyEl.textContent = featuredAnnouncement.content || '';
+        if (pillEl) pillEl.textContent = featuredAnnouncement.urgent ? 'Urgent Notice' : 'Announcement';
+        urgentBar.classList.remove('hidden');
+      } else if (urgentBar) {
+        urgentBar.classList.add('hidden');
+      }
+
+      // Live Stage Ops Strip
+      const stageStrip = document.getElementById('home-stage-ops-strip');
+      const stageCardsEl = document.getElementById('home-stage-ops-cards');
+      const restPill = document.getElementById('home-stage-restriction-pill');
+      const stages = Array.isArray(stageOps?.stages) ? stageOps.stages : [];
+      if (restPill) {
+        const notes = [];
+        if (stageOps?.stage_curfew || restrictions?.curfew) notes.push('Stage Curfew');
+        if (stageOps?.av_embargo || restrictions?.av_embargo) notes.push('AV Embargo');
+        if (stageOps?.greenroom_restrict || restrictions?.greenroom) notes.push('Greenroom Restricted');
+        if (notes.length > 0) {
+          restPill.textContent = notes.join(' • ');
+          restPill.classList.remove('hidden');
+        } else {
+          restPill.classList.add('hidden');
+        }
+      }
+      if (stageStrip && stageCardsEl) {
+        if (stages.length > 0 || stageOps?.directive_note) {
+          stageCardsEl.innerHTML = (stages.length > 0 ? stages.slice(0, 3) : [{ stage_name: 'Festival Control', current_performer: stageOps.directive_note || 'Live Operations Active', delay_minutes: 0 }]).map((st, idx) => {
+            const delay = Number(st.delay_minutes || st.delay || 0);
+            return `
+              <div class="rounded-xl bg-neutral-50 border border-neutral-200 p-3 flex flex-col gap-1 min-w-0">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[10px] font-extrabold uppercase tracking-wider text-fest-red truncate">${escapeHtml(st.stage_name || st.name || `Stage ${idx + 1}`)}</span>
+                  ${delay > 0 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">+${delay}m</span>` : '<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">Active</span>'}
+                </div>
+                <div class="font-bold text-xs sm:text-sm text-neutral-900 truncate">${escapeHtml(st.current_performer || st.active_performer || st.current_event || 'Standby')}</div>
+              </div>
+            `;
+          }).join('');
+          stageStrip.classList.remove('hidden');
+        } else {
+          stageStrip.classList.add('hidden');
+        }
+      }
+    }
+
     try {
-      const [settings, restrictions] = await Promise.all([
+      const [settings, restrictions, stageOps, announcements, events, leaders, students] = await Promise.all([
         db.getSettings(),
-        db.getRestrictions ? db.getRestrictions() : null
+        db.getRestrictions ? db.getRestrictions() : null,
+        db.getStageOps ? db.getStageOps() : null,
+        db.getAnnouncements ? db.getAnnouncements() : [],
+        db.getEvents ? db.getEvents() : [],
+        db.getTeamLeaders ? db.getTeamLeaders() : [],
+        db.getTeamStudents ? db.getTeamStudents() : []
       ]);
       if (settings) {
         latestSettings = settings;
         hydrateLiveDateStatus(settings);
         hydrateVideoSection(settings);
       }
+      hydrateLiveCommandStrip(settings, stageOps, restrictions, announcements, events, leaders, students);
       if (settings?.maintenance_mode || restrictions?.site_lockdown) {
         const maint = document.getElementById('maintenance-overlay');
         if (maint) maint.classList.remove('hidden');
@@ -2077,11 +2464,61 @@
               });
               btn.className = 'results-cat-btn bg-fest-red text-white shadow-sm px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer';
               renderResultsGrid();
+
+        const standingsStrip = document.getElementById('home-standings-strip');
+        if (standingsStrip) {
+          const standingsData = computeChampionshipStandings(cachedWinnersList, Object.values(cachedEventsMap), { publishedOnly: true });
+          if (standingsData.teams.length > 0) {
+            standingsStrip.innerHTML = standingsData.teams.slice(0, 3).map((team, idx) => `
+              <div class="rounded-2xl bg-white border ${idx === 0 ? 'border-amber-300 shadow-md' : 'border-neutral-200 shadow-sm'} p-3.5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-8 h-8 rounded-xl ${idx === 0 ? 'bg-amber-400 text-[#16050B]' : 'bg-neutral-100 text-neutral-700'} font-mono font-extrabold text-xs flex items-center justify-center shrink-0">#${idx + 1}</span>
+                  <div class="min-w-0">
+                    <div class="font-headline font-bold text-sm text-neutral-900 truncate">${escapeHtml(team.institution)}</div>
+                    <div class="text-[10px] text-neutral-500 font-semibold">🥇 ${team.first} • 🥈 ${team.second} • 🥉 ${team.third}</div>
+                  </div>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="font-mono font-extrabold text-lg text-fest-red leading-none">${team.points}</div>
+                  <div class="text-[9px] font-bold uppercase text-neutral-400">pts</div>
+                </div>
+              </div>
+            `).join('');
+            standingsStrip.classList.remove('hidden');
+          } else {
+            standingsStrip.classList.add('hidden');
+          }
+        }
             });
           });
         }
 
         renderResultsGrid();
+
+        const standingsStrip = document.getElementById('home-standings-strip');
+        if (standingsStrip) {
+          const standingsData = computeChampionshipStandings(cachedWinnersList, Object.values(cachedEventsMap), { publishedOnly: true });
+          if (standingsData.teams.length > 0) {
+            standingsStrip.innerHTML = standingsData.teams.slice(0, 3).map((team, idx) => `
+              <div class="rounded-2xl bg-white border ${idx === 0 ? 'border-amber-300 shadow-md' : 'border-neutral-200 shadow-sm'} p-3.5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-8 h-8 rounded-xl ${idx === 0 ? 'bg-amber-400 text-[#16050B]' : 'bg-neutral-100 text-neutral-700'} font-mono font-extrabold text-xs flex items-center justify-center shrink-0">#${idx + 1}</span>
+                  <div class="min-w-0">
+                    <div class="font-headline font-bold text-sm text-neutral-900 truncate">${escapeHtml(team.institution)}</div>
+                    <div class="text-[10px] text-neutral-500 font-semibold">🥇 ${team.first} • 🥈 ${team.second} • 🥉 ${team.third}</div>
+                  </div>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="font-mono font-extrabold text-lg text-fest-red leading-none">${team.points}</div>
+                  <div class="text-[9px] font-bold uppercase text-neutral-400">pts</div>
+                </div>
+              </div>
+            `).join('');
+            standingsStrip.classList.remove('hidden');
+          } else {
+            standingsStrip.classList.add('hidden');
+          }
+        }
 
         // Search input listener
         const searchInput = document.getElementById('results-search-input');
@@ -2090,6 +2527,31 @@
           searchInput.addEventListener('input', (e) => {
             resultSearchQuery = (e.target.value || '').trim().toLowerCase();
             renderResultsGrid();
+
+        const standingsStrip = document.getElementById('home-standings-strip');
+        if (standingsStrip) {
+          const standingsData = computeChampionshipStandings(cachedWinnersList, Object.values(cachedEventsMap), { publishedOnly: true });
+          if (standingsData.teams.length > 0) {
+            standingsStrip.innerHTML = standingsData.teams.slice(0, 3).map((team, idx) => `
+              <div class="rounded-2xl bg-white border ${idx === 0 ? 'border-amber-300 shadow-md' : 'border-neutral-200 shadow-sm'} p-3.5 flex items-center justify-between gap-3">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="w-8 h-8 rounded-xl ${idx === 0 ? 'bg-amber-400 text-[#16050B]' : 'bg-neutral-100 text-neutral-700'} font-mono font-extrabold text-xs flex items-center justify-center shrink-0">#${idx + 1}</span>
+                  <div class="min-w-0">
+                    <div class="font-headline font-bold text-sm text-neutral-900 truncate">${escapeHtml(team.institution)}</div>
+                    <div class="text-[10px] text-neutral-500 font-semibold">🥇 ${team.first} • 🥈 ${team.second} • 🥉 ${team.third}</div>
+                  </div>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="font-mono font-extrabold text-lg text-fest-red leading-none">${team.points}</div>
+                  <div class="text-[9px] font-bold uppercase text-neutral-400">pts</div>
+                </div>
+              </div>
+            `).join('');
+            standingsStrip.classList.remove('hidden');
+          } else {
+            standingsStrip.classList.add('hidden');
+          }
+        }
           });
         }
 

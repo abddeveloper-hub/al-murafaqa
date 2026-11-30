@@ -88,11 +88,17 @@
           Transparent jury guidelines, evaluation rubrics, and published adjudication remarks approved by the Festival Administration.
         </p>
       </div>
-      <div id="public-show-all-wrap" class="hidden shrink-0">
-        <a href="judgment.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold transition-all">
-          <span class="material-symbols-outlined text-[16px]">apps</span>
-          <span>View All Published Fests</span>
-        </a>
+      <div class="flex items-center gap-2 shrink-0 flex-wrap">
+        <button type="button" onclick="window.print()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold transition-all cursor-pointer">
+          <span class="material-symbols-outlined text-[16px]">print</span>
+          <span>Print Rules &amp; Scores</span>
+        </button>
+        <div id="public-show-all-wrap" class="hidden shrink-0">
+          <a href="judgment.html" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/25 text-white text-xs font-bold transition-all">
+            <span class="material-symbols-outlined text-[16px]">apps</span>
+            <span>View All Published Fests</span>
+          </a>
+        </div>
       </div>
     </div>
 
@@ -130,7 +136,7 @@
   </footer>
 
   <script type="module">
-    import { db, getSupabaseClient } from './supabase-config.js';
+    import { db, getSupabaseClient, aggregateFestJudgments } from './supabase-config.js';
 
     const params = new URLSearchParams(window.location.search);
     const requestedFestId = (params.get('festId') || params.get('eventId') || '').trim();
@@ -192,7 +198,57 @@
         return;
       }
 
-      container.innerHTML = filtered.map((entry) => {
+      // Group multi-judge entries by fest_id to display combined consensus leaderboards when >1 judge published
+      const byFest = new Map();
+      filtered.forEach((entry) => {
+        if (!byFest.has(entry.fest_id)) byFest.set(entry.fest_id, []);
+        byFest.get(entry.fest_id).push(entry);
+      });
+
+      const consensusCardsHtml = [];
+      byFest.forEach((entries, festId) => {
+        if (entries.length < 2) return;
+        const fest = entries[0]?.fest || {};
+        const agg = aggregateFestJudgments(entries);
+        if (agg.length === 0) return;
+        consensusCardsHtml.push(`
+          <section class="bg-white rounded-3xl border-2 border-amber-300/80 shadow-md p-6 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <span class="px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-[10px] font-extrabold uppercase tracking-wider">Multi-Judge Consensus (${entries.length} Judges)</span>
+                <h2 class="font-headline text-xl font-extrabold text-neutral-900 mt-1">${escapeHtml(fest.title || 'Combined Standings')}</h2>
+              </div>
+              <a href="results.html?event=${encodeURIComponent(festId)}" class="text-xs font-bold text-fest-red hover:underline">View Podium Result →</a>
+            </div>
+            <div class="overflow-x-auto border border-neutral-200 rounded-2xl">
+              <table class="w-full text-left text-xs">
+                <thead class="bg-amber-50 text-amber-950 font-bold uppercase border-b border-amber-200">
+                  <tr>
+                    <th class="py-2.5 px-3">Rank</th>
+                    <th class="py-2.5 px-3">Contender</th>
+                    <th class="py-2.5 px-3 text-center">Avg Score</th>
+                    <th class="py-2.5 px-3 text-center">Spread</th>
+                    <th class="py-2.5 px-3">Judge Panel Marks</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-neutral-100">
+                  ${agg.map((row) => `
+                    <tr>
+                      <td class="py-2.5 px-3 font-mono font-bold text-fest-red">#${row.rank}${row.isTied ? ' (TIE)' : ''}</td>
+                      <td class="py-2.5 px-3"><div class="font-bold text-neutral-900">${escapeHtml(row.name)}</div><div class="text-[11px] text-neutral-500">${escapeHtml(row.institution || '')}</div></td>
+                      <td class="py-2.5 px-3 text-center font-mono font-extrabold text-neutral-900">${row.avgScore !== null ? row.avgScore : '—'}</td>
+                      <td class="py-2.5 px-3 text-center font-mono text-neutral-600">${row.minScore !== null && row.maxScore !== null ? `${row.minScore}–${row.maxScore}` : '—'}</td>
+                      <td class="py-2.5 px-3 text-[11px] text-neutral-600">${row.scores.map((s) => `${escapeHtml(s.judgeName)}: ${s.score}`).join(' • ')}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        `);
+      });
+
+      container.innerHTML = consensusCardsHtml.join('') + filtered.map((entry) => {
         const fest = entry.fest || {};
         const rules = Array.isArray(entry.rules) ? entry.rules : [];
         const remarks = Array.isArray(entry.scores_or_remarks) ? entry.scores_or_remarks : [];

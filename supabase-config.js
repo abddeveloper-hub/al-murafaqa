@@ -1430,10 +1430,19 @@ export const db = {
         if (supabase) {
           ({ data, error } = await supabase
             .from('registrations')
-            .select('*, events(title, fee)')
+            .select('*, events(title, fee, category, code, venue, day_number, time_slot)')
             .order('created_at', { ascending: false }));
+          if (error) {
+            ({ data, error } = await supabase
+              .from('registrations')
+              .select('*, events(title, fee)')
+              .order('created_at', { ascending: false }));
+          }
         } else {
-          ({ data, error } = await restSelect('registrations', 'select=*,events(title,fee)&order=created_at.desc'));
+          ({ data, error } = await restSelect('registrations', 'select=*,events(title,fee,category,code,venue,day_number,time_slot)&order=created_at.desc'));
+          if (error) {
+            ({ data, error } = await restSelect('registrations', 'select=*,events(title,fee)&order=created_at.desc'));
+          }
         }
         if (!error && Array.isArray(data)) {
           const clean = purgeMockRegistrations(data);
@@ -1637,10 +1646,19 @@ export const db = {
         if (supabase) {
           ({ data, error } = await supabase
             .from('winners')
-            .select('*, events(title, category)')
+            .select('*, events(title, category, code, points_first, points_second, points_third)')
             .order('position', { ascending: true }));
+          if (error) {
+            ({ data, error } = await supabase
+              .from('winners')
+              .select('*, events(title, category)')
+              .order('position', { ascending: true }));
+          }
         } else {
-          ({ data, error } = await restSelect('winners', 'select=*,events(title,category)&order=position.asc'));
+          ({ data, error } = await restSelect('winners', 'select=*,events(title,category,code,points_first,points_second,points_third)&order=position.asc'));
+          if (error) {
+            ({ data, error } = await restSelect('winners', 'select=*,events(title,category)&order=position.asc'));
+          }
         }
         if (!error && Array.isArray(data)) {
           const clean = purgeMockWinners(data);
@@ -2527,7 +2545,7 @@ export const db = {
       }
     });
 
-    const all = Array.from(mergedMap.values());
+    const all = Array.from(mergedMap.values()).map((s) => normalizeStudentCheckIn(s));
     try {
       localStorage.setItem(STORAGE_KEYS.TEAM_STUDENTS, JSON.stringify(all));
     } catch (e) {}
@@ -2614,21 +2632,31 @@ export const db = {
   },
 
   async updateTeamStudent(studentId, updates) {
+    const existingList = safeParseJson(typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.TEAM_STUDENTS) : null, []);
+    const currentExisting = Array.isArray(existingList) ? existingList.find((s) => s.id === studentId) : null;
     const client = this.isLive() ? await getSupabaseClient() : null;
     if (client) {
       try {
+        const cleanUpdates = { ...(updates || {}) };
+        if ('notes' in cleanUpdates && currentExisting && /\[\[GATE_ADMIT:[^\]]+\]\]/.test(currentExisting.notes || '')) {
+          const tagMatch = String(currentExisting.notes).match(/\[\[GATE_ADMIT:[^\]]+\]\]/);
+          if (tagMatch && !/\[\[GATE_ADMIT:/.test(cleanUpdates.notes || '')) {
+            cleanUpdates.notes = `${String(cleanUpdates.notes || '').trim()} ${tagMatch[0]}`.trim();
+          }
+        }
         const { data, error } = await client
           .from('team_students')
-          .update(updates)
+          .update(cleanUpdates)
           .eq('id', studentId)
           .select()
           .single();
         if (!error && data) {
+          const normalized = normalizeStudentCheckIn(data);
           const list = await this.getTeamStudents();
           const idx = list.findIndex((s) => s.id === studentId);
-          if (idx !== -1) list[idx] = data;
+          if (idx !== -1) list[idx] = normalized;
           localStorage.setItem(STORAGE_KEYS.TEAM_STUDENTS, JSON.stringify(list));
-          return data;
+          return normalized;
         }
       } catch (err) {
         console.warn('[Supabase updateTeamStudent]', err);
@@ -2637,11 +2665,83 @@ export const db = {
     const list = await this.getTeamStudents();
     const idx = list.findIndex((s) => s.id === studentId);
     if (idx !== -1) {
-      list[idx] = { ...list[idx], ...updates };
+      list[idx] = normalizeStudentCheckIn({ ...list[idx], ...updates });
       localStorage.setItem(STORAGE_KEYS.TEAM_STUDENTS, JSON.stringify(list));
       return list[idx];
     }
     throw new Error('Student record not found.');
+  },
+
+  async checkInStudent(studentId, checked_in = true, gate = 'main') {
+    const timestamp = checked_in ? new Date().toISOString() : null;
+    const cleanGate = String(gate || 'main').trim() || 'main';
+    let target = null;
+    const client = this.isLive() ? await getSupabaseClient() : null;
+
+    if (client) {
+      try {
+        const { data: row } = await client
+          .from('team_students')
+          .select('*')
+          .eq('id', studentId)
+          .maybeSingle();
+        target = row || null;
+      } catch (_) {}
+    }
+
+    const localList = await this.getTeamStudents();
+    if (!target) {
+      target = localList.find((s) => s.id === studentId) || null;
+    }
+    if (!target) throw new Error('Delegation student record not found.');
+
+    const hasNativeColumn = 'checked_in' in target;
+    let payload = {};
+    if (hasNativeColumn) {
+      payload = {
+        checked_in: Boolean(checked_in),
+        checked_in_at: timestamp,
+        checked_in_gate: checked_in ? cleanGate : '',
+      };
+    } else {
+      const strippedNotes = stripStudentCheckInTag(target.notes || '');
+      const tag = checked_in ? `[[GATE_ADMIT:${timestamp}|${cleanGate}]]` : '';
+      payload = {
+        notes: [strippedNotes, tag].filter(Boolean).join(' ').trim(),
+      };
+    }
+
+    if (client) {
+      const { data, error } = await client
+        .from('team_students')
+        .update(payload)
+        .eq('id', studentId)
+        .select()
+        .single();
+      if (error) throw error;
+      if (data) {
+        const normalized = normalizeStudentCheckIn(data);
+        const list = await this.getTeamStudents();
+        const idx = list.findIndex((s) => s.id === studentId);
+        if (idx !== -1) list[idx] = normalized;
+        else list.unshift(normalized);
+        localStorage.setItem(STORAGE_KEYS.TEAM_STUDENTS, JSON.stringify(list));
+        return normalized;
+      }
+    }
+
+    const updated = normalizeStudentCheckIn({
+      ...target,
+      ...payload,
+      checked_in: Boolean(checked_in),
+      checked_in_at: timestamp,
+      checked_in_gate: checked_in ? cleanGate : '',
+    });
+    const idx = localList.findIndex((s) => s.id === studentId);
+    if (idx !== -1) localList[idx] = updated;
+    else localList.unshift(updated);
+    localStorage.setItem(STORAGE_KEYS.TEAM_STUDENTS, JSON.stringify(localList));
+    return updated;
   },
 
   async deleteTeamStudent(studentId) {
@@ -3718,3 +3818,464 @@ export const db = {
     };
   },
 };
+
+// ------------------------------------------------------------------------------
+// 4. SHARED INTELLIGENCE, SCHEDULING, SCORING & QR UTILITIES
+// ------------------------------------------------------------------------------
+
+/**
+ * Computes unified institutional standings, division-wise standings, and top
+ * individual/team laureates using each event's configured podium points
+ * (points_first / points_second / points_third) with clean defaults (10 / 5 / 3).
+ */
+export function computeChampionshipStandings(winners = [], events = [], options = {}) {
+  const { publishedOnly = false, defaultPoints = { 1: 10, 2: 5, 3: 3 } } = options;
+  const eventsById = new Map((Array.isArray(events) ? events : []).filter(Boolean).map((e) => [e.id, e]));
+
+  const teamsMap = {};
+  const divisionsMap = {};
+  const individualsMap = {};
+  const declaredEventIds = new Set();
+  let totalMedals = 0;
+
+  (Array.isArray(winners) ? winners : []).forEach((w) => {
+    if (!w || !w.winner_name || !String(w.winner_name).trim()) return;
+    if (publishedOnly && w.published === false) return;
+
+    const pos = Number(w.position);
+    if (![1, 2, 3].includes(pos)) return;
+
+    const evt = eventsById.get(w.event_id) || w.events || {};
+    const category = String(evt.category || 'General').trim() || 'General';
+    const college = String(w.college_name || 'Independent Scholar').trim() || 'Independent Scholar';
+    const contender = String(w.winner_name || '').trim();
+
+    const p1 = Number.isFinite(Number(evt.points_first)) && Number(evt.points_first) > 0 ? Number(evt.points_first) : defaultPoints[1];
+    const p2 = Number.isFinite(Number(evt.points_second)) && Number(evt.points_second) > 0 ? Number(evt.points_second) : defaultPoints[2];
+    const p3 = Number.isFinite(Number(evt.points_third)) && Number(evt.points_third) > 0 ? Number(evt.points_third) : defaultPoints[3];
+    const pts = pos === 1 ? p1 : pos === 2 ? p2 : p3;
+
+    declaredEventIds.add(w.event_id);
+    totalMedals++;
+
+    if (!teamsMap[college]) {
+      teamsMap[college] = { name: college, gold: 0, silver: 0, bronze: 0, medals: 0, points: 0 };
+    }
+    if (pos === 1) teamsMap[college].gold++;
+    else if (pos === 2) teamsMap[college].silver++;
+    else teamsMap[college].bronze++;
+    teamsMap[college].medals++;
+    teamsMap[college].points += pts;
+
+    if (!divisionsMap[category]) divisionsMap[category] = {};
+    if (!divisionsMap[category][college]) {
+      divisionsMap[category][college] = { name: college, category, gold: 0, silver: 0, bronze: 0, medals: 0, points: 0 };
+    }
+    if (pos === 1) divisionsMap[category][college].gold++;
+    else if (pos === 2) divisionsMap[category][college].silver++;
+    else divisionsMap[category][college].bronze++;
+    divisionsMap[category][college].medals++;
+    divisionsMap[category][college].points += pts;
+
+    const indKey = `${contender.toLowerCase()}::${college.toLowerCase()}`;
+    if (!individualsMap[indKey]) {
+      individualsMap[indKey] = {
+        name: contender,
+        college,
+        gold: 0,
+        silver: 0,
+        bronze: 0,
+        medals: 0,
+        points: 0,
+        events: [],
+      };
+    }
+    if (pos === 1) individualsMap[indKey].gold++;
+    else if (pos === 2) individualsMap[indKey].silver++;
+    else individualsMap[indKey].bronze++;
+    individualsMap[indKey].medals++;
+    individualsMap[indKey].points += pts;
+    individualsMap[indKey].events.push({
+      event_id: w.event_id,
+      title: evt.title || 'Competition',
+      category,
+      position: pos,
+      points: pts,
+    });
+  });
+
+  const sortStandings = (a, b) => {
+    if (b.points !== a.points) return b.points - a.points;
+    if (b.gold !== a.gold) return b.gold - a.gold;
+    if (b.silver !== a.silver) return b.silver - a.silver;
+    if (b.bronze !== a.bronze) return b.bronze - a.bronze;
+    return a.name.localeCompare(b.name);
+  };
+
+  const teams = Object.values(teamsMap).sort(sortStandings);
+  const divisions = {};
+  Object.keys(divisionsMap).forEach((cat) => {
+    divisions[cat] = Object.values(divisionsMap[cat]).sort(sortStandings);
+  });
+  const topIndividuals = Object.values(individualsMap).sort(sortStandings);
+
+  return {
+    teams,
+    divisions,
+    topIndividuals,
+    totalMedals,
+    declaredEventsCount: declaredEventIds.size,
+  };
+}
+
+/**
+ * Aggregates scores across one or more Judge Portal entries for a single Fest.
+ * Detects ties, variance across judges, and produces podium-ready ranked standings.
+ */
+export function aggregateFestJudgments(entries = [], tokens = []) {
+  const tokenMap = new Map((Array.isArray(tokens) ? tokens : []).filter(Boolean).map((t) => [t.id, t]));
+  const contestantMap = new Map();
+
+  (Array.isArray(entries) ? entries : []).forEach((entry) => {
+    if (!entry) return;
+    const tok = entry.judge_tokens || tokenMap.get(entry.judge_token_id);
+    const judgeName = tok?.judge_name || 'Assigned Judge';
+    const remarks = Array.isArray(entry.scores_or_remarks) ? entry.scores_or_remarks : [];
+
+    remarks.forEach((rm) => {
+      const name = String(rm?.contestant_name || '').trim();
+      if (!name || name === 'General Jury Note') return;
+      const inst = String(rm?.institution || '').trim();
+      const scoreVal = rm?.score !== '' && rm?.score !== null && rm?.score !== undefined ? Number(rm.score) : null;
+      if (!Number.isFinite(scoreVal)) return;
+
+      const key = `${name.toLowerCase()}::${inst.toLowerCase()}`;
+      if (!contestantMap.has(key)) {
+        contestantMap.set(key, {
+          name,
+          institution: inst,
+          scores: [],
+          judges: [],
+          remarks: [],
+          max_total: rm.max_total || null,
+        });
+      }
+      const bucket = contestantMap.get(key);
+      bucket.scores.push(scoreVal);
+      bucket.judges.push({ judgeName, score: scoreVal, remark: rm.remarks || '' });
+      if (rm.remarks) bucket.remarks.push(`${judgeName}: ${rm.remarks}`);
+      if (!bucket.max_total && rm.max_total) bucket.max_total = rm.max_total;
+    });
+  });
+
+  const ranked = Array.from(contestantMap.values())
+    .map((item) => {
+      const sum = item.scores.reduce((acc, s) => acc + s, 0);
+      const avg = Math.round((sum / item.scores.length) * 100) / 100;
+      const minScore = Math.min(...item.scores);
+      const maxScore = Math.max(...item.scores);
+      return {
+        ...item,
+        avgScore: avg,
+        judgeCount: item.scores.length,
+        minScore,
+        maxScore,
+        spread: Math.round((maxScore - minScore) * 100) / 100,
+      };
+    })
+    .sort((a, b) => {
+      if (b.avgScore !== a.avgScore) return b.avgScore - a.avgScore;
+      return b.maxScore - a.maxScore;
+    });
+
+  let lastScore = null;
+  let currentRank = 0;
+  const scoreCounts = new Map();
+  ranked.forEach((r) => scoreCounts.set(r.avgScore, (scoreCounts.get(r.avgScore) || 0) + 1));
+
+  return ranked.map((r, idx) => {
+    if (lastScore === null || r.avgScore < lastScore) {
+      currentRank = idx + 1;
+      lastScore = r.avgScore;
+    }
+    return {
+      ...r,
+      rank: currentRank,
+      isTied: (scoreCounts.get(r.avgScore) || 0) > 1,
+    };
+  });
+}
+
+function parseClockTokenToMinutes(clockStr) {
+  const clean = String(clockStr || '').trim().toUpperCase();
+  const match = clean.match(/^(\d{1,2})(?::(\d{2}))?\s*(AM|PM)?$/);
+  if (!match) return null;
+  let hh = Number(match[1]);
+  const mm = Number(match[2] || 0);
+  const mer = match[3] || '';
+  if (!Number.isFinite(hh) || !Number.isFinite(mm) || mm < 0 || mm > 59) return null;
+  if (mer === 'PM' && hh < 12) hh += 12;
+  else if (mer === 'AM' && hh === 12) hh = 0;
+  if (hh < 0 || hh > 23) return null;
+  return hh * 60 + mm;
+}
+
+function formatMinutesTo12h(totalMins) {
+  const wrapped = ((Math.round(totalMins) % 1440) + 1440) % 1440;
+  const hh24 = Math.floor(wrapped / 60);
+  const mm = wrapped % 60;
+  const mer = hh24 >= 12 ? 'PM' : 'AM';
+  const hh12 = hh24 % 12 || 12;
+  return `${String(hh12).padStart(2, '0')}:${String(mm).padStart(2, '0')} ${mer}`;
+}
+
+export function parseEventTimeRange(event) {
+  if (!event) return null;
+  const startRaw = String(event.start_time || '').trim();
+  const endRaw = String(event.end_time || '').trim();
+  if (startRaw && endRaw) {
+    const s = parseClockTokenToMinutes(startRaw);
+    const e = parseClockTokenToMinutes(endRaw);
+    if (s !== null && e !== null) {
+      return { start: s, end: e >= s ? e : e + 12 * 60 };
+    }
+  }
+  const slot = String(event.time_slot || '').trim();
+  const parts = slot.split(/\s*(?:-|–|—|to)\s*/i);
+  if (parts.length >= 2) {
+    const s = parseClockTokenToMinutes(parts[0]);
+    const e = parseClockTokenToMinutes(parts[1]);
+    if (s !== null && e !== null) {
+      return { start: s, end: e >= s ? e : e + 12 * 60 };
+    }
+  }
+  return null;
+}
+
+export function eventsTimeOverlap(evtA, evtB) {
+  if (!evtA || !evtB || evtA.id === evtB.id) return false;
+  if (Number(evtA.day_number || 1) !== Number(evtB.day_number || 1)) return false;
+  const rA = parseEventTimeRange(evtA);
+  const rB = parseEventTimeRange(evtB);
+  if (!rA || !rB) return false;
+  return rA.start < rB.end && rB.start < rA.end;
+}
+
+export function getEventStageStatus(stageOps, event) {
+  const stages = stageOps?.stages || {};
+  const venueLower = String(event?.venue || '').toLowerCase();
+  let matchedStage = null;
+
+  for (const stage of Object.values(stages)) {
+    if (!stage || !stage.name) continue;
+    const sName = stage.name.toLowerCase();
+    if (
+      (venueLower && sName && (venueLower.includes(sName) || sName.includes(venueLower))) ||
+      (venueLower.includes('dome') && stage.id === 'main') ||
+      (venueLower.includes('qalam') && stage.id === 'stage2') ||
+      (venueLower.includes('diwan') && stage.id === 'stage3')
+    ) {
+      matchedStage = stage;
+      break;
+    }
+  }
+  if (!matchedStage) matchedStage = stages.main || null;
+
+  const delayMinutes = Number(matchedStage?.delay_minutes || 0);
+  const isLiveNow = Boolean(
+    matchedStage?.status === 'live' &&
+    matchedStage?.active_event_title &&
+    event?.title &&
+    matchedStage.active_event_title.toLowerCase() === event.title.toLowerCase()
+  );
+
+  let shiftedTimeSlot = '';
+  if (delayMinutes > 0) {
+    const range = parseEventTimeRange(event);
+    if (range) {
+      shiftedTimeSlot = `${formatMinutesTo12h(range.start + delayMinutes)} - ${formatMinutesTo12h(range.end + delayMinutes)}`;
+    }
+  }
+
+  return {
+    stage: matchedStage,
+    delayMinutes,
+    shiftedTimeSlot,
+    isCurfew: Boolean(stageOps?.stage_curfew),
+    directiveNote: String(stageOps?.directive_note || '').trim(),
+    isLiveNow,
+    activePerformer: matchedStage?.active_performer || '',
+  };
+}
+
+export function parseCsvRows(csvText) {
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let inQuotes = false;
+  const text = String(csvText || '').replace(/\r\n/g, '\n').replace(/\r/g, '\n');
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+    const next = text[i + 1];
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cell += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(cell.trim());
+      cell = '';
+    } else if (ch === '\n') {
+      row.push(cell.trim());
+      if (row.some((c) => c !== '')) rows.push(row);
+      row = [];
+      cell = '';
+    } else {
+      cell += ch;
+    }
+  }
+  row.push(cell.trim());
+  if (row.some((c) => c !== '')) rows.push(row);
+  return rows;
+}
+
+export function buildFallbackQrDataUri(label = 'ALM') {
+  const code = String(label || 'ALM').slice(0, 18).replace(/[<>&"']/g, '');
+  let hash = 2166136261;
+  for (let i = 0; i < code.length; i++) {
+    hash ^= code.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  const cells = [];
+  for (let r = 0; r < 9; r++) {
+    for (let c = 0; c < 9; c++) {
+      const inFinder = (r < 3 && c < 3) || (r < 3 && c > 5) || (r > 5 && c < 3);
+      const bit = inFinder || ((hash >> ((r * 9 + c) % 29)) & 1) === 1;
+      if (bit) cells.push(`<rect x="${12 + c * 8}" y="${12 + r * 8}" width="7" height="7" fill="#2D101A"/>`);
+    }
+  }
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="240" height="240"><rect width="96" height="96" fill="#FFFFFF"/>${cells.join('')}</svg>`;
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+export function buildQrImageUrl(targetUrl, size = 250) {
+  return `https://api.qrserver.com/v1/create-qr-code/?size=${size}x${size}&data=${encodeURIComponent(String(targetUrl || ''))}`;
+}
+
+export function buildWhatsAppShareUrl(message = '') {
+  return `https://wa.me/?text=${encodeURIComponent(String(message || ''))}`;
+}
+
+export function stripStudentCheckInTag(notes = '') {
+  return String(notes || '')
+    .replace(/\s*\[\[GATE_ADMIT:[^\]]+\]\]/g, '')
+    .trim();
+}
+
+export function normalizeStudentCheckIn(student) {
+  if (!student || typeof student !== 'object') return student;
+  const rawNotes = String(student.notes || '');
+  const tagMatch = rawNotes.match(/\[\[GATE_ADMIT:([^|\]]+)(?:\|([^\]]*))?\]\]/);
+  const nativeChecked = student.checked_in === true;
+  const checkedIn = nativeChecked || Boolean(tagMatch);
+  const checkedInAt = student.checked_in_at || (tagMatch ? tagMatch[1] : null) || null;
+  const checkedInGate = student.checked_in_gate || (tagMatch ? (tagMatch[2] || 'main') : '') || '';
+  return {
+    ...student,
+    clean_notes: stripStudentCheckInTag(rawNotes),
+    checked_in: checkedIn,
+    checked_in_at: checkedInAt,
+    checked_in_gate: checkedInGate,
+  };
+}
+
+export function buildStageRollCallRows(eventId, {
+  events = [],
+  registrations = [],
+  teamStudents = [],
+  teamLeaders = [],
+  assignments = [],
+  stageOps = null,
+} = {}) {
+  const evt = (events || []).find((e) => String(e.id) === String(eventId)) || null;
+  const stageStatus = evt ? getEventStageStatus(stageOps, evt) : null;
+  const leaderMap = new Map((teamLeaders || []).map((l) => [String(l.id), l]));
+
+  const assignedStudentIdsFromAssignments = new Set();
+  (assignments || []).forEach((a) => {
+    if (String(a.event_id) === String(eventId) && Array.isArray(a.student_ids)) {
+      a.student_ids.forEach((sid) => assignedStudentIdsFromAssignments.add(String(sid)));
+    }
+  });
+
+  const rows = [];
+  const seenStudentKeys = new Set();
+
+  (teamStudents || []).forEach((rawStu) => {
+    const stu = normalizeStudentCheckIn(rawStu);
+    const inStudentEvents = Array.isArray(stu.assigned_events) &&
+      stu.assigned_events.some((ae) => String(ae.event_id) === String(eventId));
+    const inAssignments = assignedStudentIdsFromAssignments.has(String(stu.id));
+    if (!inStudentEvents && !inAssignments) return;
+
+    const leader = leaderMap.get(String(stu.team_leader_id));
+    const instName = leader?.institution_name || leader?.team_name || 'Festival Delegation';
+    const matchedAe = (stu.assigned_events || []).find((ae) => String(ae.event_id) === String(eventId));
+    const code = stu.chest_number || stu.student_code || matchedAe?.ticket_code || `STU-${String(stu.id).slice(0, 6).toUpperCase()}`;
+    seenStudentKeys.add(String(stu.student_name || '').trim().toLowerCase() + '::' + instName.trim().toLowerCase());
+
+    rows.push({
+      id: stu.id,
+      sourceType: 'delegation',
+      code,
+      chestNumber: stu.chest_number || stu.student_code || code,
+      studentCode: stu.student_code || code,
+      name: stu.student_name || 'Participant',
+      institution: instName,
+      category: stu.category || evt?.category || 'General',
+      phone: stu.phone || leader?.leader_phone || '',
+      checkedIn: Boolean(stu.checked_in),
+      checkedInAt: stu.checked_in_at || null,
+      gate: stu.checked_in_gate || '',
+    });
+  });
+
+  (registrations || []).forEach((reg) => {
+    if (String(reg.event_id) !== String(eventId)) return;
+    const instName = reg.college_name || reg.team_name || 'Public Registration';
+    const members = Array.isArray(reg.team_members) && reg.team_members.length > 0
+      ? reg.team_members
+      : [{ name: reg.leader_name, code: reg.ticket_code }];
+
+    members.forEach((m, idx) => {
+      const mName = String(m?.name || reg.leader_name || 'Participant').trim();
+      const dedupeKey = mName.toLowerCase() + '::' + instName.trim().toLowerCase();
+      if (seenStudentKeys.has(dedupeKey)) return;
+      seenStudentKeys.add(dedupeKey);
+      rows.push({
+        id: `${reg.id}_${idx}`,
+        sourceType: 'registration',
+        code: reg.ticket_code || `REG-${String(reg.id).slice(0, 6).toUpperCase()}`,
+        chestNumber: m?.code || reg.ticket_code || '',
+        studentCode: m?.code || reg.ticket_code || '',
+        name: mName,
+        institution: instName,
+        category: evt?.category || 'Open',
+        phone: reg.leader_phone || '',
+        checkedIn: Boolean(reg.checked_in),
+        checkedInAt: reg.checked_in_at || null,
+        gate: '',
+      });
+    });
+  });
+
+  rows.sort((a, b) => String(a.chestNumber || a.code).localeCompare(String(b.chestNumber || b.code)));
+  return { event: evt, stageStatus, rows };
+}

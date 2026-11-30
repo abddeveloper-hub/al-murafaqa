@@ -175,6 +175,10 @@
             <span class="material-symbols-outlined text-[15px]">public</span>
             <span>View Public Page</span>
           </a>
+          <button type="button" id="btn-print-judge-sheet" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer">
+            <span class="material-symbols-outlined text-[15px]">print</span>
+            <span>Print Jury Sheet</span>
+          </button>
           <button type="button" id="btn-judge-logout" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-red-50 text-slate-700 hover:text-red-700 border border-slate-200 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer">
             <span class="material-symbols-outlined text-[15px]">logout</span>
             <span>Sign Out</span>
@@ -294,11 +298,28 @@
         </div>
       </section>
 
+      <!-- Print Signature Sheet (Print Only) -->
+      <section class="hidden print:block bg-white border-t-2 border-slate-900 pt-4 mt-6 text-xs text-slate-700">
+        <div class="flex items-end justify-between gap-6">
+          <div>
+            <p class="font-bold text-slate-900">Jury Certification &amp; Declaration</p>
+            <p class="text-[11px] text-slate-500 mt-1">I certify that all marks and remarks recorded above reflect impartial evaluation per Al Murafaqa rules.</p>
+          </div>
+          <div class="text-center min-w-[180px]">
+            <div class="h-10 border-b border-slate-500 mb-1"></div>
+            <span class="text-[10px] font-bold uppercase tracking-wider">Adjudicator Signature &amp; Date</span>
+          </div>
+        </div>
+      </section>
+
       <!-- Save & Sync Sticky Footer Bar -->
-      <section class="bg-white rounded-2xl border border-slate-200 shadow-md p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 sticky bottom-4 z-30">
+      <section class="no-print bg-white rounded-2xl border border-slate-200 shadow-md p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 sticky bottom-4 z-30">
         <div class="space-y-0.5 text-xs">
-          <div class="font-bold text-slate-900">Ready to send updates to Administration?</div>
-          <div class="text-slate-500">Saving immediately syncs with the Admin Dashboard. Content stays private until Admin clicks Publish to Public.</div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <span class="font-bold text-slate-900">Ready to send updates to Administration?</span>
+            <span id="judge-draft-status" class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-semibold text-[10px]">All synced</span>
+          </div>
+          <div class="text-slate-500">Drafts auto-save locally as you score. Saving immediately syncs with the Admin Dashboard.</div>
         </div>
         <button type="button" id="btn-save-sync-judgment" class="px-6 py-3 rounded-xl bg-gradient-to-r from-[#312E81] to-[#4F46E5] hover:brightness-110 text-white font-bold text-sm flex items-center justify-center gap-2 shadow-lg shadow-indigo-900/20 transition-all cursor-pointer shrink-0 active:scale-[0.99]">
           <span class="material-symbols-outlined text-[18px]">cloud_upload</span>

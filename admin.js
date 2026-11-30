@@ -15,6 +15,16 @@ import {
   formatFestDateReadable,
   formatFestTime12h,
   normalizeFestDates,
+  computeChampionshipStandings,
+  aggregateFestJudgments,
+  eventsTimeOverlap,
+  getEventStageStatus,
+  buildStageRollCallRows,
+  parseCsvRows,
+  buildFallbackQrDataUri,
+  buildQrImageUrl,
+  buildWhatsAppShareUrl,
+  PRODUCTION_BASE_URL,
 } from './supabase-config.js';
 
 // Global State
@@ -375,6 +385,7 @@ function setupEventListeners() {
   setupCategoryControls();
   setupFestDatesControls();
   setupJudgmentsControls();
+  setupEnhancedAdminFeatures();
 
   // Global Modal Close Buttons
   document.querySelectorAll('.btn-close-modal').forEach((btn) => {
@@ -1068,6 +1079,39 @@ function getEmbedUrl(rawUrl) {
   return null;
 }
 
+function renderClickToPreviewVideo(containerEl, embed, rawUrl) {
+  if (!containerEl) return;
+  if (!embed) {
+    containerEl.innerHTML = `
+      <div class="text-center p-4 text-slate-500 text-xs flex flex-col items-center gap-1.5">
+        <span class="material-symbols-outlined text-[32px] text-slate-600">smart_display</span>
+        <span>Paste a Google Drive or YouTube link above to stream live preview</span>
+      </div>
+    `;
+    return;
+  }
+
+  containerEl.innerHTML = `
+    <div class="w-full aspect-video rounded-xl bg-slate-900/95 border border-slate-700 flex flex-col items-center justify-center p-4 text-center gap-2.5">
+      <div class="w-12 h-12 rounded-full bg-red-600/90 text-white flex items-center justify-center shadow-lg">
+        <span class="material-symbols-outlined text-[26px]">play_arrow</span>
+      </div>
+      <div class="text-xs font-bold text-white max-w-full truncate px-2">${escapeHtml(rawUrl)}</div>
+      <button type="button" class="btn-mount-video-preview px-3.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white text-[11px] font-bold transition-all cursor-pointer">
+        Load Interactive Stream Preview (${escapeHtml(embed.type)})
+      </button>
+    </div>
+  `;
+
+  containerEl.querySelector('.btn-mount-video-preview')?.addEventListener('click', () => {
+    if (embed.type === 'video') {
+      containerEl.innerHTML = `<video class="w-full h-full aspect-video rounded-xl object-cover" src="${escapeHtml(embed.src)}" controls playsinline></video>`;
+    } else {
+      containerEl.innerHTML = `<iframe class="w-full h-full aspect-video rounded-xl" src="${escapeHtml(embed.src)}" title="Broadcast Live Preview" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe>`;
+    }
+  });
+}
+
 function updateVideoPreview() {
   const pTitle = document.getElementById('preview-video-title');
   const pDesc = document.getElementById('preview-video-desc');
@@ -1095,23 +1139,9 @@ function updateVideoPreview() {
   if (pViewers) pViewers.innerHTML = `<span class="material-symbols-outlined text-[14px] text-amber-500">visibility</span><span>${escapeHtml(viewersVal)}</span>`;
   if (pDuration) pDuration.innerHTML = `<span class="material-symbols-outlined text-[14px] text-amber-500">schedule</span><span>${escapeHtml(durationVal)}</span>`;
 
-  // Live video preview rendering in settings card
+  // Live click-to-preview rendering in settings card (avoids background autoplay iframe errors)
   if (pPlayer) {
-    const embed = getEmbedUrl(videoUrlVal);
-    if (embed) {
-      if (embed.type === 'video') {
-        pPlayer.innerHTML = `<video class="w-full h-full aspect-video rounded-xl object-cover" src="${embed.src}" controls playsinline></video>`;
-      } else {
-        pPlayer.innerHTML = `<iframe class="w-full h-full aspect-video rounded-xl" src="${embed.src}" title="Broadcast Live Preview" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe>`;
-      }
-    } else {
-      pPlayer.innerHTML = `
-        <div class="text-center p-4 text-slate-500 text-xs flex flex-col items-center gap-1.5">
-          <span class="material-symbols-outlined text-[32px] text-slate-600">smart_display</span>
-          <span>Paste a Google Drive or YouTube link above to stream live preview</span>
-        </div>
-      `;
-    }
+    renderClickToPreviewVideo(pPlayer, getEmbedUrl(videoUrlVal), videoUrlVal);
   }
 }
 
@@ -1334,7 +1364,40 @@ window.openAddProgrammeModal = function () {
 
 window.openAddEventModal = window.openAddProgrammeModal;
 
+function updateEventCollisionBanner() {
+  const alertBox = document.getElementById('events-collision-alert');
+  const listEl = document.getElementById('events-collision-list');
+  if (!alertBox || !listEl) return;
+
+  const collisions = [];
+  const list = Array.isArray(cachedEvents) ? cachedEvents : [];
+  for (let i = 0; i < list.length; i++) {
+    for (let j = i + 1; j < list.length; j++) {
+      const a = list[i];
+      const b = list[j];
+      if (!a || !b) continue;
+      const vA = (a.venue || '').trim().toLowerCase();
+      const vB = (b.venue || '').trim().toLowerCase();
+      if (!vA || !vB || vA !== vB) continue;
+      if (eventsTimeOverlap(a, b)) {
+        collisions.push(
+          `Day ${a.day_number || 1} @ <strong>${escapeHtml(a.venue)}</strong>: "${escapeHtml(a.title)}" (${escapeHtml(a.time_slot || '')}) overlaps "${escapeHtml(b.title)}" (${escapeHtml(b.time_slot || '')})`
+        );
+      }
+    }
+  }
+
+  if (collisions.length === 0) {
+    alertBox.classList.add('hidden');
+    listEl.innerHTML = '';
+  } else {
+    listEl.innerHTML = collisions.slice(0, 6).map((c) => `<li>${c}</li>`).join('');
+    alertBox.classList.remove('hidden');
+  }
+}
+
 function renderEventsTab() {
+  updateEventCollisionBanner();
   const tbody = document.getElementById('events-table-body');
   if (!tbody) return;
 
@@ -1940,10 +2003,13 @@ function setupRegistrationControls() {
 
       try {
         const created = await db.addRegistration(regData);
-        document.getElementById('modal-onspot').classList.remove('show');
+        if (created) {
+          cachedRegistrations = [created, ...(cachedRegistrations || []).filter((r) => r.id !== created.id)];
+        }
         cachedRegistrations = await db.getRegistrations();
         renderRegistrationsTab();
         renderOverview();
+        document.getElementById('modal-onspot').classList.remove('show');
         showToast(`Registered successfully! Ticket Code: ${created.ticket_code}`, 'success');
       } catch (err) {
         showToast('Registration failed: ' + err.message, 'error');
@@ -2068,13 +2134,75 @@ function exportRegistrationsCSV() {
 // 8. TAB 5: VENUE CHECK-IN DESK
 // ==============================================================================
 
+function findGateCheckInMatch(rawQuery) {
+  const q = String(rawQuery || '').trim().toUpperCase();
+  if (!q) return null;
+  const normQ = q.replace(/[\s-]/g, '');
+
+  const matchedReg = (cachedRegistrations || []).find((r) => {
+    const code = (r.ticket_code || '').toUpperCase();
+    const normCode = code.replace(/[\s-]/g, '');
+    return code === q || normCode === normQ || normCode === `ALM${normQ}`;
+  });
+  if (matchedReg) return { kind: 'registration', record: matchedReg };
+
+  const matchedStudent = (cachedTeamStudents || []).find((s) => {
+    const sCode = (s.student_code || '').toUpperCase();
+    const cCode = (s.chest_number || '').toUpperCase();
+    const normS = sCode.replace(/[\s-]/g, '');
+    const normC = cCode.replace(/[\s-]/g, '');
+    return (
+      sCode === q ||
+      cCode === q ||
+      `ALM-${sCode}` === q ||
+      normS === normQ ||
+      `ALM${normS}` === normQ ||
+      (normC && (normC === normQ || `ALM${normC}` === normQ)) ||
+      String(s.student_name || '').trim().toUpperCase() === q
+    );
+  });
+  if (matchedStudent) return { kind: 'student', record: matchedStudent };
+
+  return null;
+}
+
 function renderCheckInTab() {
   const streamBody = document.getElementById('checkin-stream-body');
   if (!streamBody) return;
 
-  const checkedInList = cachedRegistrations
+  const leaderMap = new Map((cachedTeamLeaders || []).map((l) => [l.id, l]));
+  const regEntries = (cachedRegistrations || [])
     .filter((r) => r.checked_in)
-    .sort((a, b) => new Date(b.checked_in_at || 0) - new Date(a.checked_in_at || 0));
+    .map((r) => {
+      const evt = cachedEvents.find((e) => e.id === r.event_id) || r.events;
+      return {
+        code: r.ticket_code,
+        name: `${r.leader_name || 'Delegate'}${r.team_name ? ` (${r.team_name})` : ''}`,
+        programme: evt ? evt.title : 'Event',
+        institution: r.college_name || 'Public Registration',
+        checkedInAt: r.checked_in_at,
+        kindLabel: 'Registration',
+      };
+    });
+
+  const stuEntries = (cachedTeamStudents || [])
+    .filter((s) => s.checked_in)
+    .map((s) => {
+      const leader = leaderMap.get(s.team_leader_id);
+      const assignedTitles = (s.assigned_events || []).map((ae) => ae.event_title).filter(Boolean);
+      return {
+        code: s.chest_number || s.student_code,
+        name: s.student_name || 'Student Contender',
+        programme: assignedTitles.length > 0 ? assignedTitles.join(', ') : `${s.category || 'General'} Delegation`,
+        institution: leader?.institution_name || leader?.team_name || 'Delegation Team',
+        checkedInAt: s.checked_in_at,
+        kindLabel: 'Delegation',
+      };
+    });
+
+  const checkedInList = [...regEntries, ...stuEntries].sort(
+    (a, b) => new Date(b.checkedInAt || 0) - new Date(a.checkedInAt || 0)
+  );
 
   if (checkedInList.length === 0) {
     streamBody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 24px;">No attendees checked in yet today.</td></tr>';
@@ -2082,19 +2210,19 @@ function renderCheckInTab() {
   }
 
   streamBody.innerHTML = checkedInList
-    .slice(0, 15)
-    .map((r) => {
-      const evt = cachedEvents.find((e) => e.id === r.event_id) || r.events;
-      return `
+    .slice(0, 20)
+    .map((entry) => `
       <tr>
-        <td><strong style="color: var(--fest-red);">${escapeHtml(r.ticket_code)}</strong></td>
-        <td>${escapeHtml(r.leader_name)} ${r.team_name ? `(${escapeHtml(r.team_name)})` : ''}</td>
-        <td>${evt ? escapeHtml(evt.title) : 'Event'}</td>
-        <td>${escapeHtml(r.college_name)}</td>
-        <td>${formatTime(r.checked_in_at)}</td>
+        <td>
+          <strong style="color: var(--fest-red);">${escapeHtml(entry.code)}</strong>
+          <span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">${escapeHtml(entry.kindLabel)}</span>
+        </td>
+        <td>${escapeHtml(entry.name)}</td>
+        <td>${escapeHtml(entry.programme)}</td>
+        <td>${escapeHtml(entry.institution)}</td>
+        <td class="text-right">${formatTime(entry.checkedInAt)}</td>
       </tr>
-    `;
-    })
+    `)
     .join('');
 
   initLucide();
@@ -2107,22 +2235,28 @@ function setupCheckInControls() {
   const btnConfirm = document.getElementById('btn-confirm-checkin');
 
   if (form) {
-    form.addEventListener('submit', (e) => {
+    form.addEventListener('submit', async (e) => {
       e.preventDefault();
       const rawQuery = ticketInput.value.trim().toUpperCase();
       if (!rawQuery) return;
 
-      const normalizedQuery = rawQuery.replace(/[\s-]/g, '');
-      const found = cachedRegistrations.find((r) => {
-        const code = (r.ticket_code || '').toUpperCase();
-        const normCode = code.replace(/[\s-]/g, '');
-        return code === rawQuery || normCode === normalizedQuery || normCode === `ALM${normalizedQuery}`;
-      });
+      let found = findGateCheckInMatch(rawQuery);
+      if (!found) {
+        try {
+          const [freshRegs, freshStudents] = await Promise.all([
+            db.getRegistrations(),
+            db.getTeamStudents ? db.getTeamStudents() : [],
+          ]);
+          cachedRegistrations = freshRegs || [];
+          cachedTeamStudents = freshStudents || [];
+          found = findGateCheckInMatch(rawQuery);
+        } catch (_) {}
+      }
 
       if (!found) {
         resultCard.classList.remove('active');
         resultCard.classList.add('hidden');
-        showToast(`Ticket ${rawQuery} not found in system`, 'error');
+        showToast(`Ticket or Chest Code ${rawQuery} not found in system`, 'error');
         return;
       }
 
@@ -2134,17 +2268,35 @@ function setupCheckInControls() {
   if (btnConfirm) {
     btnConfirm.addEventListener('click', async () => {
       if (!currentAttendeeLookup) return;
+      const isStudent = currentAttendeeLookup.kind === 'student';
+      const target = currentAttendeeLookup.record || currentAttendeeLookup;
+      const gateZone = document.getElementById('checkin-zone-select')?.value || 'main';
 
       try {
-        await db.checkIn(currentAttendeeLookup.id, true);
-        cachedRegistrations = await db.getRegistrations();
-        currentAttendeeLookup = cachedRegistrations.find((r) => r.id === currentAttendeeLookup.id);
-        if (!currentAttendeeLookup) throw new Error('Registration could not be reloaded after check-in.');
-        displayAttendeeCheckInCard(currentAttendeeLookup);
-        renderCheckInTab();
-        renderOverview();
-        renderRegistrationsTab();
-        showToast(`Admitted ${currentAttendeeLookup.leader_name} (${currentAttendeeLookup.ticket_code})`, 'success');
+        if (isStudent) {
+          const updatedStu = await db.checkInStudent(target.id, true, gateZone);
+          cachedTeamStudents = await db.getTeamStudents();
+          const refreshed = cachedTeamStudents.find((s) => s.id === target.id) || updatedStu;
+          currentAttendeeLookup = { kind: 'student', record: refreshed };
+          displayAttendeeCheckInCard(currentAttendeeLookup);
+          renderCheckInTab();
+          renderOverview();
+          renderTeamLeadersTab();
+          logAudit('STUDENT_GATE_CHECKIN', `Admitted delegation student ${refreshed.student_name} (${refreshed.chest_number || refreshed.student_code}) at ${gateZone.toUpperCase()} gate`);
+          showToast(`Admitted ${refreshed.student_name} (${refreshed.chest_number || refreshed.student_code})`, 'success');
+        } else {
+          await db.checkIn(target.id, true);
+          cachedRegistrations = await db.getRegistrations();
+          const refreshedReg = cachedRegistrations.find((r) => r.id === target.id);
+          if (!refreshedReg) throw new Error('Registration could not be reloaded after check-in.');
+          currentAttendeeLookup = { kind: 'registration', record: refreshedReg };
+          displayAttendeeCheckInCard(currentAttendeeLookup);
+          renderCheckInTab();
+          renderOverview();
+          renderRegistrationsTab();
+          logAudit('GATE_CHECKIN', `Admitted ${refreshedReg.leader_name} (${refreshedReg.ticket_code}) at ${gateZone.toUpperCase()} gate`);
+          showToast(`Admitted ${refreshedReg.leader_name} (${refreshedReg.ticket_code})`, 'success');
+        }
       } catch (err) {
         showToast('Check-in failed: ' + err.message, 'error');
       }
@@ -2152,30 +2304,46 @@ function setupCheckInControls() {
   }
 }
 
-function displayAttendeeCheckInCard(reg) {
+function displayAttendeeCheckInCard(lookup) {
   const resultCard = document.getElementById('attendee-result-card');
-  const evt = cachedEvents.find((e) => e.id === reg.event_id) || reg.events;
+  const isStudent = lookup?.kind === 'student';
+  const item = lookup?.record || lookup;
 
-  document.getElementById('res-ticket-code').textContent = reg.ticket_code;
-  document.getElementById('res-leader-name').textContent = reg.leader_name;
-  document.getElementById('res-college').textContent = reg.college_name;
-  document.getElementById('res-event-title').textContent = evt ? evt.title : 'Event';
-  document.getElementById('res-phone').textContent = reg.leader_phone;
+  if (isStudent) {
+    const leader = (cachedTeamLeaders || []).find((l) => l.id === item.team_leader_id);
+    const assigned = Array.isArray(item.assigned_events) ? item.assigned_events : [];
+    const assignedSummary = assigned.length > 0
+      ? assigned.map((ae) => `${ae.event_title}${ae.time_slot ? ` (${ae.time_slot})` : ''}`).join(' • ')
+      : `${item.category || 'General'} Delegation Pass (No stages yet)`;
+
+    document.getElementById('res-ticket-code').textContent = item.chest_number || item.student_code;
+    document.getElementById('res-leader-name').textContent = item.student_name;
+    document.getElementById('res-college').textContent = `${leader?.institution_name || leader?.team_name || 'Delegation'} • ${item.category || 'General'} Student (${item.student_code})`;
+    document.getElementById('res-event-title').textContent = assignedSummary;
+    document.getElementById('res-phone').textContent = item.phone || leader?.leader_phone || '—';
+  } else {
+    const evt = cachedEvents.find((e) => e.id === item.event_id) || item.events;
+    document.getElementById('res-ticket-code').textContent = item.ticket_code;
+    document.getElementById('res-leader-name').textContent = item.leader_name;
+    document.getElementById('res-college').textContent = item.college_name;
+    document.getElementById('res-event-title').textContent = evt ? evt.title : 'Event';
+    document.getElementById('res-phone').textContent = item.leader_phone;
+  }
 
   // Badge Container
   const badgeContainer = document.getElementById('res-status-badge-container');
   badgeContainer.innerHTML = `
-    <span class="badge ${reg.checked_in ? 'checked' : 'pending'}" style="font-size: 0.85rem; padding: 6px 12px; ${!reg.checked_in ? 'background: #FEF3C7; color: #92400E;' : ''}">
-      ${reg.checked_in ? 'ADMITTED' : 'READY FOR CHECK-IN'}
+    <span class="badge ${item.checked_in ? 'checked' : 'pending'}" style="font-size: 0.85rem; padding: 6px 12px; ${!item.checked_in ? 'background: #FEF3C7; color: #92400E;' : ''}">
+      ${item.checked_in ? 'ADMITTED' : 'READY FOR CHECK-IN'}
     </span>
   `;
 
   const btnConfirm = document.getElementById('btn-confirm-checkin');
   const labelConfirm = document.getElementById('btn-checkin-label');
 
-  if (reg.checked_in) {
+  if (item.checked_in) {
     btnConfirm.style.background = '#6B7280';
-    labelConfirm.textContent = `Already Admitted (${formatTime(reg.checked_in_at)})`;
+    labelConfirm.textContent = `Already Admitted (${formatTime(item.checked_in_at)})`;
     btnConfirm.disabled = true;
   } else {
     btnConfirm.style.background = 'var(--status-verified)';
@@ -2240,13 +2408,22 @@ function renderWinnersTab() {
     .map((evtId) => {
       const evt = cachedEvents.find((e) => e.id === evtId);
       const list = byEvent[evtId].sort((a, b) => a.position - b.position);
-      const medals = { 1: '1st: 1st', 2: '2nd: 2nd', 3: '3rd: 3rd' };
+      const medals = { 1: '1st', 2: '2nd', 3: '3rd' };
+      const shareLines = [
+        `🏆 *${evt ? evt.title : 'Competition'}* (${evt?.category || 'Official'})`,
+        ...list.map((w) => `${medals[w.position] || w.position}: ${w.winner_name}${w.college_name ? ` (${w.college_name})` : ''}`),
+        `View full standings: ${getShareablePortalUrl('', 'results.html')}`,
+      ].join('\n');
+      const waHref = buildWhatsAppShareUrl(shareLines);
 
       return `
       <div style="border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 16px; background: #FFFBF9;">
-        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; flex-wrap: wrap;">
           <strong style="color: var(--fest-dark); font-size: 0.95rem;">${evt ? escapeHtml(evt.title) : 'Event'}</strong>
-          <span class="badge ${list[0]?.published ? 'verified' : 'pending'}">${list[0]?.published ? 'Published' : 'Draft'}</span>
+          <div style="display: flex; align-items: center; gap: 6px;">
+            <a href="${escapeHtml(waHref)}" target="_blank" rel="noopener" style="font-size: 0.72rem; font-weight: 700; color: #047857; background: #ECFDF5; border: 1px solid #A7F3D0; padding: 2px 8px; border-radius: 999px; text-decoration: none;">Share WhatsApp</a>
+            <span class="badge ${list[0]?.published ? 'verified' : 'pending'}">${list[0]?.published ? 'Published' : 'Draft'}</span>
+          </div>
         </div>
         <div style="display: flex; flex-direction: column; gap: 6px; font-size: 0.85rem;">
           ${list
@@ -2694,6 +2871,28 @@ async function renderStageOpsTab() {
   const avNotes = document.getElementById('stageops-av-notes');
   if (avNotes && !avNotes.matches(':focus')) {
     avNotes.value = stage.av_notes || '';
+  }
+
+  // Hydrate persistent Stage Restrictions toggles & directive note
+  const curfewToggle = document.getElementById('stage-curfew-toggle');
+  const greenRoomToggle = document.getElementById('stage-greenroom-restrict');
+  const avToggle = document.getElementById('stage-av-embargo');
+  const directiveInput = document.getElementById('stage-directive-note');
+  const statusEl = document.getElementById('stage-curfew-status');
+  if (curfewToggle) curfewToggle.checked = Boolean(ops.stage_curfew);
+  if (greenRoomToggle) greenRoomToggle.checked = Boolean(ops.greenroom_restrict);
+  if (avToggle) avToggle.checked = Boolean(ops.av_embargo);
+  if (directiveInput && !directiveInput.matches(':focus')) {
+    directiveInput.value = ops.directive_note || '';
+  }
+  if (statusEl) {
+    if (ops.stage_curfew) {
+      statusEl.textContent = 'STAGE HALTED • CURFEW ACTIVE';
+      statusEl.className = 'px-2.5 py-0.5 rounded text-[11px] font-bold bg-red-100 text-red-800 border border-red-300';
+    } else {
+      statusEl.textContent = 'STAGE CLEAR • ADMITTING';
+      statusEl.className = 'px-2.5 py-0.5 rounded text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200';
+    }
   }
 
   // Render Kanban Queues from Registrations & Stage Queue
@@ -4010,7 +4209,7 @@ function extractQrTicketCode(decodedText) {
     }
   } catch (e) {}
   rawCode = rawCode.toUpperCase();
-  const match = rawCode.match(/[A-Z0-9]{2,6}-[A-Z0-9]{2,8}/) || [rawCode];
+  const match = rawCode.match(/[A-Z0-9]{2,8}(?:-[A-Z0-9]{1,8}){1,3}/) || [rawCode];
   return match[0];
 }
 
@@ -4021,35 +4220,57 @@ async function onQrCodeScanned(decodedText) {
   // Play audio chime
   if (audioChimeEnabled) playSuccessChime();
 
-  // Find registration
-  const regs = cachedRegistrations || [];
-  const found = regs.find((r) => r.ticket_code?.toUpperCase() === ticketCode);
+  let matched = findGateCheckInMatch(ticketCode);
+  if (!matched) {
+    try {
+      const [freshRegs, freshStudents] = await Promise.all([
+        db.getRegistrations(),
+        db.getTeamStudents ? db.getTeamStudents() : [],
+      ]);
+      cachedRegistrations = freshRegs || [];
+      cachedTeamStudents = freshStudents || [];
+      matched = findGateCheckInMatch(ticketCode);
+    } catch (_) {}
+  }
 
   const resultBox = document.getElementById('qr-modal-result');
   const codeEl = document.getElementById('qr-modal-code');
   const nameEl = document.getElementById('qr-modal-name');
   const evEl = document.getElementById('qr-modal-event');
+  const gateZone = document.getElementById('checkin-zone-select')?.value || 'main';
 
   if (resultBox && codeEl) {
     resultBox.classList.remove('hidden');
     codeEl.textContent = ticketCode;
 
-    if (found) {
-      nameEl.textContent = `${found.leader_name} (${found.college_name})`;
-      evEl.textContent = `Event: ${found.events?.title || 'Festival Event'}`;
+    if (matched) {
+      const isStudent = matched.kind === 'student';
+      const found = matched.record;
+      const leader = isStudent ? (cachedTeamLeaders || []).find((l) => l.id === found.team_leader_id) : null;
+      const dispName = isStudent ? found.student_name : found.leader_name;
+      const dispInst = isStudent ? (leader?.institution_name || leader?.team_name || 'Delegation') : found.college_name;
+      const dispEvt = isStudent
+        ? ((found.assigned_events || []).map((a) => a.event_title).filter(Boolean).join(', ') || `${found.category || 'General'} Delegation`)
+        : (found.events?.title || 'Festival Event');
+
+      nameEl.textContent = `${dispName} (${dispInst})`;
+      evEl.textContent = `Programme: ${dispEvt}`;
       resultBox.className = 'p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl text-left space-y-1';
 
-      // Auto check-in
       if (!found.checked_in) {
         try {
-          await db.checkIn(found.id, true);
-          found.checked_in = true;
-          found.checked_in_at = new Date().toISOString();
+          if (isStudent) {
+            await db.checkInStudent(found.id, true, gateZone);
+            cachedTeamStudents = await db.getTeamStudents();
+            logAudit('QR_STUDENT_CHECKIN', `Admitted student ${found.student_name} (${found.chest_number || found.student_code}) at ${gateZone.toUpperCase()} gate`);
+          } else {
+            await db.checkIn(found.id, true);
+            cachedRegistrations = await db.getRegistrations();
+            logAudit('QR_CAMERA_CHECKIN', `Admitted ${found.ticket_code} (${found.leader_name}) at ${gateZone.toUpperCase()} gate`);
+          }
           renderCheckInTab();
           renderOverview();
-          const gateZone = document.getElementById('checkin-zone-select')?.value || 'main';
-          logAudit('QR_CAMERA_CHECKIN', `Admitted ${found.ticket_code} (${found.leader_name}) at ${gateZone.toUpperCase()} gate`);
-          showToast(`Gate Accreditation Confirmed: ${found.leader_name}`, 'success');
+          showToast(`Gate Accreditation Confirmed: ${dispName}`, 'success');
         } catch (e) {
           console.error('Check-in error:', e);
           showToast('Gate check-in sync failed: ' + (e.message || 'Database error'), 'error');
@@ -4065,7 +4286,6 @@ async function onQrCodeScanned(decodedText) {
     }
   }
 
-  // Also populate the main ticket input for quick reference
   const checkinInput = document.getElementById('checkin-ticket-input');
   if (checkinInput) checkinInput.value = ticketCode;
 }
@@ -4091,43 +4311,139 @@ function playSuccessChime() {
   } catch (e) {}
 }
 
-function openBatchBadgesModal() {
-  const modal = document.getElementById('modal-batch-badges');
+function renderBatchBadgesGrid() {
   const container = document.getElementById('batch-badges-container');
-  if (!modal || !container) return;
+  const countEl = document.getElementById('batch-badges-count');
+  const sourceFilter = document.getElementById('batch-badges-source')?.value || 'all';
+  const eventFilter = document.getElementById('batch-badges-filter-event')?.value || 'all';
+  const categoryFilter = document.getElementById('batch-badges-filter-category')?.value || 'all';
+  const statusFilter = document.getElementById('batch-badges-filter-status')?.value || 'all';
+  if (!container) return;
 
-  const regs = cachedRegistrations || [];
-  if (regs.length === 0) {
-    container.innerHTML = '<div class="col-span-3 text-center py-12 text-slate-400">No registered attendees available to print.</div>';
-    modal.classList.add('show');
+  const leaderMap = new Map((cachedTeamLeaders || []).map((l) => [l.id, l]));
+  const cards = [];
+
+  if (sourceFilter === 'all' || sourceFilter === 'registrations') {
+    (cachedRegistrations || []).forEach((r) => {
+      if (eventFilter !== 'all' && r.event_id !== eventFilter) return;
+      const evtMeta = cachedEvents.find((e) => e.id === r.event_id) || r.events;
+      const cat = evtMeta?.category || 'Delegate Pass';
+      if (categoryFilter !== 'all' && cat.toLowerCase() !== categoryFilter.toLowerCase()) return;
+      if (statusFilter === 'verified' && r.payment_status !== 'verified') return;
+      if (statusFilter === 'checked_in' && !r.checked_in) return;
+      cards.push({
+        kind: 'registration',
+        code: r.ticket_code || String(r.id).slice(0, 8),
+        title: r.team_name || r.leader_name,
+        subtitle: r.college_name || 'Public Registration',
+        category: cat,
+        eventsText: evtMeta?.title || 'Festival Entry',
+        statusLabel: r.checked_in ? 'ADMITTED' : (r.payment_status === 'verified' ? 'ACCREDITED' : 'PENDING'),
+        checkedIn: Boolean(r.checked_in),
+      });
+    });
+  }
+
+  if (sourceFilter === 'all' || sourceFilter === 'students') {
+    (cachedTeamStudents || []).forEach((s) => {
+      const assigned = Array.isArray(s.assigned_events) ? s.assigned_events : [];
+      if (eventFilter !== 'all' && !assigned.some((ae) => ae.event_id === eventFilter)) return;
+      const cat = s.category || 'Senior';
+      if (categoryFilter !== 'all' && cat.toLowerCase() !== categoryFilter.toLowerCase()) return;
+      if (statusFilter === 'checked_in' && !s.checked_in) return;
+      if (statusFilter === 'verified' && assigned.length === 0) return;
+      const leader = leaderMap.get(s.team_leader_id);
+      const chest = s.chest_number || s.student_code;
+      cards.push({
+        kind: 'student',
+        code: chest,
+        title: s.student_name,
+        subtitle: leader?.institution_name || leader?.team_name || 'Delegation Team',
+        category: cat,
+        eventsText: assigned.length > 0 ? assigned.map((a) => a.event_title).filter(Boolean).join(', ') : 'General Contender',
+        statusLabel: s.checked_in ? 'ADMITTED' : 'CHEST PASS',
+        checkedIn: Boolean(s.checked_in),
+      });
+    });
+  }
+
+  if (countEl) countEl.textContent = `${cards.length} Card${cards.length === 1 ? '' : 's'}`;
+
+  if (cards.length === 0) {
+    container.innerHTML = '<div class="col-span-3 text-center py-12 text-slate-400">No matching passes or delegation chest cards found.</div>';
     return;
   }
 
-  container.innerHTML = regs.slice(0, 18).map((r) => `
-    <div class="bg-white p-4 rounded-2xl border-2 border-slate-300 shadow-sm flex flex-col justify-between text-center relative overflow-hidden" style="break-inside: avoid;">
-      <div class="absolute top-2 left-2 flex items-center gap-1">
-        <span class="w-2 h-2 rounded-full bg-red-600"></span>
-        <span class="text-[9px] font-bold tracking-widest text-[#7F011F] uppercase">AL MURAFAQA</span>
-      </div>
-      
-      <div class="my-4">
-        <div class="w-14 h-14 mx-auto bg-slate-100 rounded-xl border border-slate-200 flex items-center justify-center font-mono font-bold text-xs text-slate-700 mb-2">
-          QR: ${escapeHtml(r.ticket_code)}
+  container.innerHTML = cards.slice(0, 60).map((c) => {
+    const qrDataUri = buildFallbackQrDataUri(c.code);
+    const isChest = c.kind === 'student';
+    return `
+      <div class="bg-white p-4 rounded-2xl border-2 ${isChest ? 'border-amber-400' : 'border-slate-300'} shadow-sm flex flex-col justify-between text-center relative overflow-hidden" style="break-inside: avoid;">
+        <div class="flex items-center justify-between text-[9px] font-bold tracking-widest uppercase mb-2">
+          <span class="text-[#7F011F] flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-red-600 inline-block"></span>AL MURAFAQA</span>
+          <span class="px-1.5 py-0.5 rounded ${isChest ? 'bg-amber-100 text-amber-900' : 'bg-slate-100 text-slate-700'}">${isChest ? 'CHEST CARD' : 'GATE PASS'}</span>
         </div>
-        <h4 class="font-headline-sm text-base font-extrabold text-slate-900 truncate">${escapeHtml(r.team_name || r.leader_name)}</h4>
-        <p class="text-xs text-slate-600 truncate">${escapeHtml(r.college_name)}</p>
-        <span class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
-          ${escapeHtml(r.events?.category || 'Delegate Pass')}
-        </span>
+        ${isChest ? `<div class="font-mono font-black text-xl text-[#7F011F] tracking-wider bg-amber-50 border border-amber-200 rounded-xl py-1 mb-2">${escapeHtml(c.code)}</div>` : ''}
+        <div class="my-1">
+          <div class="w-20 h-20 mx-auto bg-white rounded-xl border border-slate-200 p-1 flex items-center justify-center mb-2 shadow-inner">
+            <img src="${qrDataUri}" alt="Pass QR ${escapeHtml(c.code)}" class="w-full h-full object-contain"/>
+          </div>
+          <h4 class="font-headline-sm text-base font-extrabold text-slate-900 truncate">${escapeHtml(c.title)}</h4>
+          <p class="text-xs text-slate-600 truncate">${escapeHtml(c.subtitle)}</p>
+          <span class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
+            ${escapeHtml(c.category)}
+          </span>
+          <p class="text-[10px] text-slate-500 mt-1 truncate">${escapeHtml(c.eventsText)}</p>
+        </div>
+        <div class="pt-2 mt-2 border-t border-slate-100 flex justify-between items-center text-[10px] text-slate-500 font-mono">
+          <span>${escapeHtml(c.code)}</span>
+          <span class="${c.checkedIn ? 'text-emerald-700' : 'text-amber-700'} font-bold">${escapeHtml(c.statusLabel)}</span>
+        </div>
       </div>
+    `;
+  }).join('');
+}
 
-      <div class="pt-2 border-t border-slate-100 flex justify-between items-center text-[10px] text-slate-500 font-mono">
-        <span>${escapeHtml(r.ticket_code)}</span>
-        <span class="text-emerald-700 font-bold">${r.payment_status === 'verified' ? 'ACCREDITED' : 'PENDING'}</span>
-      </div>
-    </div>
-  `).join('');
+function openBatchBadgesModal(defaultSource = 'all') {
+  const modal = document.getElementById('modal-batch-badges');
+  const sourceSelect = document.getElementById('batch-badges-source');
+  const eventSelect = document.getElementById('batch-badges-filter-event');
+  const catSelect = document.getElementById('batch-badges-filter-category');
+  if (!modal) return;
 
+  const normalizedSource = typeof defaultSource === 'string' && defaultSource ? defaultSource : 'all';
+  if (sourceSelect) {
+    sourceSelect.value = normalizedSource;
+  }
+  if (eventSelect) {
+    const prev = eventSelect.value || 'all';
+    eventSelect.innerHTML = '<option value="all">All Competitions</option>';
+    (cachedEvents || []).forEach((evt) => {
+      const opt = document.createElement('option');
+      opt.value = evt.id;
+      opt.textContent = `${evt.title} (${evt.category})`;
+      eventSelect.appendChild(opt);
+    });
+    eventSelect.value = (cachedEvents || []).some((e) => e.id === prev) ? prev : 'all';
+    if (!eventSelect.dataset.bound) {
+      eventSelect.dataset.bound = 'true';
+      sourceSelect?.addEventListener('change', renderBatchBadgesGrid);
+      eventSelect.addEventListener('change', renderBatchBadgesGrid);
+      catSelect?.addEventListener('change', renderBatchBadgesGrid);
+      document.getElementById('batch-badges-filter-status')?.addEventListener('change', renderBatchBadgesGrid);
+    }
+  }
+  if (catSelect) {
+    const prevCat = catSelect.value || 'all';
+    const catSet = new Set();
+    (cachedCategories || []).forEach((c) => { if (c?.name) catSet.add(c.name); });
+    (cachedTeamStudents || []).forEach((s) => { if (s?.category) catSet.add(s.category); });
+    (cachedEvents || []).forEach((e) => { if (e?.category) catSet.add(e.category); });
+    catSelect.innerHTML = '<option value="all">All Divisions</option>' + Array.from(catSet).sort().map((cat) => `<option value="${escapeHtml(cat)}">${escapeHtml(cat)}</option>`).join('');
+    catSelect.value = prevCat === 'all' || catSet.has(prevCat) ? prevCat : 'all';
+  }
+
+  renderBatchBadgesGrid();
   modal.classList.add('show');
 }
 
@@ -4175,6 +4491,7 @@ async function renderAnalyticsTab() {
   const winners = cachedWinners || [];
   const regs = cachedRegistrations || [];
   const scores = cachedScores || [];
+  const events = cachedEvents || [];
 
   // Update Top KPIs
   const kpiScored = document.getElementById('kpi-scored-count');
@@ -4190,29 +4507,9 @@ async function renderAnalyticsTab() {
   const kpiIngress = document.getElementById('kpi-ingress-rate');
   if (kpiIngress) kpiIngress.textContent = `${ingressRate}%`;
 
-  // Calculate Championship Standings
-  // Points: 1st Place = 10 Pts, 2nd Place = 7 Pts, 3rd Place = 5 Pts
-  const colleges = {};
-
-  winners.forEach((w) => {
-    const col = (w.college_name || 'Autonomous Scholar').trim();
-    if (!colleges[col]) {
-      colleges[col] = { name: col, gold: 0, silver: 0, bronze: 0, points: 0 };
-    }
-
-    if (w.position === 1) {
-      colleges[col].gold += 1;
-      colleges[col].points += 10;
-    } else if (w.position === 2) {
-      colleges[col].silver += 1;
-      colleges[col].points += 7;
-    } else if (w.position === 3) {
-      colleges[col].bronze += 1;
-      colleges[col].points += 5;
-    }
-  });
-
-  const rankedColleges = Object.values(colleges).sort((a, b) => b.points - a.points);
+  // Unified Championship Calculation (reads per-event points_first/second/third, default 10/5/3)
+  const summary = computeChampionshipStandings(winners, events, { publishedOnly: false });
+  const rankedColleges = summary.teams;
 
   const kpiLeader = document.getElementById('kpi-championship-leader');
   const kpiPts = document.getElementById('kpi-championship-pts');
@@ -4223,6 +4520,60 @@ async function renderAnalyticsTab() {
   } else {
     if (kpiLeader) kpiLeader.textContent = 'Awaiting Podium Results';
     if (kpiPts) kpiPts.textContent = '0 Pts';
+  }
+
+  updateVisualPodium(rankedColleges);
+
+  const compPill = document.getElementById('analytics-completion-pill');
+  if (compPill) {
+    compPill.textContent = `${summary.declaredEventsCount} / ${events.length} Declared`;
+  }
+
+  const divContainer = document.getElementById('analytics-division-champions');
+  if (divContainer) {
+    const divKeys = Object.keys(summary.divisions);
+    if (divKeys.length === 0) {
+      divContainer.innerHTML = '<div class="col-span-full py-6 text-center text-slate-400">No division points recorded yet.</div>';
+    } else {
+      divContainer.innerHTML = divKeys.map((cat) => {
+        const leader = summary.divisions[cat]?.[0];
+        if (!leader) return '';
+        return `
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <span class="px-2 py-0.5 rounded bg-purple-100 text-purple-900 font-bold text-[10px] uppercase">${escapeHtml(cat)}</span>
+              <div class="font-bold text-slate-900 text-xs mt-1 truncate">${escapeHtml(leader.name)}</div>
+              <div class="text-[10px] text-slate-500">🥇 ${leader.gold} • 🥈 ${leader.silver} • 🥉 ${leader.bronze}</div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="font-mono font-extrabold text-base text-red-600">${leader.points}</div>
+              <div class="text-[10px] text-slate-400 font-bold">PTS</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  const indContainer = document.getElementById('analytics-top-individuals');
+  if (indContainer) {
+    const topStars = summary.topIndividuals.slice(0, 6);
+    if (topStars.length === 0) {
+      indContainer.innerHTML = '<div class="py-6 text-center text-slate-400">No individual laureates recorded yet.</div>';
+    } else {
+      indContainer.innerHTML = topStars.map((star, idx) => `
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-6 h-6 rounded-lg ${idx === 0 ? 'bg-amber-400 text-slate-950' : 'bg-slate-200 text-slate-700'} font-mono font-bold text-[11px] flex items-center justify-center shrink-0">#${idx + 1}</span>
+            <div class="min-w-0">
+              <div class="font-bold text-slate-900 truncate">${escapeHtml(star.name)}</div>
+              <div class="text-[10px] text-slate-500 truncate">${escapeHtml(star.college)} • ${star.medals} Medal${star.medals === 1 ? '' : 's'}</div>
+            </div>
+          </div>
+          <span class="font-mono font-extrabold text-sm text-red-600 shrink-0">${star.points} pts</span>
+        </div>
+      `).join('');
+    }
   }
 
   if (rankedColleges.length === 0) {
@@ -4682,27 +5033,7 @@ updateFinalScoreCalculation = function() {
   }
 };
 
-// Hook renderAnalyticsTab to update visual 3D podium
-const originalRenderAnalyticsTab = renderAnalyticsTab;
-renderAnalyticsTab = async function() {
-  await originalRenderAnalyticsTab();
-
-  const winners = cachedWinners || [];
-  const colleges = {};
-
-  winners.forEach((w) => {
-    const col = (w.college_name || 'Autonomous Scholar').trim();
-    if (!colleges[col]) {
-      colleges[col] = { name: col, gold: 0, silver: 0, bronze: 0, points: 0 };
-    }
-    if (w.position === 1) colleges[col].points += 10;
-    else if (w.position === 2) colleges[col].points += 7;
-    else if (w.position === 3) colleges[col].points += 5;
-  });
-
-  const rankedColleges = Object.values(colleges).sort((a, b) => b.points - a.points);
-  updateVisualPodium(rankedColleges);
-};
+// Visual 3D podium is updated directly inside unified renderAnalyticsTab() above.
 
 // Auto-initialize Command Palette on load
 document.addEventListener('DOMContentLoaded', () => {
@@ -5404,33 +5735,63 @@ function setupStageRestrictionsControls() {
     }
   }
 
+  async function persistStageControl(updates, auditAction, auditDetail, toastMsg, toastKind) {
+    try {
+      cachedStageOps = await db.updateStageOps(updates);
+      logAudit(auditAction, auditDetail);
+      showToast(toastMsg, toastKind);
+    } catch (err) {
+      showToast('Failed to update stage ops: ' + err.message, 'error');
+    }
+  }
+
   if (curfewToggle) {
     curfewToggle.addEventListener('change', () => {
       updateStatusDisplay();
-      logAudit('STAGE_CURFEW_TOGGLED', `Stage curfew toggled: ${curfewToggle.checked ? 'ACTIVE HALT' : 'CLEARED'}`);
-      showToast(`Stage Curfew: ${curfewToggle.checked ? 'HALTED' : 'CLEARED'}`, curfewToggle.checked ? 'error' : 'success');
+      persistStageControl(
+        { stage_curfew: curfewToggle.checked },
+        'STAGE_CURFEW_TOGGLED',
+        `Stage curfew toggled: ${curfewToggle.checked ? 'ACTIVE HALT' : 'CLEARED'}`,
+        `Stage Curfew: ${curfewToggle.checked ? 'HALTED' : 'CLEARED'}`,
+        curfewToggle.checked ? 'error' : 'success'
+      );
     });
   }
 
   if (greenRoomToggle) {
     greenRoomToggle.addEventListener('change', () => {
-      logAudit('STAGE_GREENROOM_RESTRICTED', `Green room access restricted: ${greenRoomToggle.checked}`);
-      showToast(`Green Room Access: ${greenRoomToggle.checked ? 'RESTRICTED' : 'OPEN'}`, 'info');
+      persistStageControl(
+        { greenroom_restrict: greenRoomToggle.checked },
+        'STAGE_GREENROOM_RESTRICTED',
+        `Green room access restricted: ${greenRoomToggle.checked}`,
+        `Green Room Access: ${greenRoomToggle.checked ? 'RESTRICTED' : 'OPEN'}`,
+        'info'
+      );
     });
   }
 
   if (avToggle) {
     avToggle.addEventListener('change', () => {
-      logAudit('STAGE_AV_EMBARGO', `AV Stream Embargo: ${avToggle.checked}`);
-      showToast(`AV Stream Transmission: ${avToggle.checked ? 'EMBARGOED' : 'LIVE'}`, avToggle.checked ? 'warning' : 'success');
+      persistStageControl(
+        { av_embargo: avToggle.checked },
+        'STAGE_AV_EMBARGO',
+        `AV Stream Embargo: ${avToggle.checked}`,
+        `AV Stream Transmission: ${avToggle.checked ? 'EMBARGOED' : 'LIVE'}`,
+        avToggle.checked ? 'warning' : 'success'
+      );
     });
   }
 
   if (btnSaveDirective) {
     btnSaveDirective.addEventListener('click', () => {
       const note = (document.getElementById('stage-directive-note')?.value || '').trim();
-      logAudit('STAGE_DIRECTIVE_NOTE', `Stage directive banner updated: ${note || 'Cleared'}`);
-      showToast('Stage protocol directive updated successfully.', 'success');
+      persistStageControl(
+        { directive_note: note },
+        'STAGE_DIRECTIVE_NOTE',
+        `Stage directive banner updated: ${note || 'Cleared'}`,
+        'Stage protocol directive saved and published.',
+        'success'
+      );
     });
   }
 }
@@ -5532,21 +5893,7 @@ function updateModalVideoPreview() {
   }
 
   if (box) {
-    const embed = getEmbedUrl(urlVal);
-    if (embed) {
-      if (embed.type === 'video') {
-        box.innerHTML = `<video class="w-full h-full aspect-video rounded-xl object-cover" src="${embed.src}" controls playsinline></video>`;
-      } else {
-        box.innerHTML = `<iframe class="w-full h-full aspect-video rounded-xl" src="${embed.src}" title="Broadcast Live Preview" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen" allowfullscreen></iframe>`;
-      }
-    } else {
-      box.innerHTML = `
-        <div class="text-center p-4 text-slate-500 text-xs flex flex-col items-center gap-1.5">
-          <span class="material-symbols-outlined text-[32px] text-slate-600">play_circle</span>
-          <span>Paste a Google Drive or YouTube link to preview video</span>
-        </div>
-      `;
-    }
+    renderClickToPreviewVideo(box, getEmbedUrl(urlVal), urlVal);
   }
 }
 
@@ -5734,6 +6081,15 @@ async function renderTeamLeadersTab() {
           >
             <span class="material-symbols-outlined text-[16px]">link</span>
           </button>
+          <a
+            href="${escapeHtml(buildWhatsAppShareUrl(`Assalamu Alaikum ${leader.leader_name}, here is your Team Leader Portal access for ${leader.institution_name}.\nToken: ${leader.token}\nDirect Link: ${portalUrl}`))}"
+            target="_blank"
+            rel="noopener"
+            class="p-1 rounded-lg text-emerald-700 hover:bg-emerald-50 transition-colors"
+            title="Share Token via WhatsApp"
+          >
+            <span class="material-symbols-outlined text-[16px]">share</span>
+          </a>
         </div>
       </td>
       <td class="py-3 px-4">
@@ -6827,6 +7183,7 @@ function setupFestDatesControls() {
 // ==============================================================================
 let activePreviewEntryId = null;
 let judgmentsSyncInitialized = false;
+let judgmentRefreshGeneration = 0;
 let judgmentsRealtimeChannel = null;
 let judgmentsPollInterval = null;
 let lastGeneratedJudgeToken = '';
@@ -6857,6 +7214,7 @@ function getJudgmentReviewStatus(entry) {
 function populateJudgmentFestDropdowns() {
   const assignSelect = document.getElementById('judge-form-fest');
   const filterSelect = document.getElementById('filter-judgment-fest');
+  const consensusSelect = document.getElementById('consensus-fest-select');
   const events = [...(cachedEvents || [])].sort((a, b) => (a.title || '').localeCompare(b.title || ''));
 
   if (assignSelect) {
@@ -6879,14 +7237,36 @@ function populateJudgmentFestDropdowns() {
     }).join('');
     if (prev && events.some((e) => e.id === prev)) filterSelect.value = prev;
   }
+
+  if (consensusSelect) {
+    const prev = consensusSelect.value;
+    const festsWithScores = new Set(
+      (cachedJudgmentEntries || [])
+        .filter((e) => Array.isArray(e?.scores_or_remarks) && e.scores_or_remarks.some((m) => m?.score !== null && m?.score !== undefined && m?.score !== ''))
+        .map((e) => e.fest_id)
+    );
+    const preferredFest = prev && events.some((e) => e.id === prev)
+      ? prev
+      : (events.find((e) => festsWithScores.has(e.id))?.id || '');
+    consensusSelect.innerHTML = '<option value="">Select Fest to Aggregate...</option>' + events.map((ev) => {
+      const hasMark = festsWithScores.has(ev.id) ? ' ★' : '';
+      return `<option value="${escapeHtml(ev.id)}">${escapeHtml(ev.title || 'Untitled Fest')}${hasMark}</option>`;
+    }).join('');
+    if (preferredFest) consensusSelect.value = preferredFest;
+  }
 }
 
 async function refreshJudgmentsDataOnly() {
+  const refreshGeneration = ++judgmentRefreshGeneration;
   try {
     const [tokens, entries] = await Promise.all([
       db.getJudgeTokens ? db.getJudgeTokens() : [],
       db.getJudgmentEntries ? db.getJudgmentEntries() : [],
     ]);
+    // Realtime, polling, and manual refreshes can overlap. Keep an older read
+    // from replacing a newer result after a judge has submitted an entry.
+    if (refreshGeneration !== judgmentRefreshGeneration) return;
+
     cachedJudgeTokens = tokens || [];
     cachedJudgmentEntries = entries || [];
     renderJudgmentsTab();
@@ -6982,6 +7362,76 @@ function renderJudgmentsTab() {
 
   renderJudgeTokensTable();
   renderJudgmentsReviewPanel();
+  renderJudgmentsConsensusPanel();
+}
+
+function renderJudgmentsConsensusPanel() {
+  const select = document.getElementById('consensus-fest-select');
+  const body = document.getElementById('consensus-standings-body');
+  const btnPush = document.getElementById('btn-push-consensus-podium');
+  if (!select || !body) return;
+
+  const festId = select.value;
+  if (!festId) {
+    body.innerHTML = '<div class="py-4 text-center text-slate-400">Select a Fest above to view aggregated judge rankings.</div>';
+    if (btnPush) btnPush.disabled = true;
+    return;
+  }
+
+  const festEntries = (cachedJudgmentEntries || []).filter((e) => e.fest_id === festId);
+  const ranked = aggregateFestJudgments(festEntries, cachedJudgeTokens);
+
+  if (ranked.length === 0) {
+    body.innerHTML = '<div class="py-4 text-center text-slate-400">No numeric competitor scores have been synced by judges for this Fest yet.</div>';
+    if (btnPush) btnPush.disabled = true;
+    return;
+  }
+
+  if (btnPush) btnPush.disabled = false;
+  const hasTies = ranked.slice(0, 3).some((r) => r.isTied);
+
+  body.innerHTML = `
+    ${hasTies ? `
+      <div class="mb-3 p-2.5 rounded-xl bg-amber-50 border border-amber-300 text-amber-900 flex items-center gap-2 font-semibold">
+        <span class="material-symbols-outlined text-[16px] text-amber-700">warning</span>
+        <span>Tie detected in top positions — review judges' tie-breaker remarks before publishing podium.</span>
+      </div>
+    ` : ''}
+    <div class="overflow-x-auto border border-slate-200 rounded-xl">
+      <table class="w-full text-left text-xs">
+        <thead class="bg-slate-50 text-slate-500 uppercase font-bold border-b border-slate-200">
+          <tr>
+            <th class="py-2.5 px-3 w-16">Rank</th>
+            <th class="py-2.5 px-3">Competitor / Team</th>
+            <th class="py-2.5 px-3">Judges Breakdown</th>
+            <th class="py-2.5 px-3 text-right">Avg Score</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          ${ranked.map((r) => `
+            <tr class="${r.rank <= 3 ? 'bg-amber-50/30' : ''}">
+              <td class="py-2.5 px-3 font-mono font-bold">
+                <span class="px-2 py-0.5 rounded ${r.rank === 1 ? 'bg-amber-100 text-amber-900' : r.rank === 2 ? 'bg-slate-200 text-slate-800' : r.rank === 3 ? 'bg-orange-100 text-orange-900' : 'text-slate-500'}">
+                  ${r.rank === 1 ? '1ST' : r.rank === 2 ? '2ND' : r.rank === 3 ? '3RD' : `#${r.rank}`}
+                </span>
+                ${r.isTied ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-red-100 text-red-700 text-[9px] font-bold">TIE</span>' : ''}
+              </td>
+              <td class="py-2.5 px-3">
+                <div class="font-bold text-slate-900">${escapeHtml(r.name)}</div>
+                <div class="text-[10px] text-slate-500">${escapeHtml(r.institution || 'Participant')}</div>
+              </td>
+              <td class="py-2.5 px-3 text-[11px] text-slate-600">
+                ${r.judges.map((j) => `<span class="inline-block mr-2 px-1.5 py-0.5 rounded bg-slate-100">${escapeHtml(j.judgeName)}: <strong>${escapeHtml(String(j.score))}</strong></span>`).join('')}
+              </td>
+              <td class="py-2.5 px-3 text-right font-mono font-extrabold text-indigo-800 whitespace-nowrap">
+                ${escapeHtml(String(r.avgScore))}${r.max_total ? ` / ${escapeHtml(String(r.max_total))}` : ''}
+              </td>
+            </tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
 }
 
 function renderJudgeTokensTable() {
@@ -7053,6 +7503,9 @@ function renderJudgeTokensTable() {
             <button type="button" class="btn-copy-judge-link p-1.5 rounded-lg text-indigo-700 hover:bg-indigo-100 cursor-pointer" data-url="${escapeHtml(shareUrl)}" title="Copy Direct Login Link">
               <span class="material-symbols-outlined text-[16px]">link</span>
             </button>
+            <a href="${escapeHtml(buildWhatsAppShareUrl(`Assalamu Alaikum ${tok.judge_name}, you are assigned as Judge for "${fest?.title || 'Fest Competition'}".\nToken: ${tok.token}\nDirect Judge Portal Link: ${shareUrl}`))}" target="_blank" rel="noopener" class="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50" title="Share via WhatsApp">
+              <span class="material-symbols-outlined text-[16px]">share</span>
+            </a>
           </div>
         </td>
         <td class="py-3 px-4 text-[11px] text-slate-600">
@@ -7431,9 +7884,18 @@ async function handleToggleJudgmentPublish(entryId, publishNext) {
       publishNext ? 'Judgment rules & remarks published to Public!' : 'Judgment entry unpublished from public view.',
       publishNext ? 'success' : 'info'
     );
-    await refreshJudgmentsDataOnly();
-    if (activePreviewEntryId === entryId && updated) {
-      renderJudgmentPreviewContent(updated);
+    if (updated) {
+      // The mutation response is authoritative. Apply it directly so an
+      // overlapping poll/realtime read cannot leave the review card stale.
+      judgmentRefreshGeneration += 1;
+      cachedJudgmentEntries = [
+        updated,
+        ...(cachedJudgmentEntries || []).filter((entry) => entry.id !== entryId),
+      ];
+      renderJudgmentsTab();
+      if (activePreviewEntryId === entryId) renderJudgmentPreviewContent(updated);
+    } else {
+      await refreshJudgmentsDataOnly();
     }
   } catch (err) {
     showToast('Failed to update publication state: ' + err.message, 'error');
@@ -7511,6 +7973,37 @@ function setupJudgmentsControls() {
   document.getElementById('filter-judge-token-status')?.addEventListener('change', renderJudgeTokensTable);
   document.getElementById('filter-judgment-fest')?.addEventListener('change', renderJudgmentsReviewPanel);
   document.getElementById('filter-judgment-status')?.addEventListener('change', renderJudgmentsReviewPanel);
+  document.getElementById('consensus-fest-select')?.addEventListener('change', renderJudgmentsConsensusPanel);
+  document.getElementById('btn-push-consensus-podium')?.addEventListener('click', async () => {
+    const festId = document.getElementById('consensus-fest-select')?.value;
+    if (!festId) return;
+    const festEntries = (cachedJudgmentEntries || []).filter((e) => e.fest_id === festId);
+    const ranked = aggregateFestJudgments(festEntries, cachedJudgeTokens);
+    if (ranked.length === 0) {
+      showToast('No numeric scores to push for this Fest.', 'warning');
+      return;
+    }
+    const winnersArray = ranked.slice(0, 3).map((r, idx) => ({
+      position: idx + 1,
+      winner_name: r.name,
+      college_name: r.institution,
+    }));
+    const btnPush = document.getElementById('btn-push-consensus-podium');
+    if (btnPush) btnPush.disabled = true;
+    try {
+      await db.saveWinners(festId, winnersArray, true);
+      cachedWinners = await db.getWinners();
+      renderWinnersTab();
+      renderAnalyticsTab();
+      const festTitle = (cachedEvents || []).find((e) => e.id === festId)?.title || festId;
+      logAudit('PODIUM_PUSHED_FROM_JUDGE_PORTAL', `Published Top ${winnersArray.length} from Judge Portal consensus for ${festTitle}`);
+      showToast(`Published Top ${winnersArray.length} to Official Results for "${festTitle}"!`, 'success');
+    } catch (err) {
+      showToast('Failed to publish consensus podium: ' + err.message, 'error');
+    } finally {
+      if (btnPush) btnPush.disabled = false;
+    }
+  });
 
   if (form) {
     form.addEventListener('submit', async (e) => {
@@ -7549,9 +8042,16 @@ function setupJudgmentsControls() {
         const tokText = document.getElementById('judge-generated-token-text');
         const linkText = document.getElementById('judge-generated-link-text');
         const openLink = document.getElementById('judge-generated-open-link');
+        const waLink = document.getElementById('btn-whatsapp-generated-judge');
+        const festTitle = (cachedEvents || []).find((ev) => ev.id === festId)?.title || 'Fest Competition';
         if (tokText) tokText.textContent = created.token;
         if (linkText) linkText.textContent = shareUrl;
         if (openLink) openLink.href = `judge.html?token=${encodeURIComponent(created.token)}`;
+        if (waLink) {
+          waLink.href = buildWhatsAppShareUrl(
+            `Assalamu Alaikum ${judgeName}, you have been assigned as Judge for "${festTitle}".\nToken: ${created.token}\nDirect Judge Portal: ${shareUrl}`
+          );
+        }
         banner?.classList.remove('hidden');
 
         form.reset();
@@ -7562,7 +8062,6 @@ function setupJudgmentsControls() {
         } else {
           showToast(`Judge token "${created.token}" generated for ${judgeName}!`, 'success');
         }
-        const festTitle = (cachedEvents || []).find((ev) => ev.id === festId)?.title || festId;
         logAudit('JUDGE_TOKEN_GENERATED', `Assigned Judge ${judgeName} to "${festTitle}" (Token: ${created.token})`);
         await refreshJudgmentsDataOnly();
       } catch (err) {
@@ -7572,4 +8071,379 @@ function setupJudgmentsControls() {
       }
     });
   }
+}
+
+// ==============================================================================
+// 21. ENHANCED ADMIN UTILITIES (CSV IMPORT, CHEST NOS., BULK CERTIFICATES)
+// ==============================================================================
+function setupEnhancedAdminFeatures() {
+  // 1. Bulk Events CSV Import
+  const btnOpenBulk = document.getElementById('btn-open-bulk-events-modal');
+  const modalBulk = document.getElementById('modal-bulk-import-events');
+  const fileBulk = document.getElementById('bulk-events-csv-file');
+  const textBulk = document.getElementById('bulk-events-csv-text');
+  const statusBulk = document.getElementById('bulk-events-preview-status');
+  const btnSample = document.getElementById('btn-fill-sample-events-csv');
+  const btnImport = document.getElementById('btn-run-bulk-events-import');
+
+  const updateBulkPreview = () => {
+    if (!textBulk || !statusBulk) return;
+    const rows = parseCsvRows(textBulk.value || '');
+    const dataRows = rows.filter((r, i) => !(i === 0 && /title/i.test(r[1] || r[0] || '')));
+    statusBulk.textContent = `${dataRows.length} programme row(s) detected and ready to import.`;
+  };
+
+  if (btnOpenBulk && modalBulk) {
+    btnOpenBulk.addEventListener('click', () => {
+      updateBulkPreview();
+      modalBulk.classList.add('show');
+    });
+  }
+
+  if (fileBulk && textBulk) {
+    fileBulk.addEventListener('change', async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      textBulk.value = await f.text();
+      updateBulkPreview();
+    });
+  }
+
+  if (textBulk) textBulk.addEventListener('input', updateBulkPreview);
+
+  if (btnSample && textBulk) {
+    btnSample.addEventListener('click', () => {
+      textBulk.value = [
+        'code,title,category,day_number,time_slot,venue,participation_type,team_size_min,team_size_max,max_capacity,points_first,points_second,points_third',
+        'SNR-101,Classical Arabic Elocution,Senior,1,09:30 AM - 11:00 AM,Grand Andalusian Dome,individual,1,1,40,10,5,3',
+        'JNR-201,Andalusian Calligraphy Workshop,Junior,1,11:30 AM - 01:00 PM,Qalam Hall,individual,1,1,35,10,5,3',
+      ].join('\n');
+      updateBulkPreview();
+    });
+  }
+
+  if (btnImport && textBulk) {
+    btnImport.addEventListener('click', async () => {
+      const rawRows = parseCsvRows(textBulk.value || '');
+      const dataRows = rawRows.filter((r, i) => !(i === 0 && /title/i.test(r[1] || r[0] || '')));
+      if (dataRows.length === 0) {
+        showToast('Please paste or upload at least one CSV programme row.', 'warning');
+        return;
+      }
+
+      btnImport.disabled = true;
+      let imported = 0;
+      try {
+        for (const cols of dataRows) {
+          const code = (cols[0] || '').trim().toUpperCase() || generateProgrammeCode(cols[2] || 'Senior');
+          const title = (cols[1] || '').trim();
+          if (!title) continue;
+          const cat = (cols[2] || 'Senior').trim();
+          const dayNum = Math.max(1, Number(cols[3] || 1) || 1);
+          const timeSlot = (cols[4] || '10:00 AM - 12:00 PM').trim();
+          const venue = (cols[5] || 'Grand Andalusian Dome').trim();
+          const pType = (cols[6] || 'individual').trim().toLowerCase() === 'team' ? 'team' : 'individual';
+          const minSize = Math.max(1, Number(cols[7] || 1) || 1);
+          const maxSize = Math.max(minSize, Number(cols[8] || minSize) || minSize);
+          const cap = Math.max(1, Number(cols[9] || 40) || 40);
+          const p1 = Number(cols[10] || 10) || 10;
+          const p2 = Number(cols[11] || 5) || 5;
+          const p3 = Number(cols[12] || 3) || 3;
+
+          await db.saveEvent({
+            code,
+            title,
+            category: cat,
+            day_number: dayNum,
+            time_slot: timeSlot,
+            venue,
+            participation_type: pType,
+            team_size_min: minSize,
+            team_size_max: maxSize,
+            max_capacity: cap,
+            points_first: p1,
+            points_second: p2,
+            points_third: p3,
+            status: 'open',
+            fee: 0,
+            prize_pool: 0,
+          });
+          imported++;
+        }
+        modalBulk?.classList.remove('show');
+        textBulk.value = '';
+        cachedEvents = await db.getEvents();
+        renderEventsTab();
+        renderOverview();
+        renderWinnersTab();
+        populateJudgmentFestDropdowns();
+        logAudit('BULK_EVENTS_IMPORTED', `Imported ${imported} competition programme(s) from CSV`);
+        showToast(`Successfully imported ${imported} programme(s)!`, 'success');
+      } catch (err) {
+        showToast('Bulk import failed: ' + err.message, 'error');
+      } finally {
+        btnImport.disabled = false;
+      }
+    });
+  }
+
+  // 2. Auto Chest Numbers across Delegations
+  const btnAutoChest = document.getElementById('btn-auto-chest-numbers');
+  if (btnAutoChest) {
+    btnAutoChest.addEventListener('click', async () => {
+      const students = await (db.getTeamStudents ? db.getTeamStudents() : []);
+      if (!students || students.length === 0) {
+        showToast('No enrolled delegation students found yet.', 'info');
+        return;
+      }
+      const needsCode = students.filter((s) => !s.student_code || /^STU-\d+$/i.test(s.student_code.trim()));
+      if (needsCode.length === 0) {
+        showToast('All enrolled students already have custom chest numbers!', 'info');
+        return;
+      }
+      if (!confirm(`Assign standardized category chest numbers (e.g. SNR-101) to ${needsCode.length} student(s)?`)) return;
+
+      btnAutoChest.disabled = true;
+      try {
+        const catBuckets = new Map();
+        const usedCodes = new Set(students.map((s) => (s.student_code || '').toUpperCase()));
+        let updated = 0;
+
+        for (const stu of needsCode) {
+          const catObj = (cachedCategories || []).find((c) => c.name?.toLowerCase() === (stu.category || '').toLowerCase());
+          const prefix = (catObj?.code || String(stu.category || 'GEN').replace(/[^A-Za-z]/g, '').slice(0, 3) || 'GEN').toUpperCase();
+          let seq = catBuckets.get(prefix) || 101;
+          while (usedCodes.has(`${prefix}-${seq}`)) seq++;
+          const newCode = `${prefix}-${seq}`;
+          usedCodes.add(newCode);
+          catBuckets.set(prefix, seq + 1);
+          await db.updateTeamStudent(stu.id, { student_code: newCode });
+          updated++;
+        }
+
+        cachedTeamStudents = await db.getTeamStudents();
+        logAudit('AUTO_CHEST_NUMBERS', `Generated standardized chest numbers for ${updated} student(s)`);
+        showToast(`Assigned standardized chest numbers to ${updated} student(s)!`, 'success');
+        renderTeamLeadersTab();
+      } catch (err) {
+        showToast('Chest number generation failed: ' + err.message, 'error');
+      } finally {
+        btnAutoChest.disabled = false;
+      }
+    });
+  }
+
+  // 3. Bulk Print Winner Certificates
+  const btnBulkCerts = document.getElementById('btn-bulk-print-certificates');
+  const modalBulkCerts = document.getElementById('modal-bulk-certificates');
+  const containerBulkCerts = document.getElementById('bulk-certificates-container');
+  const countBulkCerts = document.getElementById('bulk-certificates-count');
+  const btnTriggerBulkPrint = document.getElementById('btn-trigger-bulk-print-certs');
+
+  if (btnBulkCerts && modalBulkCerts && containerBulkCerts) {
+    btnBulkCerts.addEventListener('click', () => {
+      const publishedWinners = (cachedWinners || []).filter((w) => w && w.published !== false && w.winner_name);
+      if (countBulkCerts) {
+        countBulkCerts.textContent = `${publishedWinners.length} certificate${publishedWinners.length === 1 ? '' : 's'} ready`;
+      }
+      if (publishedWinners.length === 0) {
+        containerBulkCerts.innerHTML = '<div class="py-12 text-center text-sm text-slate-500">No published podium winners available yet. Publish winners first!</div>';
+      } else {
+        const eventsById = new Map((cachedEvents || []).map((e) => [e.id, e]));
+        containerBulkCerts.innerHTML = publishedWinners.map((w, idx) => {
+          const evt = eventsById.get(w.event_id) || w.events || {};
+          const rankLabel = Number(w.position) === 1
+            ? 'First Place Distinction (Gold Laureate)'
+            : Number(w.position) === 2
+            ? 'Second Place Distinction (Silver Laureate)'
+            : 'Third Place Distinction (Bronze Laureate)';
+          const code = `ALM-CERT-${String(w.id || idx + 1).slice(0, 6).toUpperCase()}`;
+          return `
+            <div class="w-full max-w-[740px] mx-auto bg-[#FAF6EE] text-[#2D101A] p-8 rounded-2xl border-4 border-[#C88A3C] shadow-lg relative overflow-hidden text-center space-y-3" style="break-inside: avoid; page-break-after: always;">
+              <div class="flex flex-col items-center">
+                <img src="logo-symbolism.png" alt="Emblem" class="w-12 h-12 object-contain mb-1"/>
+                <span class="font-headline text-xs font-extrabold text-[#7F011F] tracking-[0.22em] uppercase">AL MURAFAQA • QUINTA EDICIÓN</span>
+              </div>
+              <h2 class="font-headline text-2xl font-extrabold text-[#7F011F]">CERTIFICATE OF MERIT</h2>
+              <p class="text-xs text-slate-600 italic">This credential of high honor is formally conferred upon</p>
+              <h3 class="font-headline text-2xl font-extrabold text-slate-900">${escapeHtml(w.winner_name)}</h3>
+              <p class="text-xs text-slate-700">representing <strong>${escapeHtml(w.college_name || 'Festival Delegation')}</strong></p>
+              <p class="text-xs text-slate-600 max-w-lg mx-auto">
+                for securing <strong class="text-[#7F011F]">${escapeHtml(rankLabel)}</strong> in <strong>${escapeHtml(evt.title || 'Official Track')}</strong> (${escapeHtml(evt.category || 'Competition')}).
+              </p>
+              <div class="pt-3 border-t border-[#C88A3C]/30 flex items-center justify-between text-[10px] text-slate-500 font-mono">
+                <span>Chief Festival Director</span>
+                <span>VERIFIED • ${escapeHtml(code)}</span>
+                <span>Grand Jury Panel</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+      modalBulkCerts.classList.add('show');
+    });
+  }
+
+  if (btnTriggerBulkPrint) {
+    btnTriggerBulkPrint.addEventListener('click', () => window.print());
+  }
+
+  // 4. Unified Stage Roll-Call Sheet & Print Chest Cards Shortcuts
+  const modalRollcall = document.getElementById('modal-stage-rollcall');
+  const selRollcallEvent = document.getElementById('rollcall-event-select');
+  const selRollcallGate = document.getElementById('rollcall-gate-filter');
+  const rollcallBody = document.getElementById('stage-rollcall-table-container');
+  const rollcallSummary = document.getElementById('rollcall-summary-pill');
+
+  async function renderStageRollCallSheet() {
+    if (!rollcallBody || !selRollcallEvent) return;
+    const evtId = selRollcallEvent.value;
+    if (!evtId) {
+      rollcallBody.innerHTML = '<div class="py-10 text-center text-xs text-slate-400">Select a competition programme above to generate the backstage roll-call sheet.</div>';
+      if (rollcallSummary) rollcallSummary.textContent = '0 Participants';
+      return;
+    }
+
+    const { event, stageStatus, rows } = buildStageRollCallRows(evtId, {
+      events: cachedEvents,
+      registrations: cachedRegistrations,
+      teamStudents: cachedTeamStudents,
+      teamLeaders: cachedTeamLeaders,
+      assignments: cachedTeamAssignments,
+      stageOps: cachedStageOps,
+    });
+
+    const gateFilter = selRollcallGate?.value || 'all';
+    const filteredRows = rows.filter((r) => {
+      if (gateFilter === 'checked_in') return r.checkedIn;
+      if (gateFilter === 'pending') return !r.checkedIn;
+      return true;
+    });
+    const admittedCount = rows.filter((r) => r.checkedIn).length;
+    if (rollcallSummary) {
+      rollcallSummary.textContent = `${admittedCount} / ${rows.length} Gate Admitted`;
+    }
+
+    const headerBanner = event
+      ? `
+        <div class="mb-4 p-4 rounded-2xl bg-slate-50 border border-slate-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div>
+            <span class="font-mono font-bold text-[#7F011F]">${escapeHtml(event.code || 'EVT')} • ${escapeHtml(event.category || 'General')}</span>
+            <h4 class="font-headline text-lg font-extrabold text-slate-900 mt-0.5">${escapeHtml(event.title)}</h4>
+            <p class="text-slate-600 mt-0.5">${escapeHtml(event.venue || 'Main Stage')} • Day ${event.day_number || 1} • ${escapeHtml(stageStatus?.shiftedTimeSlot || event.time_slot || 'TBA')}${stageStatus?.delayMinutes > 0 ? ` (+${stageStatus.delayMinutes}m delay)` : ''}</p>
+          </div>
+          <div class="text-right font-mono text-[11px] text-slate-500">
+            <div>Generated: ${new Date().toLocaleString()}</div>
+            <div class="font-bold text-slate-800">${filteredRows.length} Listed Participant(s)</div>
+          </div>
+        </div>
+      `
+      : '';
+
+    if (filteredRows.length === 0) {
+      rollcallBody.innerHTML = `${headerBanner}<div class="py-10 text-center text-xs text-slate-400">No contenders assigned or registered for this filter yet.</div>`;
+      return;
+    }
+
+    rollcallBody.innerHTML = `
+      ${headerBanner}
+      <div class="overflow-x-auto border border-slate-200 rounded-xl">
+        <table class="w-full text-left text-xs border-collapse">
+          <thead>
+            <tr class="bg-slate-100 border-b border-slate-200 font-bold text-slate-700 uppercase text-[10px]">
+              <th class="py-2.5 px-3 w-10 text-center">#</th>
+              <th class="py-2.5 px-3">Chest / Ticket</th>
+              <th class="py-2.5 px-3">Participant Name</th>
+              <th class="py-2.5 px-3">Institution / Team</th>
+              <th class="py-2.5 px-3">Gate Status</th>
+              <th class="py-2.5 px-3 w-28 text-center">Stage Reported</th>
+              <th class="py-2.5 px-3 w-32 text-center">Steward Sign</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-200 text-slate-800">
+            ${filteredRows.map((r, idx) => `
+              <tr>
+                <td class="py-2.5 px-3 text-center font-bold text-slate-500">${idx + 1}</td>
+                <td class="py-2.5 px-3 font-mono font-bold text-[#7F011F]">${escapeHtml(r.chestNumber || r.code)}</td>
+                <td class="py-2.5 px-3 font-bold text-slate-900">${escapeHtml(r.name)}</td>
+                <td class="py-2.5 px-3 text-slate-600">${escapeHtml(r.institution)}</td>
+                <td class="py-2.5 px-3">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${r.checkedIn ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-50 text-amber-800'}">
+                    ${r.checkedIn ? 'Admitted' : 'Pending Gate'}
+                  </span>
+                </td>
+                <td class="py-2.5 px-3 text-center"><span class="inline-block w-4 h-4 border-2 border-slate-400 rounded-sm"></span></td>
+                <td class="py-2.5 px-3 border-l border-slate-200"></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  async function openStageRollCallModal(preselectEventId = '') {
+    if (!modalRollcall || !selRollcallEvent) return;
+    try {
+      const [freshRegs, freshStudents, freshAssignments, freshLeaders] = await Promise.all([
+        db.getRegistrations(),
+        db.getTeamStudents ? db.getTeamStudents() : [],
+        db.getTeamAssignments ? db.getTeamAssignments() : [],
+        db.getTeamLeaders ? db.getTeamLeaders() : [],
+      ]);
+      cachedRegistrations = freshRegs || cachedRegistrations;
+      cachedTeamStudents = freshStudents || cachedTeamStudents;
+      cachedTeamAssignments = freshAssignments || cachedTeamAssignments;
+      cachedTeamLeaders = freshLeaders || cachedTeamLeaders;
+    } catch (_) {}
+
+    const prevVal = preselectEventId || selRollcallEvent.value || (cachedEvents[0]?.id || '');
+    selRollcallEvent.innerHTML = '<option value="">Select Competition Programme...</option>' +
+      (cachedEvents || []).map((e) => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.title)} (${escapeHtml(e.category || 'General')})</option>`).join('');
+    if (prevVal && (cachedEvents || []).some((e) => String(e.id) === String(prevVal))) {
+      selRollcallEvent.value = prevVal;
+    }
+    await renderStageRollCallSheet();
+    modalRollcall.classList.add('show');
+  }
+
+  document.getElementById('btn-open-stage-rollcall')?.addEventListener('click', () => openStageRollCallModal());
+  document.getElementById('btn-events-open-rollcall')?.addEventListener('click', () => openStageRollCallModal());
+  document.getElementById('btn-leaders-print-chest-cards')?.addEventListener('click', async () => {
+    try {
+      cachedTeamStudents = await (db.getTeamStudents ? db.getTeamStudents() : []);
+      cachedTeamLeaders = await (db.getTeamLeaders ? db.getTeamLeaders() : []);
+    } catch (_) {}
+    openBatchBadgesModal('students');
+  });
+  selRollcallEvent?.addEventListener('change', renderStageRollCallSheet);
+  selRollcallGate?.addEventListener('change', renderStageRollCallSheet);
+  document.getElementById('btn-print-stage-rollcall')?.addEventListener('click', () => window.print());
+  document.getElementById('btn-download-rollcall-csv')?.addEventListener('click', () => {
+    const evtId = selRollcallEvent?.value;
+    if (!evtId) {
+      showToast('Select a programme first.', 'warning');
+      return;
+    }
+    const { event, rows } = buildStageRollCallRows(evtId, {
+      events: cachedEvents,
+      registrations: cachedRegistrations,
+      teamStudents: cachedTeamStudents,
+      teamLeaders: cachedTeamLeaders,
+      assignments: cachedTeamAssignments,
+      stageOps: cachedStageOps,
+    });
+    const headers = ['No', 'Chest_Code', 'Name', 'Institution', 'Category', 'Source', 'Gate_Status'];
+    const csvRows = rows.map((r, i) => [
+      i + 1,
+      r.chestNumber || r.code,
+      r.name,
+      r.institution,
+      r.category,
+      r.sourceType,
+      r.checkedIn ? 'Admitted' : 'Pending',
+    ]);
+    downloadCsvFile(`stage_rollcall_${(event?.code || 'event').replace(/[^a-zA-Z0-9_-]/g, '_')}.csv`, headers, csvRows);
+    showToast('Roll-call CSV downloaded!', 'success');
+  });
 }

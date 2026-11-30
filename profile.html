@@ -188,6 +188,9 @@
         </div>
       </div>
 
+      <!-- Honors, Awards & Live Check-In Strip -->
+      <div id="p-awards-strip" class="hidden relative z-10 p-3.5 rounded-2xl bg-gradient-to-r from-fest-gold/20 via-amber-400/10 to-transparent border border-fest-gold/35 flex flex-wrap items-center gap-2"></div>
+
       <!-- Assigned Competition Stages Section -->
       <div class="relative z-10 p-4 rounded-2xl bg-black/25 border border-white/10">
         <div class="flex items-center justify-between text-xs text-fest-gold font-bold uppercase tracking-wider mb-2.5">
@@ -215,9 +218,9 @@
           <p class="text-[11px] text-neutral-600 leading-snug">
             This digital credential confirms accredited standing for all main dome cultural sessions and assigned competition tracks.
           </p>
-          <div class="pt-1 flex items-center justify-center sm:justify-start gap-1 text-[10px] font-bold text-emerald-700">
-            <span class="material-symbols-outlined text-[14px]">check_circle</span>
-            <span>Identity Verified &amp; Cleared for Entry</span>
+          <div id="p-checkin-status-wrap" class="pt-1 flex items-center justify-center sm:justify-start gap-1 text-[10px] font-bold text-emerald-700">
+            <span id="p-checkin-status-icon" class="material-symbols-outlined text-[14px]">check_circle</span>
+            <span id="p-checkin-status-text">Identity Verified &amp; Cleared for Entry</span>
           </div>
         </div>
       </div>
@@ -250,7 +253,7 @@
 
   <!-- Scripts -->
   <script type="module">
-    import { db, PRODUCTION_BASE_URL } from './supabase-config.js';
+    import { db, PRODUCTION_BASE_URL, buildFallbackQrDataUri } from './supabase-config.js';
 
     const DEFAULT_PARTICIPANTS = [];
 
@@ -286,11 +289,12 @@
 
     async function loadAllParticipants() {
       try {
-        const [teamStudents, teamLeaders, registrations, events] = await Promise.all([
+        const [teamStudents, teamLeaders, registrations, events, winnersData] = await Promise.all([
           db.getTeamStudents ? db.getTeamStudents() : [],
           db.getTeamLeaders ? db.getTeamLeaders() : [],
           db.getRegistrations ? db.getRegistrations() : [],
           db.getEvents ? db.getEvents() : [],
+          db.getWinners ? db.getWinners() : []
         ]);
 
         const eventsById = {};
@@ -343,6 +347,7 @@
               ticket_code: tCode,
               institution: instName,
               category: s.category || 'Senior',
+              checked_in: Boolean(s.checked_in),
               assigned_events: enrichedEvents
             });
           });
@@ -371,6 +376,7 @@
                     ticket_code: r.ticket_code || `REG-${shortTicket}`,
                     institution: r.college_name || r.team_name || 'Delegation Team',
                     category: evtMeta?.category || 'Senior',
+                    checked_in: Boolean(r.checked_in),
                     assigned_events: stageObj.slice()
                   });
                 }
@@ -384,11 +390,23 @@
                 ticket_code: r.ticket_code || `REG-${shortTicket}`,
                 institution: r.college_name || r.team_name || 'Delegation Team',
                 category: evtMeta?.category || 'Senior',
+                checked_in: Boolean(r.checked_in),
                 assigned_events: stageObj.slice()
               });
             }
           });
         }
+
+        const publishedWins = (winnersData || []).filter((w) => w && w.published !== false && w.winner_name);
+        list.forEach((p) => {
+          const pName = (p.name || '').trim().toLowerCase();
+          const pInst = (p.institution || '').trim().toLowerCase();
+          p.awards = publishedWins.filter((w) => {
+            const wn = (w.winner_name || '').trim().toLowerCase();
+            const wi = (w.college_name || '').trim().toLowerCase();
+            return wn && (wn === pName || (wn.includes(pName) && (!wi || wi === pInst)));
+          });
+        });
 
         return list;
       } catch (err) {
@@ -464,6 +482,37 @@
       document.getElementById('p-code').textContent = p.code || 'STU-00';
       document.getElementById('p-ticket-code').textContent = p.ticket_code || `ALM-${p.code}`;
 
+      // Live Honors & Gate Check-In Status
+      const awardsStrip = document.getElementById('p-awards-strip');
+      if (awardsStrip) {
+        if (Array.isArray(p.awards) && p.awards.length > 0) {
+          awardsStrip.innerHTML = `<span class="text-[10px] font-extrabold uppercase tracking-wider text-fest-gold mr-1">Honors:</span>` + p.awards.map((w) => {
+            const pos = Number(w.position);
+            const medal = pos === 1 ? '🥇 1st' : pos === 2 ? '🥈 2nd' : pos === 3 ? '🥉 3rd' : `#${pos}`;
+            const title = w.events?.title || w.event_title || 'Event';
+            return `<span class="px-2.5 py-1 rounded-full bg-white/10 border border-fest-gold/40 text-white text-[11px] font-bold">${medal} • ${escapeHtml(title)}</span>`;
+          }).join('');
+          awardsStrip.classList.remove('hidden');
+        } else {
+          awardsStrip.classList.add('hidden');
+        }
+      }
+
+      const checkWrap = document.getElementById('p-checkin-status-wrap');
+      const checkIcon = document.getElementById('p-checkin-status-icon');
+      const checkTxt = document.getElementById('p-checkin-status-text');
+      if (checkWrap && checkIcon && checkTxt) {
+        if (p.checked_in) {
+          checkWrap.className = 'pt-1 flex items-center justify-center sm:justify-start gap-1 text-[10px] font-bold text-emerald-700';
+          checkIcon.textContent = 'verified';
+          checkTxt.textContent = 'Gate Checked In & Admitted';
+        } else {
+          checkWrap.className = 'pt-1 flex items-center justify-center sm:justify-start gap-1 text-[10px] font-bold text-amber-700';
+          checkIcon.textContent = 'badge';
+          checkTxt.textContent = 'Accredited Delegate • Ready for Gate Scan';
+        }
+      }
+
       // Stages list
       const evsList = document.getElementById('p-events-list');
       const evsCount = document.getElementById('p-events-count');
@@ -495,9 +544,10 @@
       const qrImg = document.getElementById('p-qr-image');
       if (qrImg) {
         const primary = `https://api.qrserver.com/v1/create-qr-code/?size=320x320&data=${encodeURIComponent(currentUrl)}`;
-        const fallback = `https://quickchart.io/qr?size=320&text=${encodeURIComponent(currentUrl)}`;
+        const fallbackSvg = buildFallbackQrDataUri(p.ticket_code || p.code || 'ALM');
         qrImg.onerror = function() {
-          if (this.src !== fallback) this.src = fallback;
+          this.onerror = null;
+          this.src = fallbackSvg;
         };
         qrImg.src = primary;
       }
