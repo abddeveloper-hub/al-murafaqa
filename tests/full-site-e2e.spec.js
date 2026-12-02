@@ -323,7 +323,7 @@ test.describe.serial('Al Murafaqa Full-Site E2E with Supabase Snapshot & Guarant
     // Iterate through every tab in Admin Dashboard
     const allTabs = [
       'overview', 'stageops', 'events', 'checkin', 'registrations',
-      'teamleaders', 'scoring', 'judgments', 'winners', 'analytics',
+      'teamleaders', 'scoring', 'judgments', 'analytics',
       'announcements', 'restrictions', 'settings',
     ];
     for (const tabId of allTabs) {
@@ -917,8 +917,9 @@ test.describe.serial('Al Murafaqa Full-Site E2E with Supabase Snapshot & Guarant
     await expect(adminPage.locator('#tabulation-sheet-body')).toContainText('90.5');
     await adminPage.locator('#modal-tabulation-sheet .btn-close-modal').first().click();
 
-    await adminPage.locator('#sidebar button.nav-item[data-tab="winners"]').click();
-    await expect(adminPage.locator('#tab-winners')).toContainText(`${TEST_TAG} Contender Alpha`);
+    await adminPage.locator('#sidebar button.nav-item[data-tab="scoring"]').click();
+    await adminPage.locator('#btn-scoring-view-results').click();
+    await expect(adminPage.locator('#scoring-view-results')).toContainText(`${TEST_TAG} Contender Alpha`);
     await adminPage.locator('#btn-bulk-print-certificates').click();
     await expect(adminPage.locator('#modal-bulk-certificates')).toHaveClass(/show/);
     await expect(adminPage.locator('#bulk-certificates-container')).toContainText(`${TEST_TAG} Contender Alpha`);

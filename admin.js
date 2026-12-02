@@ -410,16 +410,44 @@ function setupEventListeners() {
   });
 }
 
+let scoringWorkspaceView = 'adjudication'; // 'adjudication' | 'results'
+
+function setScoringWorkspaceView(view = 'adjudication') {
+  scoringWorkspaceView = view === 'results' ? 'results' : 'adjudication';
+  const adjPane = document.getElementById('scoring-view-adjudication');
+  const resPane = document.getElementById('scoring-view-results');
+  const btnAdj = document.getElementById('btn-scoring-view-adjudication');
+  const btnRes = document.getElementById('btn-scoring-view-results');
+
+  if (adjPane) adjPane.classList.toggle('hidden', scoringWorkspaceView !== 'adjudication');
+  if (resPane) resPane.classList.toggle('hidden', scoringWorkspaceView !== 'results');
+
+  const activeCls = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#7F011F] text-[#FFFDF9] text-xs font-bold shadow-xs transition-all cursor-pointer';
+  const idleCls = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-transparent hover:bg-[#FFFDF9] text-[#573B44] text-xs font-semibold transition-all cursor-pointer';
+  if (btnAdj) btnAdj.className = scoringWorkspaceView === 'adjudication' ? activeCls : idleCls;
+  if (btnRes) btnRes.className = scoringWorkspaceView === 'results' ? activeCls : idleCls;
+
+  if (scoringWorkspaceView === 'results') {
+    const scSelect = document.getElementById('scoring-event-select');
+    const winSelect = document.getElementById('winner-event-select');
+    if (winSelect && scSelect && scSelect.value && Array.from(winSelect.options).some((o) => o.value === scSelect.value)) {
+      winSelect.value = scSelect.value;
+    }
+    renderWinnersTab();
+  }
+}
+window.setScoringWorkspaceView = setScoringWorkspaceView;
+
 // Helper to render only the requested tab on-demand
 function renderCurrentTab(tabId = currentTab) {
+
   if (tabId === 'overview') renderOverview();
   else if (tabId === 'announcements') renderAnnouncementsTab();
   else if (tabId === 'events') renderEventsTab();
   else if (tabId === 'registrations') renderRegistrationsTab();
   else if (tabId === 'checkin') renderCheckInTab();
-  else if (tabId === 'winners') renderWinnersTab();
   else if (tabId === 'stageops') { renderStageOpsTab(); startAudioWaveSimulator(); }
-  else if (tabId === 'scoring') renderScoringTab();
+  else if (tabId === 'scoring' || tabId === 'winners') { renderScoringTab(); renderWinnersTab(); }
   else if (tabId === 'judgments') renderJudgmentsTab();
   else if (tabId === 'analytics') renderAnalyticsTab();
   else if (tabId === 'settings') { renderFestDatesManager(); renderAuditLog(); }
@@ -430,9 +458,11 @@ function renderCurrentTab(tabId = currentTab) {
 
 // Switch Active Tab
 function switchTab(tabId) {
-  currentTab = tabId;
+  const requestedResultsSubView = tabId === 'winners';
+  const resolvedTabId = requestedResultsSubView ? 'scoring' : tabId;
+  currentTab = resolvedTabId;
   document.querySelectorAll('.nav-item').forEach((btn) => {
-    const isTarget = btn.getAttribute('data-tab') === tabId;
+    const isTarget = btn.getAttribute('data-tab') === resolvedTabId;
     btn.classList.toggle('active', isTarget);
     if (isTarget) {
       btn.setAttribute('aria-current', 'page');
@@ -444,19 +474,22 @@ function switchTab(tabId) {
   });
 
   document.querySelectorAll('.tab-pane').forEach((pane) => {
-    const isTarget = pane.id === `tab-${tabId}`;
+    const isTarget = pane.id === `tab-${resolvedTabId}`;
     pane.classList.toggle('active', isTarget);
     pane.classList.toggle('hidden', !isTarget);
   });
 
   // Pause background visualizer interval if switching away from stageops
-  if (tabId !== 'stageops' && audioVisualizerInterval) {
+  if (resolvedTabId !== 'stageops' && audioVisualizerInterval) {
     clearInterval(audioVisualizerInterval);
     audioVisualizerInterval = null;
   }
 
   // Render active tab view immediately
-  renderCurrentTab(tabId);
+  renderCurrentTab(resolvedTabId);
+  if (resolvedTabId === 'scoring') {
+    setScoringWorkspaceView(requestedResultsSubView ? 'results' : scoringWorkspaceView);
+  }
   initLucide();
 }
 window.switchTab = switchTab;
@@ -545,7 +578,7 @@ async function loadAllData() {
       if (currentTab !== 'registrations') renderRegistrationsTab();
       if (currentTab !== 'announcements') renderAnnouncementsTab();
       if (currentTab !== 'checkin') renderCheckInTab();
-      if (currentTab !== 'winners') renderWinnersTab();
+      if (currentTab !== 'scoring') renderWinnersTab();
       if (currentTab !== 'teamleaders') renderTeamLeadersTab();
       if (currentTab !== 'judgments') renderJudgmentsTab();
       initLucide();
@@ -5782,8 +5815,9 @@ function filterCommandPalette(query) {
     { title: 'Launch Live Camera Scanner', desc: 'Scan delegate QR pass with webcam', icon: 'photo_camera', action: () => { closeCommandPalette(); switchTab('checkin'); startLiveCameraScanner(); } },
     { title: 'Deploy Performer to Stage', desc: 'Open stage control room & call next team', icon: 'theater_comedy', action: () => { closeCommandPalette(); switchTab('stageops'); } },
     { title: 'Stage Schedule Delay +15 Mins', desc: 'Bump active stage schedule buffer by 15 mins', icon: 'fast_forward', action: () => { closeCommandPalette(); switchTab('stageops'); handleStageDelay(15); } },
-    { title: 'Jury Adjudication & Evaluation', desc: 'Score active competitor with rubric', icon: 'gavel', action: () => { closeCommandPalette(); switchTab('scoring'); } },
+    { title: 'Jury Adjudication & Evaluation', desc: 'Score active competitor with rubric', icon: 'gavel', action: () => { closeCommandPalette(); switchTab('scoring'); setScoringWorkspaceView('adjudication'); } },
     { title: 'Push Scored Laureates to Podium', desc: 'Auto-publish top 3 scored teams to frontpage', icon: 'publish', action: () => { closeCommandPalette(); switchTab('scoring'); pushLeaderboardToPodium(); } },
+    { title: 'Competition Results & Podium Publisher', desc: 'Record & publish 1st, 2nd, and 3rd place winners', icon: 'military_tech', action: () => { closeCommandPalette(); switchTab('winners'); } },
     { title: 'Championship Trophy Standings', desc: 'View institutional points leaderboard', icon: 'military_tech', action: () => { closeCommandPalette(); switchTab('analytics'); } },
     { title: 'Download Full JSON Cloud Snapshot', desc: 'Export complete festival state archive', icon: 'cloud_download', action: () => { closeCommandPalette(); downloadJsonBackup(); } },
     { title: 'Broadcast Live Stage Alert', desc: 'Send urgent message to public ticker', icon: 'podium', action: () => { closeCommandPalette(); switchTab('announcements'); } },

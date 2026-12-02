@@ -366,14 +366,11 @@
         <div class="space-y-0.5">
           <div class="px-3 text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#E5B869]/65 mb-1">Adjudication</div>
           <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-[#EAD8DC]/75 hover:bg-white/[0.08] hover:text-[#FFFDF9] border border-transparent transition-all duration-150 group w-full text-left" data-tab="scoring">
-            <span class="material-symbols-outlined text-[17px]">gavel</span><span>Scoring</span>
+            <span class="material-symbols-outlined text-[17px]">gavel</span><span>Scoring &amp; Results</span>
           </button>
           <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-[#EAD8DC]/75 hover:bg-white/[0.08] hover:text-[#FFFDF9] border border-transparent transition-all duration-150 group w-full text-left" data-tab="judgments">
             <span class="material-symbols-outlined text-[17px]">fact_check</span><span>Judgment</span>
             <span id="badge-judgments-review" class="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-400/20 text-amber-200 border border-amber-300/30" style="display:none">0</span>
-          </button>
-          <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-[#EAD8DC]/75 hover:bg-white/[0.08] hover:text-[#FFFDF9] border border-transparent transition-all duration-150 group w-full text-left" data-tab="winners">
-            <span class="material-symbols-outlined text-[17px]">military_tech</span><span>Results</span>
           </button>
           <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-[#EAD8DC]/75 hover:bg-white/[0.08] hover:text-[#FFFDF9] border border-transparent transition-all duration-150 group w-full text-left" data-tab="analytics">
             <span class="material-symbols-outlined text-[17px]">emoji_events</span><span>Championship</span>
@@ -1819,58 +1816,73 @@
           </div>
         </div>
       </section>
-      <!-- ================= TAB: JURY & SCORING PORTAL ================= -->
+      <!-- ================= TAB: UNIFIED JURY SCORING & RESULTS CENTER ================= -->
       <section id="tab-scoring" class="tab-pane hidden">
         <div class="flex flex-col w-full space-y-5 text-slate-900 mt-6">
 
-          <!-- Executive Adjudication Header -->
-          <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
-            <div>
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="px-2.5 py-0.5 rounded-full bg-red-50 text-red-800 border border-red-200 text-[10px] font-extrabold uppercase tracking-wider">
-                  Official Adjudication Desk
-                </span>
-                <span id="scoring-track-status-pill" class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold uppercase tracking-wider">
-                  Open for Adjudication
-                </span>
+          <!-- Executive Adjudication & Results Header -->
+          <div class="bg-white p-5 sm:p-6 rounded-2xl border border-[#E2D4BC] shadow-sm space-y-4">
+            <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-full bg-[#7F011F]/10 text-[#7F011F] border border-[#7F011F]/20 text-[10px] font-extrabold uppercase tracking-wider">
+                    Official Adjudication &amp; Results
+                  </span>
+                  <span id="scoring-track-status-pill" class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold uppercase tracking-wider">
+                    Open for Adjudication
+                  </span>
+                </div>
+                <h2 class="font-headline-md text-2xl font-bold text-[#2D101A] mt-1">Jury Scoring &amp; Results Center</h2>
+                <p class="text-xs sm:text-sm text-[#71545D] mt-0.5">Weighted discipline rubrics, tabulation matrix, multi-judge variance auditing, and certified podium publication.</p>
               </div>
-              <h2 class="font-headline-md text-2xl font-bold text-slate-900 mt-1">Jury Adjudication &amp; Tabulation Center</h2>
-              <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Weighted discipline rubrics, blind evaluation mode, multi-judge variance auditing, and certified podium publication.</p>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <div class="flex items-center gap-2 bg-[#FAF5EA] border border-[#E2D4BC] rounded-xl px-3 py-1.5" title="Active Adjudicator Name">
+                  <span class="material-symbols-outlined text-[18px] text-[#7F011F]">gavel</span>
+                  <span class="text-[11px] font-bold uppercase text-[#71545D]">Judge:</span>
+                  <input type="text" id="scoring-judge-name" class="bg-transparent text-xs font-bold text-[#2D101A] border-0 focus:outline-none w-28" value="Judge 1" placeholder="Judge Name">
+                </div>
+
+                <button type="button" id="toggle-blind-judging" aria-pressed="false" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FAF5EA] hover:bg-[#F3E9D4] text-[#3B0B1E] border border-[#E2D4BC] text-xs font-bold transition-colors cursor-pointer" title="Mask institution &amp; college names during live evaluation">
+                  <span class="material-symbols-outlined text-[16px]">visibility_off</span>
+                  <span>Blind Mode: OFF</span>
+                </button>
+
+                <button type="button" id="btn-print-tabulation" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#2A0613] hover:bg-[#3B0B1E] text-[#FFFDF9] text-xs font-bold transition-colors shadow-xs cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">print</span>
+                  <span>Tabulation Sheet</span>
+                </button>
+
+                <button type="button" id="btn-export-track-scores" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#FAF5EA] hover:bg-[#F3E9D4] text-[#3B0B1E] border border-[#E2D4BC] text-xs font-bold transition-colors cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">download</span>
+                  <span>Track CSV</span>
+                </button>
+
+                <button type="button" onclick="window.switchTab('judgments')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold transition-colors cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">fact_check</span>
+                  <span>Judge Tokens</span>
+                </button>
+              </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
-              <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5" title="Active Adjudicator Name">
-                <span class="material-symbols-outlined text-[18px] text-red-700">gavel</span>
-                <span class="text-[11px] font-bold uppercase text-slate-500">Judge:</span>
-                <input type="text" id="scoring-judge-name" class="bg-transparent text-xs font-bold text-slate-900 border-0 focus:outline-none w-28" value="Judge 1" placeholder="Judge Name">
+            <!-- Unified Workspace Sub-View Switcher -->
+            <div class="pt-3 border-t border-[#EFE6D5] flex flex-wrap items-center justify-between gap-3">
+              <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-[#FAF5EA] border border-[#E2D4BC]">
+                <button type="button" id="btn-scoring-view-adjudication" onclick="window.setScoringWorkspaceView('adjudication')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#7F011F] text-[#FFFDF9] text-xs font-bold shadow-xs transition-all cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">gavel</span>
+                  <span>Scoring &amp; Tabulation</span>
+                </button>
+                <button type="button" id="btn-scoring-view-results" onclick="window.setScoringWorkspaceView('results')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-transparent hover:bg-[#FFFDF9] text-[#573B44] text-xs font-semibold transition-all cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">military_tech</span>
+                  <span>Results &amp; Podium Publisher</span>
+                </button>
               </div>
-
-              <button type="button" id="toggle-blind-judging" aria-pressed="false" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold transition-colors cursor-pointer" title="Mask institution &amp; college names during live evaluation">
-                <span class="material-symbols-outlined text-[16px]">visibility_off</span>
-                <span>Blind Mode: OFF</span>
-              </button>
-
-              <button type="button" id="btn-print-tabulation" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-black text-white text-xs font-bold transition-colors shadow-xs cursor-pointer">
-                <span class="material-symbols-outlined text-[16px]">print</span>
-                <span>Tabulation Sheet</span>
-              </button>
-
-              <button type="button" id="btn-export-track-scores" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-bold transition-colors cursor-pointer">
-                <span class="material-symbols-outlined text-[16px]">download</span>
-                <span>Track CSV</span>
-              </button>
-
-              <button type="button" onclick="window.switchTab('judgments')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold transition-colors cursor-pointer">
-                <span class="material-symbols-outlined text-[16px]">fact_check</span>
-                <span>Judge Tokens</span>
-              </button>
-
-              <button type="button" onclick="window.switchTab('winners')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition-colors cursor-pointer">
-                <span class="material-symbols-outlined text-[16px]">military_tech</span>
-                <span>Results</span>
-              </button>
+              <span class="text-[11px] font-medium text-[#71545D]">Score tracks, publish Top 3 laureates, and print official certificates from one desk.</span>
             </div>
           </div>
+
+          <!-- SUB-VIEW 1: SCORING & TABULATION WORKSPACE -->
+          <div id="scoring-view-adjudication" class="space-y-5">
 
           <!-- Track KPI Summary Bar -->
           <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
@@ -2330,6 +2342,106 @@
             </div>
 
           </div>
+          </div><!-- /#scoring-view-adjudication -->
+
+          <!-- SUB-VIEW 2: RESULTS & PODIUM PUBLISHER WORKSPACE -->
+          <div id="scoring-view-results" class="hidden space-y-5">
+            <div class="bg-white p-5 rounded-2xl border border-[#E2D4BC] shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <h3 class="font-headline-md text-xl font-bold text-[#2D101A]">Competition Results &amp; Podium Publisher</h3>
+                <p class="text-xs sm:text-sm text-[#71545D] mt-0.5">Directly pick or enter 1st, 2nd, and 3rd place winners (or auto-fill from Jury Scoring) to publish on the website.</p>
+              </div>
+              <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" id="btn-bulk-print-certificates" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition-colors cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">workspace_premium</span>
+                  <span>Print All Winner Certificates</span>
+                </button>
+                <button type="button" onclick="window.setScoringWorkspaceView('adjudication')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#FAF5EA] hover:bg-[#F3E9D4] border border-[#E2D4BC] text-[#3B0B1E] text-xs font-bold transition-colors cursor-pointer shrink-0">
+                  <span class="material-symbols-outlined text-[16px]">gavel</span>
+                  <span>Back to Scoring</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-space-lg">
+              <!-- Record Winners Form -->
+              <div class="bg-white border border-[#E2D4BC] rounded-2xl p-6 shadow-sm">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                  <h3 class="font-headline-sm text-lg font-bold text-[#2D101A] flex items-center gap-2">
+                    <span class="material-symbols-outlined text-amber-500 text-[22px]">trophy</span>
+                    Record Podium Laureates
+                  </h3>
+                  <button type="button" id="btn-autofill-winners-from-scores" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer" title="Fill 1st, 2nd, and 3rd place from saved Jury Scores">
+                    <span class="material-symbols-outlined text-[15px]">auto_fix_high</span>
+                    <span>Auto-Fill from Scores</span>
+                  </button>
+                </div>
+                <datalist id="winner-competitors-datalist"></datalist>
+                <form id="winners-form" class="space-y-4">
+                  <div>
+                    <label for="winner-event-select" class="block text-xs font-semibold uppercase text-[#71545D] mb-1">Select Competition</label>
+                    <select id="winner-event-select" class="w-full h-11 px-4 bg-[#FAF5EA] border border-[#E2D4BC] rounded-xl text-sm focus:outline-none focus:border-[#7F011F]" required>
+                      <!-- Populated dynamically -->
+                    </select>
+                  </div>
+
+                  <!-- 1st Place Gold -->
+                  <div class="p-4 bg-amber-50 border border-amber-200 rounded-xl">
+                    <strong class="text-amber-800 text-sm flex items-center gap-1.5 mb-2">
+                      1st Place (Gold Laureate)
+                    </strong>
+                    <div class="grid grid-cols-2 gap-2">
+                      <input type="text" id="win-1-name" list="winner-competitors-datalist" class="h-10 px-3 bg-white border border-amber-200 rounded-lg text-sm" placeholder="Winner / Team" required/>
+                      <input type="text" id="win-1-college" class="h-10 px-3 bg-white border border-amber-200 rounded-lg text-sm" placeholder="College / Delegation"/>
+                    </div>
+                  </div>
+
+                  <!-- 2nd Place Silver -->
+                  <div class="p-4 bg-[#FAF5EA] border border-[#E2D4BC] rounded-xl">
+                    <strong class="text-[#3B0B1E] text-sm flex items-center gap-1.5 mb-2">
+                      2nd Place (Silver Laureate — Optional)
+                    </strong>
+                    <div class="grid grid-cols-2 gap-2">
+                      <input type="text" id="win-2-name" list="winner-competitors-datalist" class="h-10 px-3 bg-white border border-[#E2D4BC] rounded-lg text-sm" placeholder="Winner / Team (optional)"/>
+                      <input type="text" id="win-2-college" class="h-10 px-3 bg-white border border-[#E2D4BC] rounded-lg text-sm" placeholder="College / Delegation"/>
+                    </div>
+                  </div>
+
+                  <!-- 3rd Place Bronze -->
+                  <div class="p-4 bg-orange-50 border border-orange-200 rounded-xl">
+                    <strong class="text-orange-800 text-sm flex items-center gap-1.5 mb-2">
+                      3rd Place (Bronze Laureate — Optional)
+                    </strong>
+                    <div class="grid grid-cols-2 gap-2">
+                      <input type="text" id="win-3-name" list="winner-competitors-datalist" class="h-10 px-3 bg-white border border-orange-200 rounded-lg text-sm" placeholder="Winner / Team (optional)"/>
+                      <input type="text" id="win-3-college" class="h-10 px-3 bg-white border border-orange-200 rounded-lg text-sm" placeholder="College / Delegation"/>
+                    </div>
+                  </div>
+
+                  <div class="flex items-center gap-2">
+                    <input type="checkbox" id="winner-publish-toggle" class="w-4 h-4 text-[#7F011F] rounded border-slate-300" checked/>
+                    <label for="winner-publish-toggle" class="text-xs font-bold text-[#2D101A] cursor-pointer">Publish to Public Front Page Immediately</label>
+                  </div>
+
+                  <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#7F011F] hover:bg-[#570018] text-[#FFFDF9] font-semibold text-sm shadow-sm transition-all flex items-center gap-2 cursor-pointer">
+                    <span class="material-symbols-outlined text-[18px]">award_star</span>
+                    <span>Publish Podium Results</span>
+                  </button>
+                </form>
+              </div>
+
+              <!-- Published Winners Feed -->
+              <div class="bg-white border border-[#E2D4BC] rounded-2xl p-6 shadow-sm">
+                <h3 class="font-headline-sm text-lg font-bold text-[#2D101A] mb-4 flex items-center gap-2">
+                  <span class="material-symbols-outlined text-[#7F011F] text-[22px]">stars</span>
+                  Official Leaderboard State
+                </h3>
+                <div id="published-winners-container" class="space-y-3">
+                  <!-- Dynamically injected -->
+                </div>
+              </div>
+            </div>
+          </div><!-- /#scoring-view-results -->
 
         </div>
       </section>
@@ -2631,106 +2743,6 @@
       </section>
 
 
-      <!-- ================= TAB 6: RESULTS & PODIUM PUBLISHER ================= -->
-      <section id="tab-winners" class="tab-pane hidden">
-        <div class="flex flex-col w-full space-y-space-lg text-slate-900 mt-6">
-          <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-              <h2 class="font-headline-md text-2xl font-bold text-slate-900">Competition Results &amp; Podium Publisher</h2>
-              <p class="text-sm text-slate-500 mt-0.5">Directly pick or enter 1st, 2nd, and 3rd place winners (or auto-fill from Jury Scoring) to publish on the website.</p>
-            </div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <button type="button" id="btn-bulk-print-certificates" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition-colors cursor-pointer">
-                <span class="material-symbols-outlined text-[16px]">workspace_premium</span>
-                <span>Print All Winner Certificates</span>
-              </button>
-              <button type="button" onclick="window.switchTab('scoring')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer shrink-0">
-                <span class="material-symbols-outlined text-[16px]">gavel</span>
-                <span>Back to Jury Scoring</span>
-              </button>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-space-lg">
-            <!-- Record Winners Form -->
-            <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
-              <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                <h3 class="font-headline-sm text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <span class="material-symbols-outlined text-amber-500 text-[22px]">trophy</span>
-                  Record Podium Laureates
-                </h3>
-                <button type="button" id="btn-autofill-winners-from-scores" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer" title="Fill 1st, 2nd, and 3rd place from saved Jury Scores">
-                  <span class="material-symbols-outlined text-[15px]">auto_fix_high</span>
-                  <span>Auto-Fill from Scores</span>
-                </button>
-              </div>
-              <datalist id="winner-competitors-datalist"></datalist>
-              <form id="winners-form" class="space-y-4">
-                <div>
-                  <label for="winner-event-select" class="block text-xs font-semibold uppercase text-slate-600 mb-1">Select Competition</label>
-                  <select id="winner-event-select" class="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-red-500" required>
-                    <!-- Populated dynamically -->
-                  </select>
-                </div>
-
-                <!-- 1st Place Gold -->
-                <div class="p-4 bg-amber-50 border border-amber-200 rounded-xl">
-                  <strong class="text-amber-800 text-sm flex items-center gap-1.5 mb-2">
-                    1st Place (Gold Laureate)
-                  </strong>
-                  <div class="grid grid-cols-2 gap-2">
-                    <input type="text" id="win-1-name" list="winner-competitors-datalist" class="h-10 px-3 bg-white border border-amber-200 rounded-lg text-sm" placeholder="Winner / Team" required/>
-                    <input type="text" id="win-1-college" class="h-10 px-3 bg-white border border-amber-200 rounded-lg text-sm" placeholder="College / Delegation"/>
-                  </div>
-                </div>
-
-                <!-- 2nd Place Silver -->
-                <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl">
-                  <strong class="text-slate-700 text-sm flex items-center gap-1.5 mb-2">
-                    2nd Place (Silver Laureate — Optional)
-                  </strong>
-                  <div class="grid grid-cols-2 gap-2">
-                    <input type="text" id="win-2-name" list="winner-competitors-datalist" class="h-10 px-3 bg-white border border-slate-200 rounded-lg text-sm" placeholder="Winner / Team (optional)"/>
-                    <input type="text" id="win-2-college" class="h-10 px-3 bg-white border border-slate-200 rounded-lg text-sm" placeholder="College / Delegation"/>
-                  </div>
-                </div>
-
-                <!-- 3rd Place Bronze -->
-                <div class="p-4 bg-orange-50 border border-orange-200 rounded-xl">
-                  <strong class="text-orange-800 text-sm flex items-center gap-1.5 mb-2">
-                    3rd Place (Bronze Laureate — Optional)
-                  </strong>
-                  <div class="grid grid-cols-2 gap-2">
-                    <input type="text" id="win-3-name" list="winner-competitors-datalist" class="h-10 px-3 bg-white border border-orange-200 rounded-lg text-sm" placeholder="Winner / Team (optional)"/>
-                    <input type="text" id="win-3-college" class="h-10 px-3 bg-white border border-orange-200 rounded-lg text-sm" placeholder="College / Delegation"/>
-                  </div>
-                </div>
-
-                <div class="flex items-center gap-2">
-                  <input type="checkbox" id="winner-publish-toggle" class="w-4 h-4 text-red-600 rounded border-slate-300" checked/>
-                  <label for="winner-publish-toggle" class="text-xs font-bold text-slate-800 cursor-pointer">Publish to Public Front Page Immediately</label>
-                </div>
-
-                <button type="submit" class="px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-sm shadow-sm transition-all flex items-center gap-2">
-                  <span class="material-symbols-outlined text-[18px]">award_star</span>
-                  <span>Publish Podium Results</span>
-                </button>
-              </form>
-            </div>
-
-            <!-- Published Winners Feed -->
-            <div class="bg-white border border-slate-200 rounded-xl p-6 shadow-sm">
-              <h3 class="font-headline-sm text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
-                <span class="material-symbols-outlined text-red-600 text-[22px]">stars</span>
-                Official Leaderboard State
-              </h3>
-              <div id="published-winners-container" class="space-y-3">
-                <!-- Dynamically injected -->
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
       <!-- ================= TAB: ANALYTICS & TROPHIES ================= -->
       <section id="tab-analytics" class="tab-pane hidden">
         <div class="flex flex-col w-full space-y-space-lg text-slate-900 mt-6">
