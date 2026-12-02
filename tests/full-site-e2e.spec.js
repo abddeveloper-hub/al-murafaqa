@@ -619,6 +619,7 @@ test.describe.serial('Al Murafaqa Full-Site E2E with Supabase Snapshot & Guarant
   });
 
   test('Phase 3D: Judgment System Token Lifecycle, Security Gate, Scoring Grid, Publish Sync, Unpublish & Revoke', async ({ browser }) => {
+    test.setTimeout(240_000);
     expect(sharedState.festId, 'Mock fest must exist from previous step').toBeTruthy();
 
     const adminCtx = await browser.newContext({ viewport: DESKTOP_VIEWPORT, permissions: ['clipboard-read', 'clipboard-write'] });
@@ -659,10 +660,21 @@ test.describe.serial('Al Murafaqa Full-Site E2E with Supabase Snapshot & Guarant
     await expect(tokenRow).toBeVisible();
     await expect(tokenRow).toContainText('ACTIVE');
 
+    const trackFailedRequests = (page) => {
+      const counts = new Map();
+      page.on('requestfailed', (req) => {
+        const k = `${req.url().split('?')[0]} :: ${req.failure()?.errorText || 'failed'}`;
+        counts.set(k, (counts.get(k) || 0) + 1);
+      });
+      return counts;
+    };
+    const adminFailedCounts = trackFailedRequests(adminPage);
+
     // Verify public page shows clean empty state BEFORE publication (no leaks)
     const pubCtx = await browser.newContext({ viewport: DESKTOP_VIEWPORT });
     const pubPage = await pubCtx.newPage();
     attachPageGuards(pubPage, { allowExpectedRejection: false });
+    const pubFailedCounts = trackFailedRequests(pubPage);
     await pubPage.goto(`/judgment.html?festId=${encodeURIComponent(sharedState.festId)}`, { waitUntil: 'networkidle' });
     await expect(pubPage.locator('#public-judgments-container')).toContainText('Judgment rules have not been published yet.');
     expect(await pubPage.locator('body').innerText()).not.toContain('e2e-judge@example.com');
@@ -672,6 +684,8 @@ test.describe.serial('Al Murafaqa Full-Site E2E with Supabase Snapshot & Guarant
     const judgePage = await judgeCtx.newPage();
     const judgeGuard = { allowExpectedRejection: false };
     attachPageGuards(judgePage, judgeGuard);
+    let judge2Ctx = null;
+    try {
     judgePage.on('dialog', async (d) => { await d.accept(); });
 
     await judgePage.goto('/judge.html', { waitUntil: 'networkidle' });
@@ -729,7 +743,7 @@ test.describe.serial('Al Murafaqa Full-Site E2E with Supabase Snapshot & Guarant
 
     // Admin Dashboard reflects update automatically & publishes to Public
     await adminPage.locator('#btn-refresh-judgments').click();
-    const reviewCard = adminPage.locator('#judgments-review-list > div', { hasText: sharedState.editedFestTitle }).first();
+    const reviewCard = adminPage.locator('#judgments-review-list > div', { hasText: `${TEST_TAG} Usthad Tariq` }).first();
     await expect(reviewCard).toContainText('Updated by Judge');
     await reviewCard.locator('.btn-preview-judgment').click();
     await expect(adminPage.locator('#modal-preview-judgment')).toHaveClass(/show/);
@@ -748,19 +762,160 @@ test.describe.serial('Al Murafaqa Full-Site E2E with Supabase Snapshot & Guarant
     await expect(pubPage.locator('#public-judgments-container')).toContainText(sharedState.editedFestTitle);
     await expect(pubPage.locator('#public-judgments-container')).toContainText(`${TEST_TAG} Pronunciation & Mastery`);
     await expect(pubPage.locator('#public-judgments-container')).toContainText('90 / 100');
+    await expect(pubPage.locator('#public-judgments-container')).toContainText('A+');
     await assertZeroBrokenImagesAndNoOverflow(pubPage, 'Desktop:/judgment.html?festId=...', false);
 
     await pubPage.setViewportSize(MOBILE_VIEWPORT);
     await assertZeroBrokenImagesAndNoOverflow(pubPage, 'Mobile:/judgment.html?festId=...', true);
+    await pubPage.setViewportSize(DESKTOP_VIEWPORT);
+
+    // Assign a 2nd Judge to verify Multi-Judge Consensus, Directory View & Filters on judgment.html
+    await adminPage.locator('#judge-form-fest').selectOption(sharedState.festId);
+    await adminPage.locator('#judge-form-name').fill(`${TEST_TAG} Usthad Kareem`);
+    await adminPage.locator('#judge-form-email').fill('e2e-judge2@example.com');
+    const secondJudgeToken = (await adminPage.locator('#judge-form-token').inputValue()).trim();
+
+    const jt2CreatePromise = adminPage.waitForResponse(
+      (r) => r.url().includes('/rest/v1/judge_tokens') && r.request().method() === 'POST'
+    );
+    await adminPage.locator('#btn-generate-judge-token').click();
+    expect((await jt2CreatePromise).status()).toBeLessThan(300);
+
+    judge2Ctx = await browser.newContext({ viewport: DESKTOP_VIEWPORT });
+    try {
+      const judge2Page = await judge2Ctx.newPage();
+      attachPageGuards(judge2Page, { allowExpectedRejection: false });
+      judge2Page.on('dialog', async (d) => { await d.accept(); });
+
+      await judge2Page.goto(`/judge.html?token=${encodeURIComponent(secondJudgeToken)}`, { waitUntil: 'networkidle' });
+      await judge2Page.locator('#select-judge-rubric-preset').selectOption('oratory');
+      await judge2Page.locator('#btn-load-rubric-preset').click();
+      await judge2Page.locator('#btn-load-fest-competitors').click();
+      await expect(judge2Page.locator('#judge-remarks-list .input-rem-name').first()).toBeVisible();
+      // Verify registered competitor import succeeded before adding Contender Alpha for multi-judge consensus
+      const hasImportedAlphaSquad = await judge2Page.locator('#judge-remarks-list .input-rem-name').evaluateAll(
+        (els, tag) => els.some((el) => el.value.includes('Alpha Squad') && el.value.includes(tag)),
+        TEST_TAG
+      );
+      expect(hasImportedAlphaSquad).toBe(true);
+
+      // Add & score Contender Alpha at 80 total (24 + 20 + 24 + 12 = 80) to match Judge 1's contender key
+      await judge2Page.locator('#btn-add-judge-remark').click();
+      const alphaRow = judge2Page.locator('#judge-remarks-list tbody tr').last();
+      await alphaRow.locator('.input-rem-name').fill(`${TEST_TAG} Contender Alpha`);
+      await alphaRow.locator('.input-rem-inst').fill(`${TEST_TAG} Academy`);
+      await alphaRow.locator('.input-grid-crit').nth(0).fill('24');
+      await alphaRow.locator('.input-grid-crit').nth(1).fill('20');
+      await alphaRow.locator('.input-grid-crit').nth(2).fill('24');
+      await alphaRow.locator('.input-grid-crit').nth(3).fill('12');
+      await expect(alphaRow.locator('.judge-row-total')).toHaveText('80 / 100');
+      await expect(alphaRow.locator('.judge-row-grade')).toHaveText('A');
+      await alphaRow.locator('.input-rem-notes').fill(`${TEST_TAG} Strong rhetorical poise`);
+
+      const saveSync2Promise = judge2Page.waitForResponse(
+        (r) => r.url().includes('/rest/v1/rpc/upsert_judge_judgment') && r.request().method() === 'POST'
+      );
+      await judge2Page.locator('#btn-save-sync-judgment').click();
+      expect((await saveSync2Promise).status()).toBeLessThan(300);
+    } finally {
+      if (judge2Ctx) {
+        await judge2Ctx.close().catch(() => {});
+        judge2Ctx = null;
+      }
+    }
+
+    // Admin refreshes & publishes 2nd Judge's entry
+    await adminPage.locator('#btn-refresh-judgments').click();
+    const reviewCard2 = adminPage.locator('#judgments-review-list > div', { hasText: `${TEST_TAG} Usthad Kareem` }).first();
+    await expect(reviewCard2).toContainText('Updated by Judge');
+    const publish2Promise = adminPage.waitForResponse(
+      (r) => r.url().includes('/rest/v1/judgment_entries') && r.request().method() === 'PATCH'
+    );
+    await reviewCard2.locator('.btn-toggle-publish-judgment').click();
+    expect((await publish2Promise).status()).toBeLessThan(300);
+    await expect(reviewCard2).toContainText('Published');
+
+    // Public Directory View (/judgment.html without ?festId=): check Consensus, Dropdown Filter, Search & Mobile
+    await pubPage.goto('/judgment.html', { waitUntil: 'networkidle' });
+    await expect(pubPage.locator('#public-judgment-toolbar')).toBeVisible();
+    await pubPage.locator('#public-judgment-fest-filter').selectOption(sharedState.festId);
+    await expect(pubPage.locator('#public-judgments-container')).toContainText('Multi-Judge Consensus (2 Judges)');
+    await expect(pubPage.locator('#public-judgments-container')).toContainText(`${TEST_TAG} Contender Alpha`);
+    await expect(pubPage.locator('#public-judgments-container')).toContainText('80–90');
+    await expect(pubPage.locator('#public-judgments-container')).toContainText(`${TEST_TAG} Usthad Tariq: 90`);
+    await expect(pubPage.locator('#public-judgments-container')).toContainText(`${TEST_TAG} Usthad Kareem: 80`);
+    expect(await pubPage.locator('body').innerText()).not.toMatch(/\bundefined\b/i);
+
+    // Search filter on judgment.html (by institution, contender, rule & no-match)
+    await pubPage.locator('#public-judgment-search').fill(`${TEST_TAG} Academy`);
+    await expect(pubPage.locator('#public-judgments-container')).toContainText(sharedState.editedFestTitle);
+    await pubPage.locator('#public-judgment-search').fill(`${TEST_TAG} Contender Alpha`);
+    await expect(pubPage.locator('#public-judgments-container')).toContainText(sharedState.editedFestTitle);
+    await pubPage.locator('#public-judgment-search').fill(`${TEST_TAG} Pronunciation`);
+    await expect(pubPage.locator('#public-judgments-container')).toContainText(sharedState.editedFestTitle);
+    await pubPage.locator('#public-judgment-search').fill('nonexistent-judgment-xyz');
+    await expect(pubPage.locator('#public-judgments-container')).toContainText('Judgment rules have not been published yet.');
+    await pubPage.locator('#public-judgment-search').fill('');
+    await assertZeroBrokenImagesAndNoOverflow(pubPage, 'Desktop:/judgment.html (directory)', false);
+
+    await pubPage.setViewportSize(MOBILE_VIEWPORT);
+    await assertZeroBrokenImagesAndNoOverflow(pubPage, 'Mobile:/judgment.html (directory)', true);
+    await pubPage.setViewportSize(DESKTOP_VIEWPORT);
 
     // Admin Multi-Judge Consensus & Push Top 3 to Official Podium + Bulk Certificates Modal check
     await adminPage.locator('#consensus-fest-select').selectOption(sharedState.festId);
     await expect(adminPage.locator('#consensus-standings-body')).toContainText(`${TEST_TAG} Contender Alpha`);
+    await expect(adminPage.locator('#consensus-standings-body')).toContainText('85');
     const pushWinnerPromise = adminPage.waitForResponse(
       (r) => r.url().includes('/rest/v1/winners') && r.request().method() === 'POST'
     );
     await adminPage.locator('#btn-push-consensus-podium').click();
     expect((await pushWinnerPromise).status()).toBeLessThan(300);
+
+    // Verify Results page shows published podium, zero 'undefined', and working 'View Score Sheet' link to judgment.html
+    await pubPage.goto('/results.html', { waitUntil: 'networkidle' });
+    await expect(pubPage.locator('#results-cards-container')).toContainText(`${TEST_TAG} Contender Alpha`);
+    const resultsBodyText = await pubPage.locator('body').innerText();
+    expect(resultsBodyText).not.toMatch(/\bundefined\b/i);
+    const scoreSheetLink = pubPage.locator(`#results-cards-container a[href*="judgment.html?festId=${sharedState.festId}"]`).first();
+    await expect(scoreSheetLink).toBeVisible();
+    await scoreSheetLink.click();
+    await pubPage.waitForURL(/judgment\.html\?festId=/, { timeout: 10000 });
+    await expect(pubPage.locator('#public-judgments-container')).toContainText('Multi-Judge Consensus (2 Judges)');
+
+    // Admin Adjudication & Tabulation Desk (#tab-scoring) E2E check
+    await adminPage.locator('#sidebar button.nav-item[data-tab="scoring"]').click();
+    await expect(adminPage.locator('#tab-scoring')).toBeVisible();
+    await adminPage.locator('#scoring-event-select').selectOption(sharedState.festId);
+    const alphaSquadVal = await adminPage.locator('#scoring-team-select option').evaluateAll((opts, tag) => {
+      const match = opts.find((o) => o.value && o.value !== '__manual__' && o.textContent.includes('Alpha Squad') && o.textContent.includes(tag));
+      return match ? match.value : '';
+    }, TEST_TAG);
+    expect(alphaSquadVal).not.toBe('');
+    await adminPage.locator('#scoring-team-select').selectOption(alphaSquadVal);
+    await adminPage.locator('#scoring-judge-name').fill(`${TEST_TAG} Desk Judge`);
+    await adminPage.locator('#rubric-num-1').fill('28');
+    await adminPage.locator('#rubric-num-2').fill('27');
+    await adminPage.locator('#rubric-num-3').fill('18.5');
+    await adminPage.locator('#rubric-num-4').fill('17'); // total 90.5 -> A+
+    await expect(adminPage.locator('#score-final-total')).toHaveText('90.5');
+    await expect(adminPage.locator('#score-grade-badge')).toHaveText('A+');
+    const scoreSavePromise = adminPage.waitForResponse(
+      (r) => r.url().includes('/rest/v1/scores') && r.request().method() === 'POST'
+    );
+    await adminPage.locator('#btn-submit-score').click();
+    expect((await scoreSavePromise).status()).toBeLessThan(300);
+    await expect(adminPage.locator('#scoring-leaderboard-body')).toContainText(`${TEST_TAG} Alpha Squad`);
+    await expect(adminPage.locator('#scoring-leaderboard-body')).toContainText('90.5');
+
+    // Blind Mode + Printable Tabulation Sheet check
+    await adminPage.locator('#toggle-blind-judging').click();
+    await expect(adminPage.locator('#scoring-leaderboard-body')).toContainText('Masked');
+    await adminPage.locator('#toggle-blind-judging').click();
+    await adminPage.locator('#btn-print-tabulation').click();
+    await expect(adminPage.locator('#modal-tabulation-sheet')).toHaveClass(/show/);
+    await expect(adminPage.locator('#tabulation-sheet-body')).toContainText('90.5');
+    await adminPage.locator('#modal-tabulation-sheet .btn-close-modal').first().click();
 
     await adminPage.locator('#sidebar button.nav-item[data-tab="winners"]').click();
     await expect(adminPage.locator('#tab-winners')).toContainText(`${TEST_TAG} Contender Alpha`);
@@ -776,19 +931,29 @@ test.describe.serial('Al Murafaqa Full-Site E2E with Supabase Snapshot & Guarant
     await adminPage.locator('#sidebar button.nav-item[data-tab="judgments"]').click();
     await expect(adminPage.locator('#tab-judgments')).toBeVisible();
 
-    // Unpublish -> hidden immediately on public page
+    // Unpublish both judgment entries -> hidden immediately on public page
     const unpubPromise = adminPage.waitForResponse(
       (r) => r.url().includes('/rest/v1/judgment_entries') && r.request().method() === 'PATCH'
     );
     await reviewCard.locator('.btn-toggle-publish-judgment').click();
     expect((await unpubPromise).status()).toBeLessThan(300);
-    await pubPage.reload({ waitUntil: 'networkidle' });
+    await expect(reviewCard).toContainText('Updated by Judge');
+
+    const unpub2Promise = adminPage.waitForResponse(
+      (r) => r.url().includes('/rest/v1/judgment_entries') && r.request().method() === 'PATCH'
+    );
+    await reviewCard2.locator('.btn-toggle-publish-judgment').click();
+    expect((await unpub2Promise).status()).toBeLessThan(300);
+    await expect(reviewCard2).toContainText('Updated by Judge');
+
+    await pubPage.goto(`/judgment.html?festId=${encodeURIComponent(sharedState.festId)}`, { waitUntil: 'networkidle' });
     await expect(pubPage.locator('#public-judgments-container')).toContainText('Judgment rules have not been published yet.');
 
     // Revoke Judge Token -> Judge immediately blocked
     judgeGuard.allowExpectedRejection = true;
     const revokePromise = adminPage.waitForResponse(
-      (r) => r.url().includes('/rest/v1/judge_tokens') && r.request().method() === 'PATCH'
+      (r) => r.url().includes('/rest/v1/judge_tokens') && r.request().method() === 'PATCH',
+      { timeout: 25000 }
     );
     await tokenRow.locator('.btn-toggle-judge-token').click();
     expect((await revokePromise).status()).toBeLessThan(300);
@@ -798,10 +963,20 @@ test.describe.serial('Al Murafaqa Full-Site E2E with Supabase Snapshot & Guarant
     await expect(judgePage.locator('#view-judge-auth')).toBeVisible();
     await expect(judgePage.locator('#judge-auth-error')).toBeVisible();
     judgeGuard.allowExpectedRejection = false;
-
-    await adminCtx.close();
-    await judgeCtx.close();
-    await pubCtx.close();
+    } finally {
+      if (adminFailedCounts.size > 0) {
+        console.log('[Phase 3D adminPage requestfailed summary]', [...adminFailedCounts.entries()].slice(0, 20));
+      }
+      if (pubFailedCounts.size > 0) {
+        console.log('[Phase 3D pubPage requestfailed summary]', [...pubFailedCounts.entries()].slice(0, 20));
+      }
+      await Promise.allSettled([
+        judge2Ctx ? judge2Ctx.close() : Promise.resolve(),
+        judgeCtx.close(),
+        pubCtx.close(),
+        adminCtx.close(),
+      ]);
+    }
 
     runMetrics.flowsTested.push('Judge token lifecycle, negative security gate, rubric grid save & sync, Admin preview/publish/unpublish/revoke, public isolation');
   });

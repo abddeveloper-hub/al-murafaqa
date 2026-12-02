@@ -160,7 +160,15 @@ function sanitizeJudgmentRemarks(items) {
     .map((item, idx) => {
       const contestant_name = sanitizePlainText(item?.contestant_name || item?.team_name || '', 200);
       const institution = sanitizePlainText(item?.institution || item?.college_name || '', 200);
+      const chest_number = sanitizePlainText(item?.chest_number || item?.student_code || '', 60);
       const remarks = sanitizePlainText(item?.remarks || item?.notes || '', 1500);
+      const rawStatus = String(item?.status || 'scored').trim().toLowerCase();
+      const status = rawStatus === 'absent' || rawStatus === 'dq' ? rawStatus : 'scored';
+      const penRaw = item?.penalty_points !== '' && item?.penalty_points !== null && item?.penalty_points !== undefined
+        ? Number(item.penalty_points)
+        : 0;
+      const penalty_points = Number.isFinite(penRaw) && penRaw >= 0 ? Math.round(penRaw * 100) / 100 : 0;
+      const penalty_reason = sanitizePlainText(item?.penalty_reason || '', 240);
       const cleanCriteria = {};
       let criteriaCount = 0;
       let criteriaSum = 0;
@@ -176,16 +184,22 @@ function sanitizeJudgmentRemarks(items) {
         }
       }
       const scoreRaw = item?.score !== '' && item?.score !== null && item?.score !== undefined ? Number(item.score) : null;
-      const score = Number.isFinite(scoreRaw) && scoreRaw >= 0
-        ? scoreRaw
-        : (criteriaCount > 0 ? Math.round(criteriaSum * 100) / 100 : null);
+      const score = status !== 'scored'
+        ? null
+        : (Number.isFinite(scoreRaw) && scoreRaw >= 0
+          ? scoreRaw
+          : (criteriaCount > 0 ? Math.max(0, Math.round((criteriaSum - penalty_points) * 100) / 100) : null));
       const maxRaw = item?.max_total !== '' && item?.max_total !== null && item?.max_total !== undefined ? Number(item.max_total) : null;
       const max_total = Number.isFinite(maxRaw) && maxRaw > 0 ? maxRaw : null;
-      if (!contestant_name && !remarks && score === null && criteriaCount === 0) return null;
+      if (!contestant_name && !remarks && score === null && criteriaCount === 0 && status === 'scored') return null;
       return {
         id: sanitizePlainText(item?.id || `eval_${idx + 1}`, 80),
         contestant_name: contestant_name || 'General Jury Note',
         institution,
+        chest_number,
+        status,
+        penalty_points,
+        penalty_reason,
         score,
         max_total,
         criteria_scores: cleanCriteria,
@@ -384,6 +398,16 @@ function isMissingRelationOrFnError(err) {
   );
 }
 
+function isNetworkTransportError(err) {
+  if (!err) return false;
+  const name = String(err.name || '');
+  const msg = String(err.message || err.details || '');
+  return (
+    name === 'AbortError' ||
+    /failed to fetch|networkerror|network request failed|load failed|aborted|timed out|err_/i.test(msg)
+  );
+}
+
 async function restMutate(method, table, queryString = '', body = null, { single = false, prefer = 'return=representation', timeoutMs = 6000 } = {}) {
   if (!isConfigured) {
     return { data: null, error: new Error('Supabase credentials are not configured') };
@@ -425,6 +449,53 @@ async function restMutate(method, table, queryString = '', body = null, { single
   } catch (err) {
     return { data: null, error: err };
   }
+}
+
+/** Patch a row by primary id with relation-fallback and one transport-error retry. */
+async function patchTableRowById(table, id, selectClause, payload) {
+  const client = supabase || null;
+  let data = null;
+  let error = null;
+  try {
+    if (client) {
+      ({ data, error } = await client
+        .from(table)
+        .update(payload)
+        .eq('id', id)
+        .select(selectClause)
+        .maybeSingle());
+      if (error && String(error.code) === 'PGRST200') {
+        ({ data, error } = await client
+          .from(table)
+          .update(payload)
+          .eq('id', id)
+          .select('*')
+          .maybeSingle());
+      }
+    } else {
+      ({ data, error } = await restMutate(
+        'PATCH',
+        table,
+        `id=eq.${encodeURIComponent(id)}&select=${encodeURIComponent(selectClause)}`,
+        payload,
+        { single: true }
+      ));
+      if (error && String(error.code) === 'PGRST200') {
+        ({ data, error } = await restMutate('PATCH', table, `id=eq.${encodeURIComponent(id)}&select=*`, payload, { single: true }));
+      }
+    }
+  } catch (err) {
+    error = err;
+  }
+
+  if (error && isNetworkTransportError(error)) {
+    await new Promise((r) => setTimeout(r, 250));
+    ({ data, error } = await restMutate('PATCH', table, `id=eq.${encodeURIComponent(id)}&select=${encodeURIComponent(selectClause)}`, payload, { single: true }));
+    if (error && String(error.code) === 'PGRST200') {
+      ({ data, error } = await restMutate('PATCH', table, `id=eq.${encodeURIComponent(id)}&select=*`, payload, { single: true }));
+    }
+  }
+  return { data, error };
 }
 
 // ------------------------------------------------------------------------------
@@ -1752,42 +1823,85 @@ export const db = {
   },
 
   async saveScore(scoreObj) {
+    const toInt = (v, min = 0, max = 100) => {
+      const n = Math.round(Number(v) || 0);
+      return Math.max(min, Math.min(max, n));
+    };
+    const nowIso = new Date().toISOString();
     const record = {
-      ...scoreObj,
-      id: scoreObj.id || generateUuid(),
-      updated_at: new Date().toISOString(),
+      id: isUuid(scoreObj.id) ? scoreObj.id : generateUuid(),
+      event_id: scoreObj.event_id,
+      registration_id: isUuid(scoreObj.registration_id) ? scoreObj.registration_id : null,
+      team_name: sanitizePlainText(scoreObj.team_name || '', 200),
+      college_name: sanitizePlainText(scoreObj.college_name || '', 200),
+      judge_name: sanitizePlainText(scoreObj.judge_name || 'Judge 1', 120) || 'Judge 1',
+      criterion_technical: toInt(scoreObj.criterion_technical, 0, 100),
+      criterion_andalusian: toInt(scoreObj.criterion_andalusian, 0, 100),
+      criterion_creative: toInt(scoreObj.criterion_creative, 0, 100),
+      criterion_decorum: toInt(scoreObj.criterion_decorum, 0, 100),
+      penalty_points: toInt(scoreObj.penalty_points, 0, 100),
+      penalty_reason: sanitizePlainText(scoreObj.penalty_reason || '', 400),
+      total_score: toInt(scoreObj.total_score, 0, 100),
+      notes: sanitizePlainText(scoreObj.notes || '', 2500),
+      updated_at: nowIso,
     };
 
     const client = this.isLive() ? await getSupabaseClient() : null;
     if (client) {
+      const buildPayload = (includeExtended) => {
+        const p = { ...record };
+        if (!includeExtended) {
+          delete p.notes;
+          delete p.updated_at;
+        }
+        return p;
+      };
+
       try {
-        const payload = { ...record };
-        if (!isUuid(payload.id)) delete payload.id;
-        const { data, error } = await client.from('scores').upsert([payload]).select().single();
+        let { data, error } = await client.from('scores').upsert([buildPayload(true)]).select().single();
+        if (error && (error.code === 'PGRST204' || /could not find the '(notes|updated_at)' column/i.test(String(error.message || '')))) {
+          ({ data, error } = await client.from('scores').upsert([buildPayload(false)]).select().single());
+        }
         if (!error && data) {
+          const mergedData = record.notes && !data.notes ? { ...data, notes: record.notes } : data;
           const list = await this.getScores();
-          const idx = list.findIndex((s) => s.id === data.id);
-          if (idx !== -1) list[idx] = data;
-          else list.unshift(data);
-          localStorage.setItem('almurafaqa_scores', JSON.stringify(list));
-          return data;
+          const idx = list.findIndex((s) => s.id === mergedData.id);
+          if (idx !== -1) list[idx] = mergedData;
+          else list.unshift(mergedData);
+          try { localStorage.setItem('almurafaqa_scores', JSON.stringify(list)); } catch (_) {}
+          return mergedData;
         }
         if (error && error.code !== 'PGRST205') {
-          console.warn('[Supabase saveScore]', error.message);
+          throw new Error(error.message || 'Failed to persist score in Supabase.');
         }
       } catch (err) {
+        if (!isMissingRelationOrFnError(err) && !/failed to fetch|networkerror|timed out/i.test(String(err?.message || ''))) {
+          throw err;
+        }
         console.warn('[Supabase saveScore exception]', err);
       }
     }
 
     const list = await this.getScores();
-    const existingIdx = list.findIndex((s) => s.id === record.id || (s.event_id === record.event_id && s.registration_id === record.registration_id && s.judge_name === record.judge_name));
+    const normJudge = record.judge_name.trim().toLowerCase();
+    const normTeam = record.team_name.trim().toLowerCase();
+    const normCollege = record.college_name.trim().toLowerCase();
+    const existingIdx = list.findIndex((s) => {
+      if (s.id === record.id) return true;
+      if (s.event_id !== record.event_id) return false;
+      if ((s.judge_name || '').trim().toLowerCase() !== normJudge) return false;
+      if (record.registration_id && s.registration_id) {
+        return s.registration_id === record.registration_id;
+      }
+      return (s.team_name || '').trim().toLowerCase() === normTeam &&
+        (s.college_name || '').trim().toLowerCase() === normCollege;
+    });
     if (existingIdx >= 0) {
-      list[existingIdx] = record;
+      list[existingIdx] = { ...list[existingIdx], ...record };
     } else {
-      list.unshift(record);
+      list.unshift({ ...record, created_at: nowIso });
     }
-    localStorage.setItem('almurafaqa_scores', JSON.stringify(list));
+    try { localStorage.setItem('almurafaqa_scores', JSON.stringify(list)); } catch (_) {}
     return record;
   },
 
@@ -3148,7 +3262,7 @@ export const db = {
     let cloudRows = null;
     if (this.isLive()) {
       try {
-        const client = await getSupabaseClient(2500);
+        const client = supabase || null;
         let data = null;
         let error = null;
         if (client) {
@@ -3156,7 +3270,7 @@ export const db = {
             .from('judge_tokens')
             .select('*, events(*)')
             .order('created_at', { ascending: false }));
-          if (error && !isMissingRelationOrFnError(error)) {
+          if (error && !isMissingRelationOrFnError(error) && !isNetworkTransportError(error)) {
             ({ data, error } = await client
               .from('judge_tokens')
               .select('*')
@@ -3164,7 +3278,7 @@ export const db = {
           }
         } else {
           ({ data, error } = await restSelect('judge_tokens', 'select=*,events(*)&order=created_at.desc'));
-          if (error && !isMissingRelationOrFnError(error)) {
+          if (error && !isMissingRelationOrFnError(error) && !isNetworkTransportError(error)) {
             ({ data, error } = await restSelect('judge_tokens', 'select=*&order=created_at.desc'));
           }
         }
@@ -3301,28 +3415,8 @@ export const db = {
   async updateJudgeToken(id, updates) {
     const payload = { ...updates, updated_at: new Date().toISOString() };
     if (this.isLive()) {
-      const client = await getSupabaseClient(2500);
       try {
-        let data = null;
-        let error = null;
-        if (client) {
-          ({ data, error } = await client
-            .from('judge_tokens')
-            .update(payload)
-            .eq('id', id)
-            .select('*, events(*)')
-            .maybeSingle());
-          if (error && String(error.code) === 'PGRST200') {
-            ({ data, error } = await client
-              .from('judge_tokens')
-              .update(payload)
-              .eq('id', id)
-              .select('*')
-              .maybeSingle());
-          }
-        } else {
-          ({ data, error } = await restMutate('PATCH', 'judge_tokens', `id=eq.${encodeURIComponent(id)}&select=*`, payload, { single: true }));
-        }
+        const { data, error } = await patchTableRowById('judge_tokens', id, '*, events(*)', payload);
 
         if (!error && data) {
           this._judgeCloudSyncState = 'ready';
@@ -3342,7 +3436,7 @@ export const db = {
           this._judgeCloudSyncState = 'missing_tables';
         }
       } catch (err) {
-        if (!isMissingRelationOrFnError(err) && !/failed to fetch|networkerror|timed out/i.test(String(err?.message || ''))) {
+        if (!isMissingRelationOrFnError(err) && !isNetworkTransportError(err)) {
           throw err;
         }
         console.warn('[Supabase updateJudgeToken]', err?.message || err);
@@ -3398,7 +3492,7 @@ export const db = {
     let cloudRows = null;
     if (this.isLive()) {
       try {
-        const client = await getSupabaseClient(2500);
+        const client = supabase || null;
         let data = null;
         let error = null;
         if (client) {
@@ -3408,7 +3502,7 @@ export const db = {
             .order('updated_at', { ascending: false });
           if (festId) query = query.eq('fest_id', festId);
           ({ data, error } = await query);
-          if (error && !isMissingRelationOrFnError(error)) {
+          if (error && !isMissingRelationOrFnError(error) && !isNetworkTransportError(error)) {
             let fallbackQ = client.from('judgment_entries').select('*').order('updated_at', { ascending: false });
             if (festId) fallbackQ = fallbackQ.eq('fest_id', festId);
             ({ data, error } = await fallbackQ);
@@ -3419,7 +3513,7 @@ export const db = {
             'judgment_entries',
             `select=*,events(*),judge_tokens(id,judge_name,judge_email,token,is_active,expires_at,last_activity_at)&order=updated_at.desc${filter}`
           ));
-          if (error && !isMissingRelationOrFnError(error)) {
+          if (error && !isMissingRelationOrFnError(error) && !isNetworkTransportError(error)) {
             ({ data, error } = await restSelect('judgment_entries', `select=*&order=updated_at.desc${filter}`));
           }
         }
@@ -3480,28 +3574,13 @@ export const db = {
     };
 
     if (this.isLive()) {
-      const client = await getSupabaseClient(2500);
       try {
-        let data = null;
-        let error = null;
-        if (client) {
-          ({ data, error } = await client
-            .from('judgment_entries')
-            .update(updates)
-            .eq('id', entryId)
-            .select('*, events(*), judge_tokens(id, judge_name, judge_email, token, is_active, expires_at, last_activity_at)')
-            .maybeSingle());
-          if (error && String(error.code) === 'PGRST200') {
-            ({ data, error } = await client
-              .from('judgment_entries')
-              .update(updates)
-              .eq('id', entryId)
-              .select('*')
-              .maybeSingle());
-          }
-        } else {
-          ({ data, error } = await restMutate('PATCH', 'judgment_entries', `id=eq.${encodeURIComponent(entryId)}&select=*`, updates, { single: true }));
-        }
+        const { data, error } = await patchTableRowById(
+          'judgment_entries',
+          entryId,
+          '*, events(*), judge_tokens(id, judge_name, judge_email, token, is_active, expires_at, last_activity_at)',
+          updates
+        );
 
         if (!error && data) {
           this._judgeCloudSyncState = 'ready';
@@ -3514,7 +3593,7 @@ export const db = {
         }
         if (error && isMissingRelationOrFnError(error)) this._judgeCloudSyncState = 'missing_tables';
       } catch (err) {
-        if (!isMissingRelationOrFnError(err) && !/failed to fetch|networkerror|timed out/i.test(String(err?.message || ''))) {
+        if (!isMissingRelationOrFnError(err) && !isNetworkTransportError(err)) {
           throw err;
         }
       }
@@ -3698,10 +3777,15 @@ export const db = {
   async getPublicFestJudgments(festId = null) {
     if (this.isLive()) {
       try {
-        const client = await getSupabaseClient();
-        const { data: rpcData, error: rpcErr } = client
+        const client = supabase || null;
+        let { data: rpcData, error: rpcErr } = client
           ? await client.rpc('get_public_fest_judgments', { p_fest_id: festId || null })
           : await restRpc('get_public_fest_judgments', { p_fest_id: festId || null });
+
+        if (rpcErr && isNetworkTransportError(rpcErr)) {
+          await new Promise((r) => setTimeout(r, 300));
+          ({ data: rpcData, error: rpcErr } = await restRpc('get_public_fest_judgments', { p_fest_id: festId || null }));
+        }
 
         if (!rpcErr && Array.isArray(rpcData)) {
           return rpcData.filter((row) => row && row.is_published === true && (!festId || row.fest_id === festId));
@@ -3824,6 +3908,392 @@ export const db = {
 // ------------------------------------------------------------------------------
 
 /**
+ * Standardized Competition Rubrics (100-pt weighted criteria mapped to scores columns).
+ */
+export const SCORING_RUBRIC_PRESETS = {
+  standard: {
+    key: 'standard',
+    name: 'General Cultural & Literary',
+    criteria: [
+      { col: 'criterion_technical', short: 'Tech', label: 'Technical Execution & Form', description: 'Accuracy, grammar, structure, and adherence to classical rules.', max: 30 },
+      { col: 'criterion_andalusian', short: 'Theme', label: 'Cultural Depth & Theme', description: 'Originality, textual mastery, and thematic alignment.', max: 30 },
+      { col: 'criterion_creative', short: 'Creat', label: 'Creativity & Presentation', description: 'Expression, clarity, engagement, and artistic flair.', max: 20 },
+      { col: 'criterion_decorum', short: 'Decor', label: 'Stage Decorum & Timing', description: 'Composure, discipline, and adherence to time limit.', max: 20 },
+    ],
+  },
+  qiraath: {
+    key: 'qiraath',
+    name: "Qira'ath & Sacred Recitation",
+    criteria: [
+      { col: 'criterion_technical', short: 'Tajweed', label: 'Tajweed & Makharij Precision', description: 'Articulation points, madd, ghunnah, and phonetic exactness.', max: 35 },
+      { col: 'criterion_andalusian', short: 'Maqam', label: 'Maqam & Vocal Melody', description: 'Tonal balance, vocal control, and classical cadence.', max: 25 },
+      { col: 'criterion_creative', short: 'Waqf', label: 'Waqf, Ibtida & Fluency', description: 'Proper pausing, breath management, and uninterrupted flow.', max: 25 },
+      { col: 'criterion_decorum', short: 'Adab', label: 'Reverence & Stage Poise', description: 'Dignity, posture, and adherence to allotted duration.', max: 15 },
+    ],
+  },
+  oratory: {
+    key: 'oratory',
+    name: 'Elocution, Khutbah & Oratory',
+    criteria: [
+      { col: 'criterion_technical', short: 'Content', label: 'Content, Research & Structure', description: 'Depth of argument, citations, and logical progression.', max: 30 },
+      { col: 'criterion_andalusian', short: 'Diction', label: 'Diction, Language & Fluency', description: 'Vocabulary richness, pronunciation, and grammatical precision.', max: 25 },
+      { col: 'criterion_creative', short: 'Delivery', label: 'Delivery, Persuasion & Poise', description: 'Voice modulation, eye contact, confidence, and rhetorical impact.', max: 30 },
+      { col: 'criterion_decorum', short: 'Timing', label: 'Time Adherence & Decorum', description: 'Discipline, stage etiquette, and bell-limit compliance.', max: 15 },
+    ],
+  },
+  arts: {
+    key: 'arts',
+    name: 'Calligraphy & Visual Arts',
+    criteria: [
+      { col: 'criterion_technical', short: 'Script', label: 'Script Proportion & Technique', description: 'Qalam strokes, nuqtah geometry, and classical script fidelity.', max: 35 },
+      { col: 'criterion_andalusian', short: 'Comp', label: 'Composition & Aesthetic Balance', description: 'Layout symmetry, spatial harmony, and visual rhythm.', max: 30 },
+      { col: 'criterion_creative', short: 'Concept', label: 'Originality & Concept', description: 'Creative interpretation of theme and ornamentation.', max: 20 },
+      { col: 'criterion_decorum', short: 'Finish', label: 'Neatness & Presentation', description: 'Surface cleanliness, ink discipline, and timely completion.', max: 15 },
+    ],
+  },
+  debate: {
+    key: 'debate',
+    name: 'Debate, Munazara & Ensemble',
+    criteria: [
+      { col: 'criterion_technical', short: 'Logic', label: 'Argumentation & Evidence', description: 'Substantiated reasoning, textual proofs, and clarity.', max: 35 },
+      { col: 'criterion_andalusian', short: 'Rebut', label: 'Rebuttal & Critical Agility', description: 'Responsive counter-arguments and analytical sharpness.', max: 25 },
+      { col: 'criterion_creative', short: 'Sync', label: 'Coherence & Teamwork', description: 'Role coordination, transitions, and collective presentation.', max: 20 },
+      { col: 'criterion_decorum', short: 'Decor', label: 'Decorum & Time Control', description: 'Scholarly courtesy, etiquette, and strict time discipline.', max: 20 },
+    ],
+  },
+};
+
+export function inferRubricPresetForEvent(event) {
+  const txt = `${event?.title || ''} ${event?.category || ''}`.toLowerCase();
+  if (/qira|tajweed|hifz|recit|adhan|moulid|burda|mawlid|nasheed/.test(txt)) return 'qiraath';
+  if (/elocution|speech|khutbah|oration|oratory|extempore|essay|story|poem|poetry/.test(txt)) return 'oratory';
+  if (/calligraphy|art|paint|poster|sketch|craft|design/.test(txt)) return 'arts';
+  if (/debate|munazara|quiz|panel|ensemble|group|mushaira/.test(txt)) return 'debate';
+  return 'standard';
+}
+
+const TRACK_RUBRIC_STORAGE_KEY = 'almurafaqa_track_rubrics';
+
+export function getTrackRubricConfig(eventId, eventObj = null) {
+  let savedMap = {};
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(TRACK_RUBRIC_STORAGE_KEY) : null;
+    if (raw) savedMap = JSON.parse(raw) || {};
+  } catch (_) {}
+
+  const saved = eventId && savedMap[eventId] ? savedMap[eventId] : null;
+  if (saved && Array.isArray(saved.criteria) && saved.criteria.length === 4) {
+    const sum = saved.criteria.reduce((s, c) => s + (Number(c.max) || 0), 0);
+    if (sum === 100) return saved;
+  }
+
+  const presetKey = (saved?.key && SCORING_RUBRIC_PRESETS[saved.key])
+    ? saved.key
+    : inferRubricPresetForEvent(eventObj);
+  return SCORING_RUBRIC_PRESETS[presetKey] || SCORING_RUBRIC_PRESETS.standard;
+}
+
+export function saveTrackRubricConfig(eventId, config) {
+  if (!eventId || !config) return;
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(TRACK_RUBRIC_STORAGE_KEY) : null;
+    const map = raw ? (JSON.parse(raw) || {}) : {};
+    map[eventId] = config;
+    localStorage.setItem(TRACK_RUBRIC_STORAGE_KEY, JSON.stringify(map));
+  } catch (_) {}
+}
+
+/**
+ * Standardized Academic / Cultural Festival Grade Scale.
+ */
+export function evaluateScoreGrade(score, maxScore = 100, status = 'scored') {
+  const normStatus = String(status || 'scored').toLowerCase();
+  if (normStatus === 'absent') {
+    return {
+      grade: 'AB',
+      tier: 'Absent / Scratched',
+      gradePoints: 0,
+      pct: 0,
+      pillClass: 'bg-slate-100 text-slate-700 border-slate-300',
+      ringColor: '#64748B',
+    };
+  }
+  if (normStatus === 'dq') {
+    return {
+      grade: 'DQ',
+      tier: 'Disqualified',
+      gradePoints: 0,
+      pct: 0,
+      pillClass: 'bg-red-100 text-red-800 border-red-300',
+      ringColor: '#DC2626',
+    };
+  }
+  const num = Number(score);
+  const max = Number(maxScore) > 0 ? Number(maxScore) : 100;
+  const pct = Number.isFinite(num) ? Math.max(0, Math.min(100, (num / max) * 100)) : 0;
+
+  if (pct >= 90) {
+    return {
+      grade: 'A+',
+      tier: 'Outstanding Distinction',
+      gradePoints: 5,
+      pct,
+      pillClass: 'bg-amber-100 text-amber-950 border-amber-300',
+      ringColor: '#B45309',
+    };
+  }
+  if (pct >= 80) {
+    return {
+      grade: 'A',
+      tier: 'First Class Distinction',
+      gradePoints: 4,
+      pct,
+      pillClass: 'bg-emerald-100 text-emerald-900 border-emerald-300',
+      ringColor: '#059669',
+    };
+  }
+  if (pct >= 70) {
+    return {
+      grade: 'B+',
+      tier: 'High Merit',
+      gradePoints: 3,
+      pct,
+      pillClass: 'bg-blue-100 text-blue-900 border-blue-300',
+      ringColor: '#2563EB',
+    };
+  }
+  if (pct >= 60) {
+    return {
+      grade: 'B',
+      tier: 'Merit Credit',
+      gradePoints: 2,
+      pct,
+      pillClass: 'bg-indigo-100 text-indigo-900 border-indigo-300',
+      ringColor: '#4F46E5',
+    };
+  }
+  if (pct >= 50) {
+    return {
+      grade: 'C',
+      tier: 'Qualifying Pass',
+      gradePoints: 1,
+      pct,
+      pillClass: 'bg-slate-100 text-slate-800 border-slate-300',
+      ringColor: '#475569',
+    };
+  }
+  return {
+    grade: 'D',
+    tier: 'Participant Credit',
+    gradePoints: 0,
+    pct,
+    pillClass: 'bg-rose-50 text-rose-800 border-rose-200',
+    ringColor: '#7F011F',
+  };
+}
+
+/**
+ * Encodes structured adjudication metadata alongside plain judge remarks in scores.notes
+ * without requiring schema migrations on public.scores.
+ */
+export function encodeScoreNotes(remarkText = '', meta = {}) {
+  const cleanRemark = sanitizePlainText(remarkText || '', 1500);
+  const cleanMeta = {};
+  if (meta.mode && meta.mode !== 'rubric') cleanMeta.mode = String(meta.mode);
+  else if (meta.mode === 'rubric') cleanMeta.mode = 'rubric';
+  if (meta.preset) cleanMeta.preset = String(meta.preset);
+  if (meta.status && meta.status !== 'scored') cleanMeta.status = String(meta.status);
+  if (meta.chest) cleanMeta.chest = sanitizePlainText(meta.chest, 40);
+  if (meta.exact_total !== null && meta.exact_total !== undefined && Number.isFinite(Number(meta.exact_total))) {
+    cleanMeta.exact_total = Math.round(Number(meta.exact_total) * 100) / 100;
+  }
+  if (meta.c1 !== undefined && Number.isFinite(Number(meta.c1))) cleanMeta.c1 = Math.round(Number(meta.c1) * 100) / 100;
+  if (meta.c2 !== undefined && Number.isFinite(Number(meta.c2))) cleanMeta.c2 = Math.round(Number(meta.c2) * 100) / 100;
+  if (meta.c3 !== undefined && Number.isFinite(Number(meta.c3))) cleanMeta.c3 = Math.round(Number(meta.c3) * 100) / 100;
+  if (meta.c4 !== undefined && Number.isFinite(Number(meta.c4))) cleanMeta.c4 = Math.round(Number(meta.c4) * 100) / 100;
+  if (meta.source) cleanMeta.source = String(meta.source);
+
+  const metaJson = Object.keys(cleanMeta).length > 0 ? `[[META:${JSON.stringify(cleanMeta)}]]` : '';
+  if (!cleanRemark && !metaJson) return '';
+  if (!cleanRemark) return metaJson;
+  if (!metaJson) return cleanRemark;
+  return `${cleanRemark} ${metaJson}`;
+}
+
+export function parseScoreNotes(rawNotes = '') {
+  const raw = String(rawNotes || '');
+  const match = raw.match(/\[\[META:(\{[\s\S]*\})\]\]/);
+  let meta = {};
+  if (match && match[1]) {
+    try {
+      const parsed = JSON.parse(match[1]);
+      if (parsed && typeof parsed === 'object') meta = parsed;
+    } catch (_) {}
+  }
+  const remark = raw.replace(/\s*\[\[META:\{[\s\S]*\}\]\](?:\s*)/g, '').trim();
+  return {
+    remark,
+    mode: meta.mode || 'rubric',
+    preset: meta.preset || 'standard',
+    status: meta.status === 'absent' || meta.status === 'dq' ? meta.status : 'scored',
+    chest: meta.chest || '',
+    exact_total: Number.isFinite(Number(meta.exact_total)) ? Number(meta.exact_total) : null,
+    c1: Number.isFinite(Number(meta.c1)) ? Number(meta.c1) : null,
+    c2: Number.isFinite(Number(meta.c2)) ? Number(meta.c2) : null,
+    c3: Number.isFinite(Number(meta.c3)) ? Number(meta.c3) : null,
+    c4: Number.isFinite(Number(meta.c4)) ? Number(meta.c4) : null,
+    source: meta.source || 'admin',
+  };
+}
+
+/**
+ * Multi-judge consolidation & tie-aware Olympic ranking for an event's scores.
+ */
+export function rankEventScores(scores = [], eventId = null) {
+  const filtered = (Array.isArray(scores) ? scores : []).filter((s) => s && (!eventId || s.event_id === eventId));
+  const groups = new Map();
+
+  filtered.forEach((s) => {
+    const parsed = parseScoreNotes(s.notes);
+    const regPart = s.registration_id ? `reg_${s.registration_id}` : '';
+    const namePart = `name_${String(s.team_name || '').trim().toLowerCase()}__${String(s.college_name || '').trim().toLowerCase()}`;
+    const key = regPart || namePart;
+
+    if (!groups.has(key)) {
+      groups.set(key, {
+        group_key: key,
+        registration_id: s.registration_id || null,
+        team_name: s.team_name || 'Competitor',
+        college_name: s.college_name || '',
+        chest: parsed.chest || '',
+        judges: [],
+        score_ids: [],
+        last_score: s,
+      });
+    }
+
+    const bucket = groups.get(key);
+    if (!bucket.chest && parsed.chest) bucket.chest = parsed.chest;
+    if (s.id) bucket.score_ids.push(s.id);
+    bucket.last_score = s;
+
+    const effectiveTotal = parsed.status !== 'scored'
+      ? null
+      : (parsed.exact_total !== null ? parsed.exact_total : Number(s.total_score ?? 0));
+
+    const c1 = parsed.c1 !== null ? parsed.c1 : Number(s.criterion_technical ?? 0);
+    const c2 = parsed.c2 !== null ? parsed.c2 : Number(s.criterion_andalusian ?? 0);
+    const c3 = parsed.c3 !== null ? parsed.c3 : Number(s.criterion_creative ?? 0);
+    const c4 = parsed.c4 !== null ? parsed.c4 : Number(s.criterion_decorum ?? 0);
+
+    bucket.judges.push({
+      id: s.id || '',
+      judge_name: s.judge_name || 'Judge 1',
+      total: effectiveTotal,
+      penalty_points: Number(s.penalty_points || 0),
+      penalty_reason: s.penalty_reason || '',
+      remark: parsed.remark,
+      mode: parsed.mode,
+      status: parsed.status,
+      c1,
+      c2,
+      c3,
+      c4,
+      source: parsed.source,
+      updated_at: s.updated_at || s.created_at || '',
+      raw: s,
+    });
+  });
+
+  const entries = Array.from(groups.values()).map((g) => {
+    const validJudges = g.judges.filter((j) => j.status === 'scored' && Number.isFinite(j.total));
+    const hasDq = g.judges.some((j) => j.status === 'dq');
+    const allAbsent = g.judges.length > 0 && g.judges.every((j) => j.status === 'absent');
+    const status = hasDq ? 'dq' : allAbsent ? 'absent' : 'scored';
+
+    let avgScore = 0;
+    let minScore = null;
+    let maxScore = null;
+    let spread = 0;
+    let avgC1 = 0;
+    let totalPenalties = 0;
+
+    if (validJudges.length > 0 && status === 'scored') {
+      const totals = validJudges.map((j) => j.total);
+      const sum = totals.reduce((a, b) => a + b, 0);
+      avgScore = Math.round((sum / validJudges.length) * 100) / 100;
+      minScore = Math.min(...totals);
+      maxScore = Math.max(...totals);
+      spread = Math.round((maxScore - minScore) * 100) / 100;
+      avgC1 = Math.round((validJudges.reduce((a, j) => a + (j.c1 || 0), 0) / validJudges.length) * 100) / 100;
+      totalPenalties = validJudges.reduce((a, j) => a + (j.penalty_points || 0), 0);
+    }
+
+    const gradeInfo = evaluateScoreGrade(avgScore, 100, status);
+    const hasHighVariance = validJudges.length >= 2 && spread >= 15;
+
+    return {
+      ...g,
+      judge_count: g.judges.length,
+      scored_judge_count: validJudges.length,
+      status,
+      avg_score: status === 'scored' ? avgScore : 0,
+      avg_display: status === 'scored' ? (Number.isInteger(avgScore) ? String(avgScore) : avgScore.toFixed(2).replace(/\.?0+$/, '')) : status.toUpperCase(),
+      min_score: minScore,
+      max_score: maxScore,
+      spread,
+      has_high_variance: hasHighVariance,
+      avg_c1: avgC1,
+      total_penalties: totalPenalties,
+      grade: gradeInfo.grade,
+      tier: gradeInfo.tier,
+      grade_info: gradeInfo,
+    };
+  });
+
+  const activeEntries = entries.filter((e) => e.status === 'scored' && e.scored_judge_count > 0);
+  const inactiveEntries = entries.filter((e) => e.status !== 'scored' || e.scored_judge_count === 0);
+
+  activeEntries.sort((a, b) => {
+    if (b.avg_score !== a.avg_score) return b.avg_score - a.avg_score;
+    if (b.avg_c1 !== a.avg_c1) return b.avg_c1 - a.avg_c1;
+    if (a.total_penalties !== b.total_penalties) return a.total_penalties - b.total_penalties;
+    return a.team_name.localeCompare(b.team_name);
+  });
+
+  const scoreCounts = new Map();
+  activeEntries.forEach((e) => {
+    scoreCounts.set(e.avg_score, (scoreCounts.get(e.avg_score) || 0) + 1);
+  });
+
+  let lastAvg = null;
+  let currentRank = 0;
+  const rankedActive = activeEntries.map((e, idx) => {
+    if (lastAvg === null || e.avg_score < lastAvg) {
+      currentRank = idx + 1;
+      lastAvg = e.avg_score;
+    }
+    const isTied = (scoreCounts.get(e.avg_score) || 0) > 1;
+    const baseLabel = currentRank === 1 ? '1ST' : currentRank === 2 ? '2ND' : currentRank === 3 ? '3RD' : `#${currentRank}`;
+    return {
+      ...e,
+      rank: currentRank,
+      is_tied: isTied,
+      rank_label: isTied ? `${baseLabel} (TIE)` : baseLabel,
+    };
+  });
+
+  const unrankedInactive = inactiveEntries.map((e) => ({
+    ...e,
+    rank: null,
+    is_tied: false,
+    rank_label: e.status === 'dq' ? 'DQ' : e.status === 'absent' ? 'AB' : '—',
+  }));
+
+  return [...rankedActive, ...unrankedInactive];
+}
+
+/**
  * Computes unified institutional standings, division-wise standings, and top
  * individual/team laureates using each event's configured podium points
  * (points_first / points_second / points_third) with clean defaults (10 / 5 / 3).
@@ -3859,21 +4329,36 @@ export function computeChampionshipStandings(winners = [], events = [], options 
     totalMedals++;
 
     if (!teamsMap[college]) {
-      teamsMap[college] = { name: college, gold: 0, silver: 0, bronze: 0, medals: 0, points: 0 };
+      teamsMap[college] = {
+        name: college,
+        institution: college,
+        gold: 0, silver: 0, bronze: 0,
+        first: 0, second: 0, third: 0,
+        medals: 0,
+        points: 0,
+      };
     }
-    if (pos === 1) teamsMap[college].gold++;
-    else if (pos === 2) teamsMap[college].silver++;
-    else teamsMap[college].bronze++;
+    if (pos === 1) { teamsMap[college].gold++; teamsMap[college].first++; }
+    else if (pos === 2) { teamsMap[college].silver++; teamsMap[college].second++; }
+    else { teamsMap[college].bronze++; teamsMap[college].third++; }
     teamsMap[college].medals++;
     teamsMap[college].points += pts;
 
     if (!divisionsMap[category]) divisionsMap[category] = {};
     if (!divisionsMap[category][college]) {
-      divisionsMap[category][college] = { name: college, category, gold: 0, silver: 0, bronze: 0, medals: 0, points: 0 };
+      divisionsMap[category][college] = {
+        name: college,
+        institution: college,
+        category,
+        gold: 0, silver: 0, bronze: 0,
+        first: 0, second: 0, third: 0,
+        medals: 0,
+        points: 0,
+      };
     }
-    if (pos === 1) divisionsMap[category][college].gold++;
-    else if (pos === 2) divisionsMap[category][college].silver++;
-    else divisionsMap[category][college].bronze++;
+    if (pos === 1) { divisionsMap[category][college].gold++; divisionsMap[category][college].first++; }
+    else if (pos === 2) { divisionsMap[category][college].silver++; divisionsMap[category][college].second++; }
+    else { divisionsMap[category][college].bronze++; divisionsMap[category][college].third++; }
     divisionsMap[category][college].medals++;
     divisionsMap[category][college].points += pts;
 
@@ -3882,17 +4367,17 @@ export function computeChampionshipStandings(winners = [], events = [], options 
       individualsMap[indKey] = {
         name: contender,
         college,
-        gold: 0,
-        silver: 0,
-        bronze: 0,
+        institution: college,
+        gold: 0, silver: 0, bronze: 0,
+        first: 0, second: 0, third: 0,
         medals: 0,
         points: 0,
         events: [],
       };
     }
-    if (pos === 1) individualsMap[indKey].gold++;
-    else if (pos === 2) individualsMap[indKey].silver++;
-    else individualsMap[indKey].bronze++;
+    if (pos === 1) { individualsMap[indKey].gold++; individualsMap[indKey].first++; }
+    else if (pos === 2) { individualsMap[indKey].silver++; individualsMap[indKey].second++; }
+    else { individualsMap[indKey].bronze++; individualsMap[indKey].third++; }
     individualsMap[indKey].medals++;
     individualsMap[indKey].points += pts;
     individualsMap[indKey].events.push({
@@ -3930,7 +4415,7 @@ export function computeChampionshipStandings(winners = [], events = [], options 
 
 /**
  * Aggregates scores across one or more Judge Portal entries for a single Fest.
- * Detects ties, variance across judges, and produces podium-ready ranked standings.
+ * Detects ties, variance across judges, grade tiers, and produces podium-ready ranked standings.
  */
 export function aggregateFestJudgments(entries = [], tokens = []) {
   const tokenMap = new Map((Array.isArray(tokens) ? tokens : []).filter(Boolean).map((t) => [t.id, t]));
@@ -3939,12 +4424,14 @@ export function aggregateFestJudgments(entries = [], tokens = []) {
   (Array.isArray(entries) ? entries : []).forEach((entry) => {
     if (!entry) return;
     const tok = entry.judge_tokens || tokenMap.get(entry.judge_token_id);
-    const judgeName = tok?.judge_name || 'Assigned Judge';
+    const judgeName = tok?.judge_name || entry.judge_name || 'Assigned Judge';
     const remarks = Array.isArray(entry.scores_or_remarks) ? entry.scores_or_remarks : [];
 
     remarks.forEach((rm) => {
       const name = String(rm?.contestant_name || '').trim();
       if (!name || name === 'General Jury Note') return;
+      const status = String(rm?.status || 'scored').toLowerCase();
+      if (status === 'absent' || status === 'dq') return;
       const inst = String(rm?.institution || '').trim();
       const scoreVal = rm?.score !== '' && rm?.score !== null && rm?.score !== undefined ? Number(rm.score) : null;
       if (!Number.isFinite(scoreVal)) return;
@@ -3954,6 +4441,7 @@ export function aggregateFestJudgments(entries = [], tokens = []) {
         contestantMap.set(key, {
           name,
           institution: inst,
+          chest_number: String(rm?.chest_number || '').trim(),
           scores: [],
           judges: [],
           remarks: [],
@@ -3961,6 +4449,7 @@ export function aggregateFestJudgments(entries = [], tokens = []) {
         });
       }
       const bucket = contestantMap.get(key);
+      if (!bucket.chest_number && rm?.chest_number) bucket.chest_number = String(rm.chest_number).trim();
       bucket.scores.push(scoreVal);
       bucket.judges.push({ judgeName, score: scoreVal, remark: rm.remarks || '' });
       if (rm.remarks) bucket.remarks.push(`${judgeName}: ${rm.remarks}`);
@@ -3974,13 +4463,19 @@ export function aggregateFestJudgments(entries = [], tokens = []) {
       const avg = Math.round((sum / item.scores.length) * 100) / 100;
       const minScore = Math.min(...item.scores);
       const maxScore = Math.max(...item.scores);
+      const spread = Math.round((maxScore - minScore) * 100) / 100;
+      const gradeInfo = evaluateScoreGrade(avg, item.max_total || 100, 'scored');
       return {
         ...item,
         avgScore: avg,
         judgeCount: item.scores.length,
         minScore,
         maxScore,
-        spread: Math.round((maxScore - minScore) * 100) / 100,
+        spread,
+        hasHighVariance: item.scores.length >= 2 && spread >= 15,
+        grade: gradeInfo.grade,
+        tier: gradeInfo.tier,
+        gradeInfo,
       };
     })
     .sort((a, b) => {

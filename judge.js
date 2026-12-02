@@ -7,6 +7,9 @@ import {
   db,
   getSupabaseClient,
   sanitizePlainText,
+  SCORING_RUBRIC_PRESETS,
+  inferRubricPresetForEvent,
+  evaluateScoreGrade,
 } from './supabase-config.js';
 
 const SESSION_KEY = 'almurafaqa_judge_session_token';
@@ -21,6 +24,7 @@ let remarksState = [];
 let realtimeChannel = null;
 let heartbeatTimer = null;
 let isDirty = false;
+let judgeBlindMode = false;
 
 function getDraftStorageKey() {
   if (!activeToken || !activeFest?.id) return '';
@@ -169,10 +173,15 @@ function getRubricMaxTotal(scoredRules = getScoredCriterionRules()) {
 
 function computeRowTotal(row, scoredRules = getScoredCriterionRules()) {
   if (!row) return null;
+  const status = String(row.status || 'scored').toLowerCase();
+  if (status === 'absent' || status === 'dq') return null;
+  const penalty = Math.max(0, Number(row.penalty_points || 0) || 0);
+  const rubricMax = getRubricMaxTotal(scoredRules);
+
   if (scoredRules.length === 0) {
     if (row.score === '' || row.score === null || row.score === undefined) return null;
     const n = Number(row.score);
-    return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : null;
+    return Number.isFinite(n) && n >= 0 ? Math.max(0, Math.round((n - penalty) * 100) / 100) : null;
   }
   const map = row.criteria_scores && typeof row.criteria_scores === 'object' ? row.criteria_scores : {};
   let hasAny = false;
@@ -185,10 +194,11 @@ function computeRowTotal(row, scoredRules = getScoredCriterionRules()) {
     }
   });
   if (hasAny) {
-    return Math.round(sum * 100) / 100;
+    const clamped = Math.max(0, Math.min(rubricMax > 0 ? rubricMax : sum, sum - penalty));
+    return Math.round(clamped * 100) / 100;
   }
   if (row.score !== '' && row.score !== null && row.score !== undefined && Number.isFinite(Number(row.score))) {
-    return Math.round(Number(row.score) * 100) / 100;
+    return Math.max(0, Math.round(Number(row.score) * 100) / 100);
   }
   return null;
 }
@@ -203,6 +213,9 @@ function populateWorkspace(verified) {
 
   document.getElementById('view-judge-auth')?.classList.add('hidden');
   document.getElementById('view-judge-dashboard')?.classList.remove('hidden');
+
+  const presetSel = document.getElementById('select-judge-rubric-preset');
+  if (presetSel) presetSel.value = inferRubricPresetForEvent(activeFest);
 
   const codePart = activeFest.code ? `${activeFest.code} • ` : '';
   document.getElementById('header-fest-title').textContent = activeFest.title || 'Assigned Fest';
@@ -254,6 +267,10 @@ function populateWorkspace(verified) {
         id: m.id || `eval_${Date.now()}_${i}`,
         contestant_name: m.contestant_name || '',
         institution: m.institution || '',
+        chest_number: m.chest_number || '',
+        status: m.status === 'absent' || m.status === 'dq' ? m.status : 'scored',
+        penalty_points: m.penalty_points ?? 0,
+        penalty_reason: m.penalty_reason || '',
         score: m.score ?? '',
         max_total: m.max_total ?? null,
         criteria_scores: m.criteria_scores && typeof m.criteria_scores === 'object' ? { ...m.criteria_scores } : {},
@@ -323,17 +340,20 @@ function renderRulesList() {
     el.addEventListener('input', () => {
       rulesState[Number(el.getAttribute('data-idx'))].title = el.value;
       renderScoringGridHeadersOnly();
+      saveLocalDraft();
     });
   });
   container.querySelectorAll('.input-rule-points').forEach((el) => {
     el.addEventListener('input', () => {
       rulesState[Number(el.getAttribute('data-idx'))].max_points = el.value;
       renderScoringGrid();
+      saveLocalDraft();
     });
   });
   container.querySelectorAll('.input-rule-desc').forEach((el) => {
     el.addEventListener('input', () => {
       rulesState[Number(el.getAttribute('data-idx'))].description = el.value;
+      saveLocalDraft();
     });
   });
   container.querySelectorAll('.btn-move-rule-up').forEach((btn) => {
@@ -343,6 +363,7 @@ function renderRulesList() {
       [rulesState[idx - 1], rulesState[idx]] = [rulesState[idx], rulesState[idx - 1]];
       renderRulesList();
       renderScoringGrid();
+      saveLocalDraft();
     });
   });
   container.querySelectorAll('.btn-move-rule-down').forEach((btn) => {
@@ -352,6 +373,7 @@ function renderRulesList() {
       [rulesState[idx + 1], rulesState[idx]] = [rulesState[idx], rulesState[idx + 1]];
       renderRulesList();
       renderScoringGrid();
+      saveLocalDraft();
     });
   });
   container.querySelectorAll('.btn-remove-rule').forEach((btn) => {
@@ -360,6 +382,7 @@ function renderRulesList() {
       rulesState.splice(idx, 1);
       renderRulesList();
       renderScoringGrid();
+      saveLocalDraft();
     });
   });
 }
@@ -376,16 +399,18 @@ function recomputeJudgeGridRanks() {
   const scoredRules = getScoredCriterionRules();
   const rubricMax = getRubricMaxTotal(scoredRules);
   const progressEl = document.getElementById('judge-grid-progress');
+  const statsEl = document.getElementById('judge-grid-stats');
 
   const computed = remarksState.map((row, idx) => {
+    const status = String(row.status || 'scored').toLowerCase();
     const tot = computeRowTotal(row, scoredRules);
     row.score = tot;
     row.max_total = rubricMax > 0 ? rubricMax : null;
-    return { idx, total: tot };
+    return { idx, total: tot, status };
   });
 
   const sortedValid = computed
-    .filter((x) => x.total !== null)
+    .filter((x) => x.status === 'scored' && x.total !== null)
     .sort((a, b) => b.total - a.total);
 
   const rankByIdx = new Map();
@@ -403,13 +428,44 @@ function recomputeJudgeGridRanks() {
     rankByIdx.set(item.idx, currentRank);
   });
 
-  computed.forEach(({ idx, total }) => {
+  const maxForGrade = rubricMax > 0 ? rubricMax : 100;
+
+  computed.forEach(({ idx, total, status }) => {
     const totalCell = document.querySelector(`#judge-remarks-list .judge-row-total[data-idx="${idx}"]`);
     if (totalCell && totalCell.tagName !== 'INPUT') {
-      totalCell.textContent = total !== null ? (rubricMax > 0 ? `${total} / ${rubricMax}` : String(total)) : '—';
+      if (status === 'absent') totalCell.textContent = 'AB';
+      else if (status === 'dq') totalCell.textContent = 'DQ';
+      else totalCell.textContent = total !== null ? (rubricMax > 0 ? `${total} / ${rubricMax}` : String(total)) : '—';
     }
+
+    const gradeEl = document.querySelector(`#judge-remarks-list .judge-row-grade[data-idx="${idx}"]`);
+    if (gradeEl) {
+      if (status !== 'scored') {
+        const g = evaluateScoreGrade(0, maxForGrade, status);
+        gradeEl.textContent = g.grade;
+        gradeEl.className = `judge-row-grade inline-flex px-2 py-0.5 rounded border font-mono font-bold text-[10px] ${g.pillClass}`;
+      } else if (total !== null) {
+        const g = evaluateScoreGrade(total, maxForGrade, 'scored');
+        gradeEl.textContent = g.grade;
+        gradeEl.className = `judge-row-grade inline-flex px-2 py-0.5 rounded border font-mono font-bold text-[10px] ${g.pillClass}`;
+      } else {
+        gradeEl.textContent = '—';
+        gradeEl.className = 'judge-row-grade font-mono text-[11px] text-slate-400';
+      }
+    }
+
     const rankEl = document.querySelector(`#judge-remarks-list .judge-row-rank[data-idx="${idx}"]`);
     if (rankEl) {
+      if (status === 'absent') {
+        rankEl.textContent = 'AB';
+        rankEl.className = 'judge-row-rank inline-flex px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-300 font-mono font-bold text-[10px]';
+        return;
+      }
+      if (status === 'dq') {
+        rankEl.textContent = 'DQ';
+        rankEl.className = 'judge-row-rank inline-flex px-2 py-0.5 rounded bg-red-100 text-red-800 border border-red-300 font-mono font-bold text-[10px]';
+        return;
+      }
       const r = rankByIdx.get(idx);
       const isTied = total !== null && (scoreCounts.get(total) || 0) > 1;
       const tieSuffix = isTied ? ' (TIE)' : '';
@@ -432,8 +488,19 @@ function recomputeJudgeGridRanks() {
     }
   });
 
+  if (statsEl) {
+    if (sortedValid.length > 0) {
+      const mean = Math.round((sortedValid.reduce((s, x) => s + x.total, 0) / sortedValid.length) * 100) / 100;
+      const high = sortedValid[0].total;
+      statsEl.textContent = `Mean: ${mean} • High: ${high}`;
+    } else {
+      statsEl.textContent = 'Mean: — • High: —';
+    }
+  }
+
   if (progressEl) {
-    progressEl.textContent = `${sortedValid.length} of ${remarksState.length} competitor(s) scored`;
+    const tabulatedCount = computed.filter((x) => x.status !== 'scored' || x.total !== null).length;
+    progressEl.textContent = `${tabulatedCount} of ${remarksState.length} competitor(s) scored`;
   }
 }
 
@@ -444,7 +511,7 @@ function handleGridVerticalNav(e, containerSelector) {
   if (!col || !Number.isFinite(idx)) return;
 
   const delta = e.key === 'ArrowUp' ? -1 : 1;
-  const inputs = Array.from(document.querySelectorAll(`${containerSelector} input[data-col="${col}"]`));
+  const inputs = Array.from(document.querySelectorAll(`${containerSelector} [data-col="${col}"]`));
   const pos = inputs.indexOf(e.target);
   const next = pos !== -1 ? inputs[pos + delta] : null;
   if (next) {
@@ -473,6 +540,8 @@ function renderScoringGrid() {
     container.innerHTML = '<div class="p-8 text-center text-xs text-slate-400">No competitors in scoring grid yet. Click <strong>Import Fest Competitors</strong> or <strong>Add Competitor Row</strong> above to start scoring fast.</div>';
     const progressEl = document.getElementById('judge-grid-progress');
     if (progressEl) progressEl.textContent = '0 of 0 competitor(s) scored';
+    const statsEl = document.getElementById('judge-grid-stats');
+    if (statsEl) statsEl.textContent = 'Mean: — • High: —';
     return;
   }
 
@@ -482,6 +551,7 @@ function renderScoringGrid() {
       if (!searchVal) return true;
       return (item.contestant_name || '').toLowerCase().includes(searchVal) ||
         (item.institution || '').toLowerCase().includes(searchVal) ||
+        (item.chest_number || '').toLowerCase().includes(searchVal) ||
         (item.remarks || '').toLowerCase().includes(searchVal);
     });
 
@@ -498,6 +568,8 @@ function renderScoringGrid() {
   `).join('');
 
   const rowsHtml = indexedRows.map(({ item, idx }) => {
+    const status = String(item.status || 'scored').toLowerCase();
+    const isScored = status === 'scored';
     const critMap = item.criteria_scores && typeof item.criteria_scores === 'object' ? item.criteria_scores : {};
     const critCellsHtml = scoredRules.map((rule) => {
       const val = critMap[rule.id] ?? '';
@@ -508,7 +580,8 @@ function renderScoringGrid() {
             min="0"
             max="${escapeHtml(String(rule.max_points))}"
             step="0.5"
-            class="input-grid-crit w-20 h-9 px-2 bg-white border border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 rounded-lg font-mono text-sm font-bold text-center text-slate-900 focus:outline-none"
+            ${!isScored ? 'disabled' : ''}
+            class="input-grid-crit w-20 h-9 px-2 bg-white border border-slate-300 focus:border-indigo-600 focus:ring-2 focus:ring-indigo-100 rounded-lg font-mono text-sm font-bold text-center text-slate-900 focus:outline-none disabled:bg-slate-100"
             data-idx="${idx}"
             data-rule-id="${escapeHtml(rule.id)}"
             data-max="${escapeHtml(String(rule.max_points))}"
@@ -523,22 +596,40 @@ function renderScoringGrid() {
     const totalVal = computeRowTotal(item, scoredRules);
     const totalCellHtml = scoredRules.length > 0
       ? `<span class="judge-row-total inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-900 border border-indigo-200 font-mono font-extrabold text-sm min-w-[78px]" data-idx="${idx}">${totalVal !== null ? `${totalVal} / ${rubricMax}` : '—'}</span>`
-      : `<input type="number" min="0" step="0.5" class="input-rem-score judge-row-total w-24 h-9 px-2 bg-white border border-slate-300 focus:border-indigo-600 rounded-lg font-mono text-sm font-bold text-center text-slate-900" data-idx="${idx}" data-col="total" value="${escapeHtml(item.score === null || item.score === undefined ? '' : String(item.score))}" placeholder="0–100"/>`;
+      : `<input type="number" min="0" step="0.5" ${!isScored ? 'disabled' : ''} class="input-rem-score judge-row-total w-24 h-9 px-2 bg-white border border-slate-300 focus:border-indigo-600 rounded-lg font-mono text-sm font-bold text-center text-slate-900 disabled:bg-slate-100" data-idx="${idx}" data-col="total" value="${escapeHtml(item.score === null || item.score === undefined ? '' : String(item.score))}" placeholder="0–100"/>`;
 
     return `
       <tr class="hover:bg-indigo-50/30 transition-colors">
         <td class="py-2.5 px-3 text-center whitespace-nowrap">
           <span class="judge-row-rank font-mono text-[11px] text-slate-400" data-idx="${idx}">—</span>
         </td>
-        <td class="py-2 px-3 min-w-[210px]">
-          <input type="text" class="input-rem-name w-full h-8 px-2.5 bg-white border border-slate-200 focus:border-indigo-600 rounded-lg text-xs font-bold text-slate-900 mb-1" data-idx="${idx}" data-col="name" value="${escapeHtml(item.contestant_name)}" placeholder="Competitor / Team Name"/>
-          <input type="text" class="input-rem-inst w-full h-7 px-2.5 bg-slate-50 border border-slate-200 focus:border-indigo-600 rounded-lg text-[11px] text-slate-600" data-idx="${idx}" data-col="inst" value="${escapeHtml(item.institution)}" placeholder="Delegation / Institution"/>
+        <td class="py-2 px-3 min-w-[220px]">
+          <div class="flex items-center gap-1 mb-1">
+            ${item.chest_number ? `<span class="px-1.5 py-0.5 rounded bg-slate-100 border border-slate-200 font-mono text-[10px] font-bold text-slate-700 shrink-0">${escapeHtml(item.chest_number)}</span>` : ''}
+            <input type="text" class="input-rem-name flex-1 h-8 px-2.5 bg-white border border-slate-200 focus:border-indigo-600 rounded-lg text-xs font-bold text-slate-900" data-idx="${idx}" data-col="name" value="${escapeHtml(item.contestant_name)}" placeholder="Competitor / Team Name"/>
+          </div>
+          ${judgeBlindMode
+            ? `<div class="h-7 px-2.5 flex items-center bg-indigo-50/60 border border-indigo-200 rounded-lg text-[10px] font-semibold text-indigo-800">Institution Masked (Blind Mode)</div>`
+            : `<input type="text" class="input-rem-inst w-full h-7 px-2.5 bg-slate-50 border border-slate-200 focus:border-indigo-600 rounded-lg text-[11px] text-slate-600" data-idx="${idx}" data-col="inst" value="${escapeHtml(item.institution)}" placeholder="Delegation / Institution"/>`}
         </td>
         ${critCellsHtml}
+        <td class="py-2 px-1.5 border-l border-slate-200 text-center">
+          <input type="number" min="0" max="50" step="0.5" ${!isScored ? 'disabled' : ''} class="input-rem-penalty w-14 h-9 px-1 bg-red-50/50 border border-red-200 focus:border-red-600 rounded-lg font-mono text-xs font-bold text-center text-red-700 focus:outline-none disabled:bg-slate-100" data-idx="${idx}" data-col="penalty" value="${item.penalty_points ? escapeHtml(String(item.penalty_points)) : ''}" placeholder="0"/>
+        </td>
         <td class="py-2 px-3 border-l border-slate-200 text-center whitespace-nowrap">
           ${totalCellHtml}
         </td>
-        <td class="py-2 px-3 border-l border-slate-200 min-w-[180px]">
+        <td class="py-2 px-2 border-l border-slate-200 text-center whitespace-nowrap">
+          <span class="judge-row-grade font-mono text-[11px] text-slate-400" data-idx="${idx}">—</span>
+        </td>
+        <td class="py-2 px-1.5 border-l border-slate-200 text-center">
+          <select class="input-rem-status h-9 px-1.5 bg-white border border-slate-200 rounded-lg text-[11px] font-bold text-slate-700" data-idx="${idx}" data-col="status">
+            <option value="scored" ${status === 'scored' ? 'selected' : ''}>OK</option>
+            <option value="absent" ${status === 'absent' ? 'selected' : ''}>AB</option>
+            <option value="dq" ${status === 'dq' ? 'selected' : ''}>DQ</option>
+          </select>
+        </td>
+        <td class="py-2 px-3 border-l border-slate-200 min-w-[165px]">
           <input type="text" class="input-rem-notes w-full h-9 px-2.5 bg-white border border-slate-200 focus:border-indigo-600 rounded-lg text-xs text-slate-800" data-idx="${idx}" data-col="notes" value="${escapeHtml(item.remarks)}" placeholder="Quick remarks..."/>
         </td>
         <td class="py-2 px-2 border-l border-slate-200 text-center whitespace-nowrap">
@@ -557,7 +648,10 @@ function renderScoringGrid() {
           <th class="py-3 px-3 text-center w-16">Rank</th>
           <th class="py-3 px-3">Competitor / Institution</th>
           ${critHeadersHtml}
+          <th class="py-3 px-1.5 text-center border-l border-slate-200 text-red-700">Pen<span class="block text-[9px] text-red-400 font-mono">-pts</span></th>
           <th class="py-3 px-3 text-center border-l border-slate-200">Total Score</th>
+          <th class="py-3 px-2 text-center border-l border-slate-200">Grade</th>
+          <th class="py-3 px-1.5 text-center border-l border-slate-200">Status</th>
           <th class="py-3 px-3 border-l border-slate-200">Jury Remarks</th>
           <th class="py-3 px-2 border-l border-slate-200 text-center w-12"></th>
         </tr>
@@ -601,6 +695,16 @@ function renderScoringGrid() {
     });
     el.addEventListener('keydown', (e) => handleGridVerticalNav(e, '#judge-remarks-list'));
   });
+  container.querySelectorAll('.input-rem-penalty').forEach((el) => {
+    el.addEventListener('input', () => {
+      const idx = Number(el.getAttribute('data-idx'));
+      const val = Math.max(0, Math.min(50, Number(el.value) || 0));
+      remarksState[idx].penalty_points = el.value.trim() === '' ? 0 : val;
+      recomputeJudgeGridRanks();
+      saveLocalDraft();
+    });
+    el.addEventListener('keydown', (e) => handleGridVerticalNav(e, '#judge-remarks-list'));
+  });
   container.querySelectorAll('.input-rem-score').forEach((el) => {
     el.addEventListener('input', () => {
       remarksState[Number(el.getAttribute('data-idx'))].score = el.value;
@@ -608,6 +712,17 @@ function renderScoringGrid() {
       saveLocalDraft();
     });
     el.addEventListener('keydown', (e) => handleGridVerticalNav(e, '#judge-remarks-list'));
+  });
+  container.querySelectorAll('.input-rem-status').forEach((sel) => {
+    sel.addEventListener('change', () => {
+      const idx = Number(sel.getAttribute('data-idx'));
+      remarksState[idx].status = sel.value;
+      if (sel.value !== 'scored') {
+        remarksState[idx].score = '';
+      }
+      renderScoringGrid();
+      saveLocalDraft();
+    });
   });
   container.querySelectorAll('.input-rem-notes').forEach((el) => {
     el.addEventListener('input', () => { remarksState[Number(el.getAttribute('data-idx'))].remarks = el.value; saveLocalDraft(); });
@@ -709,7 +824,7 @@ async function loadFestCompetitorsIntoGrid() {
 
     (regs || []).filter((r) => r.event_id === activeFest.id && !r.is_restricted).forEach((r) => {
       const cName = (r.team_name || r.leader_name || '').trim();
-      if (cName) candidates.push({ name: cName, institution: r.college_name || '' });
+      if (cName) candidates.push({ name: cName, institution: r.college_name || '', chest_number: r.ticket_code || '' });
     });
 
     (assignments || []).filter((a) => a.event_id === activeFest.id).forEach((a) => {
@@ -717,7 +832,7 @@ async function loadFestCompetitorsIntoGrid() {
       const inst = leader?.institution_name || leader?.team_name || '';
       (Array.isArray(a.student_ids) ? a.student_ids : []).forEach((sid) => {
         const stu = studentMap.get(sid);
-        if (stu?.student_name) candidates.push({ name: stu.student_name.trim(), institution: inst });
+        if (stu?.student_name) candidates.push({ name: stu.student_name.trim(), institution: inst, chest_number: stu.chest_number || stu.student_code || '' });
       });
     });
 
@@ -725,7 +840,7 @@ async function loadFestCompetitorsIntoGrid() {
       const evList = Array.isArray(stu.assigned_events) ? stu.assigned_events : [];
       if (evList.some((ev) => ev && ev.event_id === activeFest.id) && stu.student_name) {
         const leader = leaderMap.get(stu.team_leader_id);
-        candidates.push({ name: stu.student_name.trim(), institution: leader?.institution_name || leader?.team_name || '' });
+        candidates.push({ name: stu.student_name.trim(), institution: leader?.institution_name || leader?.team_name || '', chest_number: stu.chest_number || stu.student_code || '' });
       }
     });
 
@@ -736,24 +851,31 @@ async function loadFestCompetitorsIntoGrid() {
 
     let addedCount = 0;
     candidates.forEach((cand) => {
-      const exists = remarksState.some(
+      const existing = remarksState.find(
         (x) => (x.contestant_name || '').trim().toLowerCase() === cand.name.toLowerCase()
       );
-      if (!exists) {
+      if (!existing) {
         remarksState.push({
           id: `eval_${Date.now()}_${remarksState.length}`,
           contestant_name: cand.name,
           institution: cand.institution,
+          chest_number: cand.chest_number || '',
+          status: 'scored',
+          penalty_points: 0,
+          penalty_reason: '',
           score: '',
           max_total: null,
           criteria_scores: {},
           remarks: '',
         });
         addedCount++;
+      } else if (!existing.chest_number && cand.chest_number) {
+        existing.chest_number = cand.chest_number;
       }
     });
 
     renderScoringGrid();
+    if (addedCount > 0) saveLocalDraft();
     showToast(
       addedCount > 0 ? `Imported ${addedCount} competitor(s) into the scoring grid.` : 'All registered competitors are already in the grid.',
       'info'
@@ -775,25 +897,43 @@ function bindEvents() {
     showToast('Signed out from Judge Portal.', 'info');
   });
 
+  document.getElementById('btn-judge-blind-mode')?.addEventListener('click', () => {
+    judgeBlindMode = !judgeBlindMode;
+    const btn = document.getElementById('btn-judge-blind-mode');
+    if (btn) {
+      btn.setAttribute('aria-pressed', judgeBlindMode ? 'true' : 'false');
+      btn.className = judgeBlindMode
+        ? 'px-3 py-2 rounded-xl bg-indigo-700 text-white border border-indigo-700 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer'
+        : 'px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer';
+      btn.innerHTML = `<span class="material-symbols-outlined text-[15px]">${judgeBlindMode ? 'visibility' : 'visibility_off'}</span><span>Blind Mode: ${judgeBlindMode ? 'ON' : 'OFF'}</span>`;
+    }
+    renderScoringGrid();
+    showToast(judgeBlindMode ? 'Blind Mode ON: Institutions masked.' : 'Blind Mode OFF: Institutions visible.', 'info');
+  });
+
   document.getElementById('btn-load-rubric-preset')?.addEventListener('click', () => {
+    const presetKey = document.getElementById('select-judge-rubric-preset')?.value || 'standard';
+    const preset = SCORING_RUBRIC_PRESETS[presetKey] || SCORING_RUBRIC_PRESETS.standard;
     const hasCustom = rulesState.some((r) => (r.title || '').trim().length > 0);
-    if (hasCustom && !confirm('Replace current rules with the standard 4-criterion (100 pt) rubric preset?')) return;
+    if (hasCustom && !confirm(`Replace current rules with the "${preset.name}" (100 pt) rubric preset?`)) return;
     const base = Date.now();
-    rulesState = [
-      { id: `rule_${base}_1`, title: 'Technical Execution & Form', description: 'Accuracy, grammar, structure, and adherence to classical rules.', max_points: 30 },
-      { id: `rule_${base}_2`, title: 'Content Depth & Theme', description: 'Originality, textual mastery, and thematic alignment.', max_points: 30 },
-      { id: `rule_${base}_3`, title: 'Presentation & Delivery', description: 'Voice modulation, fluency, expression, and audience clarity.', max_points: 20 },
-      { id: `rule_${base}_4`, title: 'Stage Decorum & Timing', description: 'Composure, discipline, and adherence to time limit.', max_points: 20 },
-    ];
+    rulesState = preset.criteria.map((c, idx) => ({
+      id: `rule_${base}_${idx + 1}`,
+      title: c.label,
+      description: c.description,
+      max_points: c.max,
+    }));
     renderRulesList();
     renderScoringGrid();
-    showToast('Loaded 4-criterion (100 pt) scoring grid columns!', 'success');
+    saveLocalDraft();
+    showToast(`Applied "${preset.name}" 100-pt rubric columns!`, 'success');
   });
 
   document.getElementById('btn-add-judge-rule')?.addEventListener('click', () => {
     rulesState.push({ id: `rule_${Date.now()}_${rulesState.length}`, title: '', description: '', max_points: '' });
     renderRulesList();
     renderScoringGrid();
+    saveLocalDraft();
   });
 
   document.getElementById('btn-add-judge-remark')?.addEventListener('click', () => {
@@ -801,12 +941,17 @@ function bindEvents() {
       id: `eval_${Date.now()}_${remarksState.length}`,
       contestant_name: '',
       institution: '',
+      chest_number: '',
+      status: 'scored',
+      penalty_points: 0,
+      penalty_reason: '',
       score: '',
       max_total: null,
       criteria_scores: {},
       remarks: '',
     });
     renderScoringGrid();
+    saveLocalDraft();
   });
 
   document.getElementById('btn-sort-judge-grid')?.addEventListener('click', () => {

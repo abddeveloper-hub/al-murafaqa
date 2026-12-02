@@ -383,7 +383,7 @@
         }
 
         // Latest Published Podiums
-        const published = (winners || []).filter((w) => w.is_published !== false);
+        const published = (winners || []).filter((w) => w.published !== false && w.is_published !== false);
         const resultsCountEl = document.getElementById('kiosk-results-count');
         if (resultsCountEl) resultsCountEl.textContent = `${published.length} Podiums`;
 
@@ -412,7 +412,7 @@
                     ${sorted.slice(0, 3).map((r) => `
                       <div class="flex items-center justify-between gap-2">
                         <span class="truncate">${r.position === 1 ? '🥇' : r.position === 2 ? '🥈' : '🥉'} <span class="font-semibold text-white">${esc(r.winner_name)}</span></span>
-                        <span class="text-white/55 truncate max-w-[40%]">${esc(r.institution || '')}</span>
+                        <span class="text-white/55 truncate max-w-[40%]">${esc(r.college_name || r.institution || '')}</span>
                       </div>
                     `).join('')}
                   </div>

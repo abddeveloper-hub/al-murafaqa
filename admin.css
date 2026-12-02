@@ -18,12 +18,13 @@
   --fest-cream: #F5EBD0;
 
   /* Surfaces & Neutral Tones */
-  --bg-app: #F5EBD0;
-  --bg-sidebar: #3B0B1E;
-  --bg-card: #FFFAED;
-  --border-subtle: rgba(127, 1, 31, 0.1);
-  --border-color: rgba(127, 1, 31, 0.12);
-  --border-focus: #9C2644;
+  --bg-app: #F2EAE0;
+  --bg-sidebar: #2A0613;
+  --bg-card: #FFFDF9;
+  --bg-subcard: #FAF5EA;
+  --border-subtle: rgba(127, 1, 31, 0.11);
+  --border-color: rgba(127, 1, 31, 0.14);
+  --border-focus: #7F011F;
 
   /* Modern Clash Display Typography */
   --font-display: 'Clash Display', 'Noto Sans Arabic', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -67,8 +68,8 @@ body {
   font-family: var(--font-body);
   background-color: var(--bg-app);
   background-image: 
-    radial-gradient(ellipse 60% 40% at 85% 0%, rgba(156, 38, 68, 0.08) 0%, transparent 70%),
-    radial-gradient(ellipse 45% 30% at 15% 15%, rgba(127, 1, 31, 0.05) 0%, transparent 60%);
+    radial-gradient(ellipse 65% 45% at 88% 0%, rgba(127, 1, 31, 0.06) 0%, transparent 72%),
+    radial-gradient(ellipse 50% 35% at 20% 10%, rgba(200, 138, 60, 0.08) 0%, transparent 65%);
   background-attachment: fixed;
   color: var(--text-main);
   min-height: 100vh;
@@ -449,41 +450,56 @@ input:checked + .slider::before {
 
 /* Capacity Bars */
 .capacity-card {
-  background: #FFFAED;
+  background: #FFFDF9;
   border: 1px solid var(--border-subtle);
   border-radius: 18px;
-  padding: 28px;
+  padding: 24px;
   box-shadow: var(--shadow-card);
-  margin-bottom: 32px;
+  margin-bottom: 24px;
 }
 
 .capacity-item {
-  margin-bottom: 20px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #FAF5EA;
+  border: 1px solid rgba(127, 1, 31, 0.08);
+  margin-bottom: 10px;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.capacity-item:last-child {
+  margin-bottom: 0;
+}
+
+.capacity-item:hover {
+  background: #FFFDF9;
+  border-color: rgba(127, 1, 31, 0.2);
 }
 
 .capacity-header {
   display: flex;
   justify-content: space-between;
-  font-size: 0.88rem;
-  font-weight: 700;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.78rem;
+  font-weight: 600;
   letter-spacing: -0.01em;
-  margin-bottom: 8px;
+  color: #2D101A;
+  margin-bottom: 6px;
 }
 
 .progress-track {
   width: 100%;
-  height: 10px;
-  background: #F4EFEB;
+  height: 7px;
+  background: #EAE0CD;
   border-radius: var(--radius-full);
   overflow: hidden;
-  box-shadow: inset 0 1px 3px rgba(0,0,0,0.04);
 }
 
 .progress-fill {
   height: 100%;
   border-radius: var(--radius-full);
-  background: linear-gradient(90deg, var(--fest-gold) 0%, var(--fest-orange) 60%, var(--fest-red) 100%);
-  box-shadow: 0 0 10px rgba(156, 38, 68, 0.35);
+  background: linear-gradient(90deg, #C88A3C 0%, #9C2644 65%, #7F011F 100%);
   transition: width 0.7s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -548,10 +564,10 @@ table {
 }
 
 th {
-  background: #FAF7F5;
-  padding: 14px 20px;
-  font-size: 0.74rem;
-  font-weight: 800;
+  background: #FAF5EA;
+  padding: 13px 18px;
+  font-size: 0.72rem;
+  font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.7px;
   color: var(--text-muted);
@@ -559,15 +575,30 @@ th {
 }
 
 td, table td {
-  padding: 16px 20px;
-  font-size: 0.92rem;
+  padding: 14px 18px;
+  font-size: 0.9rem;
   border-bottom: 1px solid rgba(127, 1, 31, 0.06);
   color: var(--text-main);
   vertical-align: middle;
 }
 
 tr:hover td {
-  background: #FFFAED;
+  background: #FAF6EC;
+}
+
+#tab-overview table th,
+#tab-overview table td {
+  padding: 11px 12px;
+}
+
+#tab-overview table th:first-child,
+#tab-overview table td:first-child {
+  padding-left: 18px;
+}
+
+#tab-overview table th:last-child,
+#tab-overview table td:last-child {
+  padding-right: 18px;
 }
 
 /* Badges */
