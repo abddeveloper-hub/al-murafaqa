@@ -274,10 +274,14 @@
 
           <!-- Right Scorecard Marks Entry (8 cols) -->
           <div class="lg:col-span-8 p-5 sm:p-6 space-y-5">
-            <div id="judge-sc-empty-state" class="py-12 text-center space-y-2">
+            <div id="judge-sc-empty-state" class="py-12 text-center space-y-3">
               <span class="material-symbols-outlined text-[36px] text-slate-300">fact_check</span>
               <div class="text-sm font-bold text-slate-700">Select a Participant or Team on the Left</div>
               <p class="text-xs text-slate-500">Each judge keeps an independent scorecard and never overwrites another judge's marks.</p>
+              <button type="button" onclick="document.getElementById('btn-judge-sc-add-manual')?.click()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs cursor-pointer">
+                <span class="material-symbols-outlined text-[15px]">person_add</span>
+                <span>Add Contender to Score Now</span>
+              </button>
             </div>
 
             <div id="judge-sc-active-form" class="hidden space-y-4">

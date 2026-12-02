@@ -683,6 +683,50 @@ function renderOverview() {
   renderCapacityGauges();
   renderOverviewProgrammes();
   renderOverviewTelemetry();
+  syncScoringPipelineStrip();
+}
+
+/**
+ * Compute and mirror unified scoring pipeline counts across Overview, Scoring Desk, and Judgments KPIs.
+ */
+function syncScoringPipelineStrip() {
+  if (typeof computeScoringAnalytics !== 'function') return null;
+  const analytics = computeScoringAnalytics({
+    events: cachedEvents,
+    registrations: cachedRegistrations,
+    teamAssignments: cachedTeamAssignments,
+    evaluations: cachedNormalizedEvaluations,
+    judgeTokens: cachedJudgeTokens,
+    judgeAssignments: cachedJudgeTokens,
+    approvals: cachedResultApprovals,
+  });
+  const s = analytics?.summary || {};
+  const setVals = {
+    'sc-kpi-programmes': s.totalProgrammes,
+    'sc-kpi-contenders': s.totalContenders,
+    'sc-kpi-judges': s.totalAssignedJudges,
+    'sc-kpi-pending': s.pendingEvaluations,
+    'sc-kpi-drafts': s.draftsInProgress,
+    'sc-kpi-submitted': s.submittedEvaluations,
+    'sc-kpi-approved': s.approvedResults,
+    'sc-kpi-published': s.publishedResults,
+    'ov-sc-programmes': s.totalProgrammes,
+    'ov-sc-pending': s.pendingEvaluations,
+    'ov-sc-drafts': s.draftsInProgress,
+    'ov-sc-submitted': s.submittedEvaluations,
+    'ov-sc-approved': s.approvedResults,
+    'ov-sc-published': s.publishedResults,
+    'sc-center-pending': s.pendingEvaluations,
+    'sc-center-drafts': s.draftsInProgress,
+    'sc-center-submitted': s.submittedEvaluations,
+    'sc-center-approved': s.approvedResults,
+    'sc-center-published': s.publishedResults,
+  };
+  Object.entries(setVals).forEach(([id, val]) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = String(val ?? 0);
+  });
+  return analytics;
 }
 
 function renderOverviewTelemetry() {
@@ -3981,6 +4025,7 @@ async function renderScoringTab() {
     updateScoringTrackKpis('');
     updateScoringGovernanceUI('');
     updateJudgePortalImportBanner('');
+    syncScoringPipelineStrip();
     return;
   }
 
@@ -3997,6 +4042,7 @@ async function renderScoringTab() {
   populateScoringTeams(activeEventId);
   renderScoringLeaderboard(activeEventId);
   updateScoringTrackKpis(activeEventId);
+  syncScoringPipelineStrip();
   if (scoringMode === 'bulk') renderBulkScoringSheet(activeEventId);
   setScoringMode(scoringMode);
 }
@@ -9052,30 +9098,8 @@ function renderJudgmentsTab() {
   if (statSub) statSub.textContent = submittedEntries.length;
   if (statPub) statPub.textContent = publishedEntries.length;
 
-  const analytics = computeScoringAnalytics({
-    events: cachedEvents,
-    registrations: cachedRegistrations,
-    teamAssignments: cachedTeamAssignments,
-    evaluations: cachedNormalizedEvaluations,
-    judgeTokens: cachedJudgeTokens,
-    judgeAssignments: cachedJudgeTokens,
-    approvals: cachedResultApprovals,
-  });
-  const s = analytics.summary;
-  const kMap = {
-    'sc-kpi-programmes': s.totalProgrammes,
-    'sc-kpi-contenders': s.totalContenders,
-    'sc-kpi-judges': s.totalAssignedJudges,
-    'sc-kpi-pending': s.pendingEvaluations,
-    'sc-kpi-drafts': s.draftsInProgress,
-    'sc-kpi-submitted': s.submittedEvaluations,
-    'sc-kpi-approved': s.approvedResults,
-    'sc-kpi-published': s.publishedResults,
-  };
-  Object.entries(kMap).forEach(([id, val]) => {
-    const el = document.getElementById(id);
-    if (el) el.textContent = val;
-  });
+  const analytics = syncScoringPipelineStrip() || { summary: {} };
+  const s = analytics.summary || {};
 
   if (badgeNav) {
     const attentionCount = submittedEntries.length + (s.submittedEvaluations || 0);
@@ -10247,20 +10271,39 @@ function setupJudgmentsControls() {
   fillFreshJudgeToken();
 
   if (btnRegen) btnRegen.addEventListener('click', fillFreshJudgeToken);
+  function jumpToJudgmentSection(sectionId, eventId = '') {
+    switchTab('judgments');
+    if (eventId) {
+      const cfgSel = document.getElementById('cfg-prog-event');
+      if (cfgSel) {
+        cfgSel.value = eventId;
+        loadConfigPanelForEvent(eventId);
+      }
+      const evalEvtSel = document.getElementById('eval-filter-event');
+      if (evalEvtSel) {
+        evalEvtSel.value = eventId;
+        renderNormalizedEvaluationsWorkflow();
+      }
+    }
+    requestAnimationFrame(() => {
+      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
   document.getElementById('btn-open-criteria-config-from-scoring')?.addEventListener('click', () => {
     const activeEventId = document.getElementById('scoring-event-select')?.value || '';
-    switchTab('judgments');
-    const cfgSel = document.getElementById('cfg-prog-event');
-    if (cfgSel && activeEventId) {
-      cfgSel.value = activeEventId;
-      loadConfigPanelForEvent(activeEventId);
-    }
-    const evalEvtSel = document.getElementById('eval-filter-event');
-    if (evalEvtSel && activeEventId) {
-      evalEvtSel.value = activeEventId;
-      renderNormalizedEvaluationsWorkflow();
-    }
-    document.getElementById('programme-scoring-config-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    jumpToJudgmentSection('programme-scoring-config-card', activeEventId);
+  });
+  document.getElementById('btn-open-approvals-from-scoring')?.addEventListener('click', () => {
+    const activeEventId = document.getElementById('scoring-event-select')?.value || '';
+    jumpToJudgmentSection('evaluations-workflow-card', activeEventId);
+  });
+  document.getElementById('btn-ov-open-criteria')?.addEventListener('click', () => {
+    const activeEventId = document.getElementById('cfg-prog-event')?.value || cachedEvents?.[0]?.id || '';
+    jumpToJudgmentSection('programme-scoring-config-card', activeEventId);
+  });
+  document.getElementById('btn-ov-open-approvals')?.addEventListener('click', () => {
+    jumpToJudgmentSection('evaluations-workflow-card');
   });
 
   document.getElementById('cfg-prog-event')?.addEventListener('change', (e) => {
