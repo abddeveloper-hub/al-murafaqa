@@ -298,14 +298,22 @@ VALUES (
 -- Run these statements in Supabase SQL Editor to wipe seed mock entries:
 -- ==============================================================================
 DELETE FROM public.registrations 
-WHERE ticket_code IN ('ALM-1042', 'ALM-1043', 'ALM-1044', 'ALM-1045', 'TEST-9999')
-   OR leader_name IN ('Zaid Al-Husseini', 'Sofia Benali', 'Ammar Qureshi', 'Kareem Mansoor', 'Test Attempter');
+WHERE ticket_code IN ('ALM-1042', 'ALM-1043', 'ALM-1044', 'ALM-1045', 'TEST-9999', 'ALM-5829', 'CH-101', 'CH-202', 'CH-303', 'TEAM-C1')
+   OR leader_name IN ('Zaid Al-Husseini', 'Sofia Benali', 'Ammar Qureshi', 'Kareem Mansoor', 'Test Attempter', 'Zayd Al-Mansoor', 'Amina Noor', 'Bilal Ahmad', 'Cordoba Debate Squad');
 
 DELETE FROM public.winners 
-WHERE winner_name IN ('Zaid Al-Husseini', 'Mariam Al-Khatib', 'Hassan Bilal');
+WHERE winner_name IN ('Zaid Al-Husseini', 'Mariam Al-Khatib', 'Hassan Bilal', 'Zayd Al-Mansoor', 'Amina Noor', 'Bilal Ahmad');
 
 DELETE FROM public.announcements 
 WHERE title IN ('Oud Showcase Venue Update', 'Calligraphy Kit Collection');
+
+DELETE FROM public.team_students
+WHERE id IN ('ffff1111-1111-4111-8111-111111111111', 'ffff2222-2222-4222-8222-222222222222', 'ffff3333-3333-4333-8333-333333333333')
+   OR student_code IN ('STU-101', 'STU-202', 'STU-303');
+
+DELETE FROM public.team_leaders
+WHERE id IN ('eeee1111-1111-4111-8111-111111111111', 'eeee2222-2222-4222-8222-222222222222')
+   OR token IN ('LDR-CRDB-001', 'LDR-GRND-002');
 
 -- ==============================================================================
 -- MODULE EXTENSIONS (1, 2, 3, 7, 8)

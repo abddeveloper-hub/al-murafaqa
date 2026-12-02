@@ -214,7 +214,7 @@ button, input, select, textarea, optgroup {
   transform: translateY(0);
 }
 
-.btn-demo-quick {
+.btn-roster-quick {
   background: transparent;
   color: var(--fest-orange);
   border: 1px dashed rgba(156, 38, 68, 0.5);
@@ -227,7 +227,7 @@ button, input, select, textarea, optgroup {
   transition: all 0.2s;
 }
 
-.btn-demo-quick:hover {
+.btn-roster-quick:hover {
   background: rgba(156, 38, 68, 0.08);
   border-color: var(--fest-orange);
 }

@@ -10,36 +10,49 @@ const SUPABASE_CDN_URLS = [
 ];
 
 // Native fetch wrapper with hard timeout so slow/blocked networks never stall UI loaders
-async function timedFetch(input, init = {}, timeoutMs = 8000) {
+async function timedFetch(input, init = {}, timeoutMs = 12000) {
   if (typeof fetch !== 'function') {
     throw new Error('Fetch API is unavailable in this environment.');
   }
-  const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-  let timeoutId = null;
-  let onExternalAbort = null;
+  const method = String(init?.method || 'GET').toUpperCase();
+  const attemptFetch = async () => {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    let timeoutId = null;
+    let onExternalAbort = null;
 
-  if (controller) {
-    if (init?.signal) {
-      if (init.signal.aborted) {
-        controller.abort();
-      } else {
-        onExternalAbort = () => controller.abort();
-        init.signal.addEventListener('abort', onExternalAbort, { once: true });
+    if (controller) {
+      if (init?.signal) {
+        if (init.signal.aborted) {
+          controller.abort();
+        } else {
+          onExternalAbort = () => controller.abort();
+          init.signal.addEventListener('abort', onExternalAbort, { once: true });
+        }
+      }
+      timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+    }
+
+    try {
+      return await fetch(input, {
+        ...init,
+        ...(controller ? { signal: controller.signal } : {}),
+      });
+    } finally {
+      if (timeoutId) clearTimeout(timeoutId);
+      if (onExternalAbort && init?.signal) {
+        init.signal.removeEventListener('abort', onExternalAbort);
       }
     }
-    timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-  }
+  };
 
   try {
-    return await fetch(input, {
-      ...init,
-      ...(controller ? { signal: controller.signal } : {}),
-    });
-  } finally {
-    if (timeoutId) clearTimeout(timeoutId);
-    if (onExternalAbort && init?.signal) {
-      init.signal.removeEventListener('abort', onExternalAbort);
+    return await attemptFetch();
+  } catch (err) {
+    if (method === 'GET' && !init?.signal?.aborted) {
+      await new Promise((r) => setTimeout(r, 200));
+      return await attemptFetch();
     }
+    throw err;
   }
 }
 
@@ -333,7 +346,7 @@ async function getActiveBearerToken() {
 }
 
 // Zero-CDN direct PostgREST read fallback with hard timeout
-async function restSelect(table, queryString = '', { single = false, timeoutMs = 6000 } = {}) {
+async function restSelect(table, queryString = '', { single = false, timeoutMs = 10000 } = {}) {
   if (!isConfigured) {
     return { data: null, error: new Error('Supabase credentials are not configured') };
   }
@@ -533,14 +546,14 @@ const DEFAULT_SETTINGS = {
   support_phone: '',
   // Main Page Video Section Controls
   video_heading: 'Main Stage Broadcast',
-  video_title: 'Mystic Poetry Recital & Qurtuba Ensemble',
-  video_description: 'Live Cultural Stage & Ensemble Performances',
-  video_venue: 'GRAND ANDALUSIAN DOME',
+  video_title: '',
+  video_description: '',
+  video_venue: '',
   video_url: '',
   video_poster_url: 'video-poster.jpg',
   video_is_live: true,
-  video_viewer_count: '4.8k live',
-  video_duration_note: '42 mins remaining',
+  video_viewer_count: '',
+  video_duration_note: '',
   fest_dates: [],
   updated_at: '1970-01-01T00:00:00.000Z',
 };
@@ -720,58 +733,71 @@ const DEFAULT_WINNERS = [];
 // Initialize storage and clean out any legacy mock/demo data from local cache
 function initStorage() {
   if (typeof localStorage === 'undefined') return;
+  if (typeof globalThis !== 'undefined' && globalThis.__AL_OFFLINE_TEST_MODE__) return;
 
-  // Purge any legacy mock records from localStorage
+  const containsAny = (raw, needles) => Boolean(raw && needles.some((n) => raw.includes(n)));
+
+  // Purge any legacy or E2E mock records from localStorage
   const existingEventsRaw = localStorage.getItem('almurafaqa_events');
-  if (existingEventsRaw && (existingEventsRaw.includes('evt-001') || existingEventsRaw.includes('a1b2c3d4-000') || existingEventsRaw.includes('Calligraphy Championship') || existingEventsRaw.includes('Diwan Classical') || existingEventsRaw.includes('Oud & Maqam'))) {
+  if (containsAny(existingEventsRaw, ['evt-001', 'a1b2c3d4-000', '11111111-1111-4111-8111-111111111111', '22222222-2222-4222-8222-222222222222', '33333333-3333-4333-8333-333333333333', 'Calligraphy Championship', 'Diwan Classical', 'Oud & Maqam'])) {
     localStorage.removeItem('almurafaqa_events');
   }
 
   // Purge extra custom categories so only the clean 4 core standard categories remain
   const existingCatsRaw = localStorage.getItem('almurafaqa_custom_categories');
-  if (existingCatsRaw && (existingCatsRaw.includes('cat_khadima') || existingCatsRaw.includes('cat_arts') || existingCatsRaw.includes('Traditional Arts') || existingCatsRaw.includes('Sanawiyya') || existingCatsRaw.includes('cat_oratory') || existingCatsRaw.includes('cat_literature') || existingCatsRaw.includes('cat_vocal'))) {
+  if (containsAny(existingCatsRaw, ['cat_khadima', 'cat_arts', 'Traditional Arts', 'Sanawiyya', 'cat_oratory', 'cat_literature', 'cat_vocal'])) {
     localStorage.removeItem('almurafaqa_custom_categories');
   }
 
   const existingRegsRaw = localStorage.getItem('almurafaqa_registrations');
-  if (existingRegsRaw && (existingRegsRaw.includes('ALM-1042') || existingRegsRaw.includes('Zaid Al-Husseini') || existingRegsRaw.includes('Sofia Benali'))) {
+  if (containsAny(existingRegsRaw, ['ALM-1042', 'Zaid Al-Husseini', 'Sofia Benali', '99991111-1111-4111', 'Cordoba Debate Squad', 'Zayd Al-Mansoor'])) {
     localStorage.removeItem('almurafaqa_registrations');
   }
 
   const existingWinnersRaw = localStorage.getItem('almurafaqa_winners');
-  if (existingWinnersRaw && (existingWinnersRaw.includes('Zaid Al-Husseini') || existingWinnersRaw.includes('Mariam Al-Khatib'))) {
+  if (containsAny(existingWinnersRaw, ['Zaid Al-Husseini', 'Mariam Al-Khatib', 'Zayd Al-Mansoor', 'Amina Noor', 'Cordoba Academy'])) {
     localStorage.removeItem('almurafaqa_winners');
   }
 
   const existingAnnRaw = localStorage.getItem('almurafaqa_announcements');
-  if (existingAnnRaw && (existingAnnRaw.includes('Oud Showcase') || existingAnnRaw.includes('Calligraphy Kit'))) {
+  if (containsAny(existingAnnRaw, ['Oud Showcase', 'Calligraphy Kit'])) {
     localStorage.removeItem('almurafaqa_announcements');
   }
 
   const existingPassRaw = localStorage.getItem('almurafaqa_delegate_pass');
-  if (existingPassRaw && (existingPassRaw.includes('Sofia Benali') || existingPassRaw.includes('ALM-5829') || existingPassRaw.includes('ALM-1042'))) {
+  if (containsAny(existingPassRaw, ['Sofia Benali', 'ALM-5829', 'ALM-1042'])) {
     localStorage.removeItem('almurafaqa_delegate_pass');
   }
 
-  // Purge any mock/demo team students, leaders, assignments, and groups
+  // Purge any mock/demo team students, leaders, assignments, groups, and judge tokens
   const existingTeamStudents = localStorage.getItem('almurafaqa_team_students');
-  if (existingTeamStudents && (existingTeamStudents.includes('stu-demo') || existingTeamStudents.includes('COR-101') || existingTeamStudents.includes('Amina Benali'))) {
+  if (containsAny(existingTeamStudents, ['stu-demo', 'COR-101', 'Amina Benali', 'ffff1111-1111-4111', 'ffff2222-2222-4222', 'ffff3333-3333-4333', 'Zayd Al-Mansoor', 'Amina Noor', 'Bilal Ahmad'])) {
     localStorage.removeItem('almurafaqa_team_students');
   }
 
   const existingTeamLeaders = localStorage.getItem('almurafaqa_team_leaders');
-  if (existingTeamLeaders && (existingTeamLeaders.includes('tl-demo-001') || existingTeamLeaders.includes('TL-CORD-2026') || existingTeamLeaders.includes('Cordoba Cultural Academy'))) {
+  if (containsAny(existingTeamLeaders, ['tl-demo-001', 'TL-CORD-2026', 'Cordoba Cultural Academy', 'eeee1111-1111-4111', 'eeee2222-2222-4222', 'LDR-CRDB-001', 'LDR-GRND-002', 'Leader Tariq', 'Leader Layla', 'Cordoba Academy', 'Granada Institute'])) {
     localStorage.removeItem('almurafaqa_team_leaders');
   }
 
   const existingTeamAssign = localStorage.getItem('almurafaqa_team_assignments');
-  if (existingTeamAssign && (existingTeamAssign.includes('stu-demo') || existingTeamAssign.includes('COR-101'))) {
+  if (containsAny(existingTeamAssign, ['stu-demo', 'COR-101', 'ffff1111-1111-4111', 'eeee1111-1111-4111'])) {
     localStorage.removeItem('almurafaqa_team_assignments');
   }
 
   const existingTeamGroups = localStorage.getItem('almurafaqa_team_groups');
-  if (existingTeamGroups && (existingTeamGroups.includes('tl-demo-001') || existingTeamGroups.includes('COR-'))) {
+  if (containsAny(existingTeamGroups, ['tl-demo-001', 'COR-', 'eeee1111-1111-4111'])) {
     localStorage.removeItem('almurafaqa_team_groups');
+  }
+
+  const existingJudgeTokens = localStorage.getItem('almurafaqa_judge_tokens');
+  if (containsAny(existingJudgeTokens, ['JDG-TEST-0001', 'JDG-TEAM-0001', 'JDG-GEN-0001', 'aaaa1111-1111-4111'])) {
+    localStorage.removeItem('almurafaqa_judge_tokens');
+  }
+
+  const existingEvaluations = localStorage.getItem('almurafaqa_evaluations');
+  if (containsAny(existingEvaluations, ['11111111-1111-4111-8111-111111111111', 'Zayd Al-Mansoor', 'Judge Alpha'])) {
+    localStorage.removeItem('almurafaqa_evaluations');
   }
 
   const existingSettingsRaw = localStorage.getItem('almurafaqa_settings');
@@ -792,13 +818,13 @@ function initStorage() {
 initStorage();
 
 // ------------------------------------------------------------------------------
-// 3. UNIFIED DATA SERVICE (Cloud Supabase with Local Demo Cache)
+// 3. UNIFIED DATA SERVICE (Cloud Supabase with Local Cache)
 // ------------------------------------------------------------------------------
 
 // Mock & Seed Data Purge Constants
 const MOCK_TICKET_CODES = new Set(['ALM-1042', 'ALM-1043', 'ALM-1044', 'ALM-1045', 'TEST-9999', 'ALM-5829']);
-const MOCK_LEADER_NAMES = new Set(['Zaid Al-Husseini', 'Sofia Benali', 'Ammar Qureshi', 'Kareem Mansoor', 'Test Attempter']);
-const MOCK_WINNER_NAMES = new Set(['Zaid Al-Husseini', 'Mariam Al-Khatib', 'Hassan Bilal']);
+const MOCK_LEADER_NAMES = new Set(['Zaid Al-Husseini', 'Sofia Benali', 'Ammar Qureshi', 'Kareem Mansoor', 'Test Attempter', 'Zayd Al-Mansoor', 'Cordoba Debate Squad']);
+const MOCK_WINNER_NAMES = new Set(['Zaid Al-Husseini', 'Mariam Al-Khatib', 'Hassan Bilal', 'Zayd Al-Mansoor', 'Amina Noor', 'Bilal Ahmad']);
 const MOCK_ANNOUNCEMENT_TITLES = new Set(['Oud Showcase Venue Update', 'Calligraphy Kit Collection']);
 const MOCK_EVENT_TITLES = new Set([
   'Andalusian Calligraphy Championship',
@@ -807,6 +833,24 @@ const MOCK_EVENT_TITLES = new Set([
   'Sacred Geometry & Architectural Model Design',
   'Hikmah & Moral Philosophy Colloquium'
 ]);
+const MOCK_TEAM_LEADER_IDS = new Set(['eeee1111-1111-4111-8111-111111111111', 'eeee2222-2222-4222-8222-222222222222', 'tl-demo-001']);
+const MOCK_TEAM_STUDENT_IDS = new Set(['ffff1111-1111-4111-8111-111111111111', 'ffff2222-2222-4222-8222-222222222222', 'ffff3333-3333-4333-8333-333333333333', 'stu-demo-01', 'stu-demo-02']);
+
+function isOfflineSeedActive() {
+  return typeof globalThis !== 'undefined' && Boolean(globalThis.__AL_OFFLINE_TEST_MODE__);
+}
+
+function purgeMockTeamLeaders(list) {
+  if (!Array.isArray(list)) return [];
+  if (isOfflineSeedActive()) return list;
+  return list.filter((l) => l && !MOCK_TEAM_LEADER_IDS.has(l.id));
+}
+
+function purgeMockTeamStudents(list) {
+  if (!Array.isArray(list)) return [];
+  if (isOfflineSeedActive()) return list;
+  return list.filter((s) => s && !MOCK_TEAM_STUDENT_IDS.has(s.id) && !MOCK_TEAM_LEADER_IDS.has(s.team_leader_id));
+}
 
 function purgeMockEvents(list) {
   if (!Array.isArray(list)) return [];
@@ -827,6 +871,7 @@ function purgeMockEvents(list) {
 
 function purgeMockRegistrations(list) {
   if (!Array.isArray(list)) return [];
+  if (isOfflineSeedActive()) return list;
   return list.filter((r) => {
     if (!r) return false;
     if (r.ticket_code && MOCK_TICKET_CODES.has(r.ticket_code)) return false;
@@ -838,6 +883,7 @@ function purgeMockRegistrations(list) {
 
 function purgeMockWinners(list) {
   if (!Array.isArray(list)) return [];
+  if (isOfflineSeedActive()) return list;
   return list.filter((w) => {
     if (!w) return false;
     if (w.winner_name && MOCK_WINNER_NAMES.has(w.winner_name)) return false;
@@ -1368,7 +1414,8 @@ export const db = {
         let error = null;
         if (supabase) {
           ({ data, error } = await supabase.from('events').select('*').order('day_number', { ascending: true }));
-        } else {
+        }
+        if (error || !Array.isArray(data)) {
           ({ data, error } = await restSelect('events', 'select=*&order=day_number.asc'));
         }
         if (!error && Array.isArray(data)) {
@@ -1376,6 +1423,7 @@ export const db = {
           try { localStorage.setItem('almurafaqa_events', JSON.stringify(clean)); } catch (_) {}
           return clean;
         }
+        if (error) console.warn('[Supabase getEvents]', error.message || error);
       } catch (err) {
         console.warn('[Supabase getEvents]', err);
       }
@@ -1950,36 +1998,36 @@ export const db = {
       stages: {
         main: {
           id: 'main',
-          name: 'Grand Andalusian Dome',
+          name: 'Main Stage',
           status: 'idle', // 'idle' | 'live' | 'paused'
           active_performer: '',
           active_event_id: '',
           active_event_title: '',
           started_at: null,
           delay_minutes: 0,
-          av_notes: '4 Wireless Handheld Mics, Qalam Backing Visual Track',
+          av_notes: '',
         },
         stage2: {
           id: 'stage2',
-          name: 'Qalam Hall',
+          name: 'Stage 2',
           status: 'idle',
           active_performer: '',
           active_event_id: '',
           active_event_title: '',
           started_at: null,
           delay_minutes: 0,
-          av_notes: 'Podium Mic, Projection Screen Active',
+          av_notes: '',
         },
         stage3: {
           id: 'stage3',
-          name: 'Diwan Pavilion',
+          name: 'Stage 3',
           status: 'idle',
           active_performer: '',
           active_event_id: '',
           active_event_title: '',
           started_at: null,
           delay_minutes: 0,
-          av_notes: '2 Lapel Mics, Floor Monitors 40%',
+          av_notes: '',
         },
       },
       queue: [],
@@ -2293,33 +2341,27 @@ export const db = {
 
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.TEAM_LEADERS) : null;
     const parsedLocal = safeParseJson(raw, []);
-    const localList = Array.isArray(parsedLocal) ? parsedLocal : [];
+    const localList = purgeMockTeamLeaders(Array.isArray(parsedLocal) ? parsedLocal : []);
 
-    // Merge cloud and local so local delegations are never wiped before syncing
+    // When live cloud data succeeds, treat Supabase as authoritative (only keep unsynced _localOnly rows)
     const mergedMap = new Map();
     if (cloudData && Array.isArray(cloudData)) {
-      cloudData.forEach((l) => mergedMap.set(l.id || (l.token || '').trim().toUpperCase(), l));
+      purgeMockTeamLeaders(cloudData).forEach((l) => mergedMap.set(l.id || (l.token || '').trim().toUpperCase(), l));
+      localList.filter((l) => l._localOnly).forEach((l) => {
+        const key = l.id || (l.token || '').trim().toUpperCase();
+        if (!mergedMap.has(key)) mergedMap.set(key, l);
+      });
+    } else {
+      localList.forEach((l) => {
+        const key = l.id || (l.token || '').trim().toUpperCase();
+        if (!mergedMap.has(key)) mergedMap.set(key, l);
+      });
     }
-    localList.forEach((l) => {
-      const key = l.id || (l.token || '').trim().toUpperCase();
-      if (!mergedMap.has(key)) {
-        mergedMap.set(key, l);
-      }
-    });
 
     const result = Array.from(mergedMap.values());
     try {
       localStorage.setItem(STORAGE_KEYS.TEAM_LEADERS, JSON.stringify(result));
     } catch (e) {}
-
-    // Background sync any local-only leaders to cloud
-    if (this.isLive() && cloudData) {
-      const cloudTokens = new Set(cloudData.map((c) => (c.token || '').trim().toUpperCase()));
-      const unSynced = localList.filter((l) => l.token && !cloudTokens.has(l.token.trim().toUpperCase()));
-      if (unSynced.length > 0) {
-        this.syncLocalTeamLeadersToCloud().catch(() => {});
-      }
-    }
 
     return result;
   },
@@ -2434,6 +2476,9 @@ export const db = {
     }
 
     const list = await this.getTeamLeaders();
+    if (this.isLive() && !cloudSaved) {
+      newLeader._localOnly = true;
+    }
     list.unshift(newLeader);
     localStorage.setItem(STORAGE_KEYS.TEAM_LEADERS, JSON.stringify(list));
 
@@ -2450,12 +2495,13 @@ export const db = {
     return newLeader;
   },
 
-  // Sync locally cached team leaders to Supabase (useful after database migration is applied)
+  // Sync locally cached team leaders marked _localOnly to Supabase
   async syncLocalTeamLeadersToCloud() {
     if (!this.isLive() || typeof localStorage === 'undefined') return { synced: 0, total: 0 };
     const raw = localStorage.getItem(STORAGE_KEYS.TEAM_LEADERS);
-    const localLeaders = safeParseJson(raw, []);
-    if (!Array.isArray(localLeaders) || localLeaders.length === 0) return { synced: 0, total: 0 };
+    const allLocal = purgeMockTeamLeaders(safeParseJson(raw, []));
+    const localLeaders = Array.isArray(allLocal) ? allLocal.filter((l) => l && l._localOnly) : [];
+    if (localLeaders.length === 0) return { synced: 0, total: 0 };
     const client = await getSupabaseClient();
     if (!client) return { synced: 0, total: localLeaders.length };
 
@@ -2485,8 +2531,12 @@ export const db = {
             notes: (leader.notes || '').trim(),
           };
           const { error: insErr } = await client.from('team_leaders').upsert([payload], { onConflict: 'token' });
-          if (!insErr) syncedCount++;
-          else console.warn('[syncLocalTeamLeadersToCloud upsert error]', insErr.message);
+          if (!insErr) {
+            syncedCount++;
+            delete leader._localOnly;
+          } else {
+            console.warn('[syncLocalTeamLeadersToCloud upsert error]', insErr.message);
+          }
         }
       }
     } catch (e) {
@@ -2495,12 +2545,13 @@ export const db = {
     return { synced: syncedCount, total: localLeaders.length };
   },
 
-  // Sync locally cached team students to Supabase
+  // Sync locally cached team students marked _localOnly to Supabase
   async syncLocalTeamStudentsToCloud() {
     if (!this.isLive() || typeof localStorage === 'undefined') return { synced: 0, total: 0 };
     const raw = localStorage.getItem(STORAGE_KEYS.TEAM_STUDENTS);
-    const localStudents = safeParseJson(raw, []);
-    if (!Array.isArray(localStudents) || localStudents.length === 0) return { synced: 0, total: 0 };
+    const allLocal = purgeMockTeamStudents(safeParseJson(raw, []));
+    const localStudents = Array.isArray(allLocal) ? allLocal.filter((s) => s && s._localOnly) : [];
+    if (localStudents.length === 0) return { synced: 0, total: 0 };
     const client = await getSupabaseClient();
     if (!client) return { synced: 0, total: localStudents.length };
 
@@ -2616,23 +2667,29 @@ export const db = {
 
   // Delete Team Leader
   async deleteTeamLeader(id) {
-    const client = this.isLive() ? await getSupabaseClient() : null;
-    if (client) {
-      try {
-        await client.from('team_leaders').delete().eq('id', id);
-      } catch (err) {
-        console.warn('[Supabase deleteTeamLeader]', err);
+    // Purge from localStorage FIRST so stale local records never resurrect deleted leaders
+    if (typeof localStorage !== 'undefined') {
+      const localLeaders = safeParseJson(localStorage.getItem(STORAGE_KEYS.TEAM_LEADERS), []);
+      if (Array.isArray(localLeaders)) {
+        localStorage.setItem(STORAGE_KEYS.TEAM_LEADERS, JSON.stringify(localLeaders.filter((l) => l && l.id !== id)));
+      }
+      const localStudents = safeParseJson(localStorage.getItem(STORAGE_KEYS.TEAM_STUDENTS), []);
+      if (Array.isArray(localStudents)) {
+        localStorage.setItem(STORAGE_KEYS.TEAM_STUDENTS, JSON.stringify(localStudents.filter((s) => s && s.team_leader_id !== id)));
+      }
+      const localAssignments = safeParseJson(localStorage.getItem(STORAGE_KEYS.TEAM_ASSIGNMENTS), []);
+      if (Array.isArray(localAssignments)) {
+        localStorage.setItem(STORAGE_KEYS.TEAM_ASSIGNMENTS, JSON.stringify(localAssignments.filter((a) => a && a.team_leader_id !== id)));
       }
     }
-    const list = await this.getTeamLeaders();
-    const filtered = list.filter((l) => l.id !== id);
-    localStorage.setItem(STORAGE_KEYS.TEAM_LEADERS, JSON.stringify(filtered));
 
-    // Clean up students and assignments for this leader
-    const students = await this.getTeamStudents();
-    localStorage.setItem(STORAGE_KEYS.TEAM_STUDENTS, JSON.stringify(students.filter((s) => s.team_leader_id !== id)));
-    const assignments = await this.getTeamAssignments();
-    localStorage.setItem(STORAGE_KEYS.TEAM_ASSIGNMENTS, JSON.stringify(assignments.filter((a) => a.team_leader_id !== id)));
+    const client = this.isLive() ? await getSupabaseClient() : null;
+    if (client) {
+      const { error } = await client.from('team_leaders').delete().eq('id', id);
+      if (error) {
+        console.warn('[Supabase deleteTeamLeader]', error.message);
+      }
+    }
     return true;
   },
 
@@ -2666,32 +2723,28 @@ export const db = {
 
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.TEAM_STUDENTS) : null;
     const parsedStudents = safeParseJson(raw, []);
-    const localStudents = Array.isArray(parsedStudents) ? parsedStudents : [];
+    const localStudents = purgeMockTeamStudents(Array.isArray(parsedStudents) ? parsedStudents : []);
 
-    // Merge cloud and local so local students are NEVER lost before syncing
+    // When live cloud query succeeds, treat Supabase as authoritative (only preserve _localOnly rows)
     const mergedMap = new Map();
     if (cloudData && Array.isArray(cloudData)) {
-      cloudData.forEach((s) => mergedMap.set(s.id || (s.student_code || '').trim().toUpperCase(), s));
+      purgeMockTeamStudents(cloudData).forEach((s) => mergedMap.set(s.id || (s.student_code || '').trim().toUpperCase(), s));
+      localStudents.filter((s) => s._localOnly).forEach((s) => {
+        const key = s.id || (s.student_code || '').trim().toUpperCase();
+        if (!mergedMap.has(key)) mergedMap.set(key, s);
+      });
+    } else {
+      localStudents.forEach((s) => {
+        const key = s.id || (s.student_code || '').trim().toUpperCase();
+        if (!mergedMap.has(key)) mergedMap.set(key, s);
+      });
     }
-    localStudents.forEach((s) => {
-      const key = s.id || (s.student_code || '').trim().toUpperCase();
-      if (!mergedMap.has(key)) {
-        mergedMap.set(key, s);
-      }
-    });
 
     const all = Array.from(mergedMap.values()).map((s) => normalizeStudentCheckIn(s));
-    try {
-      localStorage.setItem(STORAGE_KEYS.TEAM_STUDENTS, JSON.stringify(all));
-    } catch (e) {}
-
-    // Background sync unsynced students
-    if (this.isLive() && cloudData && !teamLeaderId) {
-      const cloudCodes = new Set(cloudData.map((c) => (c.student_code || '').trim().toUpperCase()));
-      const unSynced = localStudents.filter((s) => s.student_code && !cloudCodes.has(s.student_code.trim().toUpperCase()));
-      if (unSynced.length > 0) {
-        this.syncLocalTeamStudentsToCloud().catch(() => {});
-      }
+    if (!teamLeaderId) {
+      try {
+        localStorage.setItem(STORAGE_KEYS.TEAM_STUDENTS, JSON.stringify(all));
+      } catch (e) {}
     }
 
     return teamLeaderId ? all.filter((s) => s.team_leader_id === teamLeaderId) : all;
@@ -2758,11 +2811,12 @@ export const db = {
     }
 
     const list = await this.getTeamStudents();
-    if (!list.some((s) => s.id === student.id)) list.unshift(student);
-    localStorage.setItem(STORAGE_KEYS.TEAM_STUDENTS, JSON.stringify(list));
     if (this.isLive() && cloudError) {
+      student._localOnly = true;
       student._cloudSyncWarning = `Saved locally only: cloud sync failed (${cloudError.message || 'Database error'}).`;
     }
+    if (!list.some((s) => s.id === student.id)) list.unshift(student);
+    localStorage.setItem(STORAGE_KEYS.TEAM_STUDENTS, JSON.stringify(list));
     return student;
   },
 
@@ -2880,6 +2934,12 @@ export const db = {
   },
 
   async deleteTeamStudent(studentId) {
+    if (typeof localStorage !== 'undefined') {
+      const localList = safeParseJson(localStorage.getItem(STORAGE_KEYS.TEAM_STUDENTS), []);
+      if (Array.isArray(localList)) {
+        localStorage.setItem(STORAGE_KEYS.TEAM_STUDENTS, JSON.stringify(localList.filter((s) => s && s.id !== studentId)));
+      }
+    }
     const client = this.isLive() ? await getSupabaseClient() : null;
     if (client) {
       try {
@@ -2888,9 +2948,6 @@ export const db = {
         console.warn('[Supabase deleteTeamStudent]', err);
       }
     }
-    const list = await this.getTeamStudents();
-    const filtered = list.filter((s) => s.id !== studentId);
-    localStorage.setItem(STORAGE_KEYS.TEAM_STUDENTS, JSON.stringify(filtered));
     return true;
   },
 

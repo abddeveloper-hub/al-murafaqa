@@ -455,9 +455,9 @@
             <span class="material-symbols-outlined text-fest-red text-[36px]">qr_code_2</span>
           </div>
           <div class="flex flex-col">
-            <span class="font-body text-xs text-fest-gold font-bold uppercase tracking-wider">Access All 100+ Programmes</span>
+            <span class="font-body text-xs text-fest-gold font-bold uppercase tracking-wider">Access Official Programme Schedule</span>
             <h3 class="font-headline text-xl sm:text-2xl font-bold">Have your Pass ready for entry?</h3>
-            <p class="font-body text-sm text-fest-cream/80 mt-0.5">Show your digital badge at any pavilion gate for rapid priority check-in.</p>
+            <p class="font-body text-sm text-fest-cream/80 mt-0.5">Show your digital badge at any venue gate for rapid priority check-in.</p>
           </div>
         </div>
         <button id="open-pass-btn-schedule" class="px-6 py-3 rounded-xl bg-fest-gold hover:bg-fest-gold/90 text-fest-dark font-bold text-sm transition-all shadow-lg active:scale-95 shrink-0 flex items-center gap-2">
@@ -1091,7 +1091,7 @@
 
         const matchDay = currentDay === 'all' || evtDay === currentDay;
         const matchCategory = currentFilter === 'all' || cat === currentFilter.toLowerCase();
-        const matchVenue = currentVenue === 'all' || (evt.venue || 'Grand Andalusian Dome') === currentVenue;
+        const matchVenue = currentVenue === 'all' || (evt.venue || 'Main Stage') === currentVenue;
         const matchMode = currentMode === 'all' || (currentMode === 'team' ? isTeamEvt : !isTeamEvt);
         const matchSaved = !savedOnlyMode || savedAgendaIds.has(String(evt.id));
         const matchSearch = !searchTerm || title.includes(searchTerm) || desc.includes(searchTerm) || venue.includes(searchTerm) || cat.includes(searchTerm);
@@ -1132,7 +1132,7 @@
         const isClosed = ['closed', 'completed'].includes((evt.status || '').toLowerCase());
         const stageInfo = getEventStageStatus(latestStageOps, evt);
         const timeSlot = stageInfo.shiftedTimeSlot || evt.time_slot || '20:00 - 22:00';
-        const venue = evt.venue || 'Grand Andalusian Dome';
+        const venue = evt.venue || 'Main Stage';
         const initial = (evt.title || 'A')[0].toUpperCase();
         const dayLabel = matchedDayInfo ? `Day ${dayNum} • ${matchedDayInfo.shortDate}` : `Day ${dayNum}`;
         const isSaved = savedAgendaIds.has(String(evt.id));
@@ -1226,7 +1226,7 @@
         );
         const venueSel = document.getElementById('schedule-venue-filter');
         if (venueSel) {
-          const venues = Array.from(new Set(allEvents.map((e) => (e.venue || 'Grand Andalusian Dome').trim()).filter(Boolean))).sort();
+          const venues = Array.from(new Set(allEvents.map((e) => (e.venue || 'Main Stage').trim()).filter(Boolean))).sort();
           venueSel.innerHTML = `<option value="all">All Venues</option>` + venues.map((v) => `<option value="${escapeHtml(v)}">${escapeHtml(v)}</option>`).join('');
         }
         if (settingsData) applyScheduleFestStatus(settingsData);

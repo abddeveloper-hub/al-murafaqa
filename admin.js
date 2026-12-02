@@ -144,6 +144,15 @@ async function checkAuthSession() {
     const authOverlay = document.getElementById('auth-overlay');
 
     if (isAdminSession(session)) {
+      const topName = document.getElementById('admin-topbar-name');
+      const topRole = document.getElementById('admin-topbar-role');
+      const u = session?.user;
+      if (topName) {
+        topName.textContent = u?.user_metadata?.name || u?.email || 'Festival Administrator';
+      }
+      if (topRole) {
+        topRole.textContent = u?.app_metadata?.role_title || u?.user_metadata?.role_title || (db.isLive() ? 'Cloud Admin' : 'Admin Session');
+      }
       authOverlay.classList.add('hidden');
       updateCloudIndicator();
       await loadAllData();
@@ -877,7 +886,7 @@ function renderOverviewProgrammes() {
         <td class="py-3 px-3 whitespace-nowrap">
           <span class="inline-flex items-center gap-1 text-[11px] text-slate-800 font-medium">
             <span class="material-symbols-outlined text-[15px] text-[#7F011F]">theater_comedy</span>
-            <span class="truncate max-w-[140px]">${escapeHtml(evt.venue || 'Gran Domo Andalusí')}</span>
+            <span class="truncate max-w-[140px]">${escapeHtml(evt.venue || 'Main Stage')}</span>
           </span>
         </td>
         <td class="py-3 px-3 whitespace-nowrap">
@@ -1059,16 +1068,16 @@ function renderAnnouncementsTab() {
 
     if (videoUrl) videoUrl.value = cachedSettings.video_url || '';
     if (videoHeading) videoHeading.value = cachedSettings.video_heading || 'Main Stage Broadcast';
-    if (videoTitle) videoTitle.value = cachedSettings.video_title || 'Mystic Poetry Recital & Qurtuba Ensemble';
-    if (videoDesc) videoDesc.value = cachedSettings.video_description || 'Live Cultural Stage & Ensemble Performances';
-    if (videoVenue) videoVenue.value = cachedSettings.video_venue || 'GRAND ANDALUSIAN DOME';
+    if (videoTitle) videoTitle.value = cachedSettings.video_title || '';
+    if (videoDesc) videoDesc.value = cachedSettings.video_description || '';
+    if (videoVenue) videoVenue.value = cachedSettings.video_venue || '';
     if (videoPoster) {
       const pVal = cachedSettings.video_poster_url || '';
       videoPoster.value = (pVal.includes('AB6AXuBI4u7wM1') || pVal.includes('googleusercontent.com/aida-public')) ? 'video-poster.jpg' : pVal;
     }
     if (videoLive) videoLive.checked = cachedSettings.video_is_live !== false;
-    if (videoViewers) videoViewers.value = cachedSettings.video_viewer_count || '4.8k live';
-    if (videoDuration) videoDuration.value = cachedSettings.video_duration_note || '42 mins remaining';
+    if (videoViewers) videoViewers.value = cachedSettings.video_viewer_count || '';
+    if (videoDuration) videoDuration.value = cachedSettings.video_duration_note || '';
 
     updateVideoPreview();
 
@@ -1239,11 +1248,11 @@ function updateVideoPreview() {
   const pPlayer = document.getElementById('admin-settings-video-preview-player');
 
   const titleVal = document.getElementById('setting-video-title')?.value || cachedSettings?.video_title || 'Main Stage Broadcast';
-  const descVal = document.getElementById('setting-video-description')?.value || cachedSettings?.video_description || 'Performance Details';
-  const venueVal = document.getElementById('setting-video-venue')?.value || cachedSettings?.video_venue || 'GRAND DOME';
+  const descVal = document.getElementById('setting-video-description')?.value || cachedSettings?.video_description || '';
+  const venueVal = document.getElementById('setting-video-venue')?.value || cachedSettings?.video_venue || 'Main Stage';
   const isLive = document.getElementById('setting-video-live')?.checked ?? true;
-  const viewersVal = document.getElementById('setting-video-viewers')?.value || '4.8k live';
-  const durationVal = document.getElementById('setting-video-duration')?.value || '42 mins remaining';
+  const viewersVal = document.getElementById('setting-video-viewers')?.value ?? cachedSettings?.video_viewer_count ?? '';
+  const durationVal = document.getElementById('setting-video-duration')?.value ?? cachedSettings?.video_duration_note ?? '';
   const videoUrlVal = document.getElementById('setting-video-url')?.value.trim() || cachedSettings?.video_url || '';
 
   if (pTitle) pTitle.textContent = titleVal;
@@ -1253,8 +1262,8 @@ function updateVideoPreview() {
     pStatus.textContent = isLive ? 'LIVE' : 'OFFLINE';
     pStatus.className = `px-2 py-0.5 rounded-full ${isLive ? 'bg-red-600' : 'bg-slate-600'} text-white font-bold text-[10px]`;
   }
-  if (pViewers) pViewers.innerHTML = `<span class="material-symbols-outlined text-[14px] text-amber-500">visibility</span><span>${escapeHtml(viewersVal)}</span>`;
-  if (pDuration) pDuration.innerHTML = `<span class="material-symbols-outlined text-[14px] text-amber-500">schedule</span><span>${escapeHtml(durationVal)}</span>`;
+  if (pViewers) pViewers.innerHTML = viewersVal ? `<span class="material-symbols-outlined text-[14px] text-amber-500">visibility</span><span>${escapeHtml(viewersVal)}</span>` : '';
+  if (pDuration) pDuration.innerHTML = durationVal ? `<span class="material-symbols-outlined text-[14px] text-amber-500">schedule</span><span>${escapeHtml(durationVal)}</span>` : '';
 
   // Live click-to-preview rendering in settings card (avoids background autoplay iframe errors)
   if (pPlayer) {
@@ -1987,7 +1996,7 @@ function renderRegistrationsTab() {
         </td>
         <td>
           <strong>${evt ? escapeHtml(evt.title) : 'Unknown Event'}</strong>
-          <button class="btn-demo-quick" style="padding: 2px 6px; font-size: 0.7rem; margin-top: 2px;" onclick="window.viewTeamModal('${r.id}')">
+          <button class="btn-roster-quick" style="padding: 2px 6px; font-size: 0.7rem; margin-top: 2px;" onclick="window.viewTeamModal('${r.id}')">
             View Roster (${membersCount})
           </button>
         </td>
@@ -7081,12 +7090,12 @@ window.openBroadcastVideoModal = function () {
 
   if (urlInput) urlInput.value = s.video_url || '';
   if (headingInput) headingInput.value = s.video_heading || 'Main Stage Broadcast';
-  if (venueInput) venueInput.value = s.video_venue || 'GRAND ANDALUSIAN DOME';
-  if (titleInput) titleInput.value = s.video_title || 'Mystic Poetry Recital & Qurtuba Ensemble';
-  if (descInput) descInput.value = s.video_description || 'Live Cultural Stage & Ensemble Performances';
+  if (venueInput) venueInput.value = s.video_venue || '';
+  if (titleInput) titleInput.value = s.video_title || '';
+  if (descInput) descInput.value = s.video_description || '';
   if (liveCheck) liveCheck.checked = s.video_is_live !== false;
-  if (viewersInput) viewersInput.value = s.video_viewer_count || '4.8k live';
-  if (durationInput) durationInput.value = s.video_duration_note || '42 mins remaining';
+  if (viewersInput) viewersInput.value = s.video_viewer_count || '';
+  if (durationInput) durationInput.value = s.video_duration_note || '';
 
   updateModalVideoPreview();
   modal.classList.add('show');
@@ -7095,8 +7104,8 @@ window.openBroadcastVideoModal = function () {
 function updateModalVideoPreview() {
   const urlVal = (document.getElementById('modal-video-url')?.value || '').trim();
   const titleVal = document.getElementById('modal-video-title')?.value || 'Main Stage Broadcast';
-  const descVal = document.getElementById('modal-video-desc')?.value || 'Live Cultural Stage';
-  const venueVal = document.getElementById('modal-video-venue')?.value || 'GRAND ANDALUSIAN DOME';
+  const descVal = document.getElementById('modal-video-desc')?.value || '';
+  const venueVal = document.getElementById('modal-video-venue')?.value || 'Main Stage';
   const isLive = document.getElementById('modal-video-live')?.checked ?? true;
 
   const box = document.getElementById('modal-preview-video-box');

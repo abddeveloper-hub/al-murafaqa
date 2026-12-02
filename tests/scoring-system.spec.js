@@ -229,7 +229,9 @@ function buildSeedState() {
 }
 
 async function seedBrowserOffline(page, seed, { preserveExisting = true } = {}) {
-  await page.addInitScript(
+  const target = page.context();
+  await target.route('https://zyfzqkrkvxtjwhvslpgm.supabase.co/**', (route) => route.abort());
+  await target.addInitScript(
     ({ s, keep }) => {
       window.__AL_OFFLINE_TEST_MODE__ = true;
       window.confirm = () => true;

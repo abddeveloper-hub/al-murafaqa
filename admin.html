@@ -464,8 +464,8 @@
           <!-- Festival Director Profile -->
           <div class="flex items-center gap-1.5 sm:gap-2 pl-0.5 shrink-0">
             <div class="flex flex-col text-right hidden xl:flex">
-              <span class="font-label-lg text-[13px] text-slate-900 font-semibold leading-tight">Dr. Tariq Al-Sayed</span>
-              <span class="font-label-sm text-[10px] text-[#7F011F] font-semibold uppercase tracking-wider leading-tight">Chief Director</span>
+              <span id="admin-topbar-name" class="font-label-lg text-[13px] text-slate-900 font-semibold leading-tight">Festival Administrator</span>
+              <span id="admin-topbar-role" class="font-label-sm text-[10px] text-[#7F011F] font-semibold uppercase tracking-wider leading-tight">Control Desk</span>
             </div>
             <div class="w-9 h-9 rounded-full bg-[#7F011F]/10 text-[#7F011F] border border-[#7F011F]/25 flex items-center justify-center font-bold text-xs shadow-xs flex-shrink-0">
               <span class="material-symbols-outlined text-[18px]">account_circle</span>
@@ -911,17 +911,17 @@
                 <button class="px-3 py-1.5 rounded-lg bg-[#7F011F] text-white font-label-sm text-xs font-semibold shadow-xs transition-colors" onclick="window.filterOverviewSchedule('all', this)">
                   All Tracks
                 </button>
-                <button class="px-3 py-1.5 rounded-lg bg-transparent hover:bg-white text-slate-600 font-label-sm text-xs font-medium transition-colors" onclick="window.filterOverviewSchedule('Calligraphy', this)">
-                  Calligraphy
+                <button class="px-3 py-1.5 rounded-lg bg-transparent hover:bg-white text-slate-600 font-label-sm text-xs font-medium transition-colors" onclick="window.filterOverviewSchedule('Senior', this)">
+                  Senior
                 </button>
-                <button class="px-3 py-1.5 rounded-lg bg-transparent hover:bg-white text-slate-600 font-label-sm text-xs font-medium transition-colors" onclick="window.filterOverviewSchedule('Poetry', this)">
-                  Poetry &amp; Music
+                <button class="px-3 py-1.5 rounded-lg bg-transparent hover:bg-white text-slate-600 font-label-sm text-xs font-medium transition-colors" onclick="window.filterOverviewSchedule('Junior', this)">
+                  Junior
                 </button>
-                <button class="px-3 py-1.5 rounded-lg bg-transparent hover:bg-white text-slate-600 font-label-sm text-xs font-medium transition-colors" onclick="window.filterOverviewSchedule('Masterclass', this)">
-                  Masterclasses
+                <button class="px-3 py-1.5 rounded-lg bg-transparent hover:bg-white text-slate-600 font-label-sm text-xs font-medium transition-colors" onclick="window.filterOverviewSchedule('Sub-Junior', this)">
+                  Sub-Junior
                 </button>
-                <button class="px-3 py-1.5 rounded-lg bg-transparent hover:bg-white text-slate-600 font-label-sm text-xs font-medium transition-colors" onclick="window.filterOverviewSchedule('Architecture', this)">
-                  Architecture
+                <button class="px-3 py-1.5 rounded-lg bg-transparent hover:bg-white text-slate-600 font-label-sm text-xs font-medium transition-colors" onclick="window.filterOverviewSchedule('General', this)">
+                  General
                 </button>
               </div>
             </div>
@@ -1080,13 +1080,13 @@
             <!-- Stage Selector Pills -->
             <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl self-start sm:self-auto border border-slate-200">
               <button type="button" class="stage-pill-btn active px-3.5 py-1.5 rounded-lg text-xs font-bold bg-white text-slate-900 shadow-sm transition-all" data-stage="main">
-                Stage I: Grand Dome
+                Stage 1: Main Stage
               </button>
               <button type="button" class="stage-pill-btn px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all" data-stage="stage2">
-                Stage II: Qalam Hall
+                Stage 2
               </button>
               <button type="button" class="stage-pill-btn px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all" data-stage="stage3">
-                Stage III: Diwan Pavilion
+                Stage 3
               </button>
             </div>
           </div>
@@ -1146,7 +1146,7 @@
                     <span class="font-bold text-xs uppercase tracking-wider text-red-400">Live Stage Broadcast</span>
                   </div>
                   <span id="stageops-venue-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-white/10 text-amber-300 border border-white/15">
-                    Grand Andalusian Dome
+                    Main Stage
                   </span>
                 </div>
 
@@ -1689,20 +1689,20 @@
 
                 <!-- Venue / Stage Tag -->
                 <div>
-                  <label for="setting-video-venue" class="block text-xs font-semibold uppercase text-slate-600 mb-1">Stage &amp; Pavilion Tag</label>
-                  <input type="text" id="setting-video-venue" class="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-red-500 focus:bg-white transition-all" placeholder="GRAND ANDALUSIAN DOME" required/>
+                  <label for="setting-video-venue" class="block text-xs font-semibold uppercase text-slate-600 mb-1">Stage &amp; Venue Tag</label>
+                  <input type="text" id="setting-video-venue" class="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-red-500 focus:bg-white transition-all" placeholder="e.g. Main Stage" required/>
                 </div>
 
                 <!-- Programme / Video Title -->
                 <div>
                   <label for="setting-video-title" class="block text-xs font-semibold uppercase text-slate-600 mb-1">Video / Programme Title</label>
-                  <input type="text" id="setting-video-title" class="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-red-500 focus:bg-white transition-all" placeholder="Mystic Poetry Recital &amp; Qurtuba Ensemble" required/>
+                  <input type="text" id="setting-video-title" class="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-red-500 focus:bg-white transition-all" placeholder="Enter broadcast title" required/>
                 </div>
 
                 <!-- Performer / Details -->
                 <div>
                   <label for="setting-video-description" class="block text-xs font-semibold uppercase text-slate-600 mb-1">Performer &amp; Subtitle Details</label>
-                  <input type="text" id="setting-video-description" class="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-red-500 focus:bg-white transition-all" placeholder="Live Cultural Stage &amp; Ensemble Performances" required/>
+                  <input type="text" id="setting-video-description" class="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-red-500 focus:bg-white transition-all" placeholder="Enter broadcast subtitle"/>
                 </div>
 
                 <!-- Poster Image URL -->
@@ -1714,12 +1714,12 @@
                 <!-- Viewer Count & Duration Note -->
                 <div>
                   <label for="setting-video-viewers" class="block text-xs font-semibold uppercase text-slate-600 mb-1">Live Viewers Badge</label>
-                  <input type="text" id="setting-video-viewers" class="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-red-500 focus:bg-white transition-all" placeholder="4.8k live"/>
+                  <input type="text" id="setting-video-viewers" class="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-red-500 focus:bg-white transition-all" placeholder="Optional status label"/>
                 </div>
 
                 <div>
                   <label for="setting-video-duration" class="block text-xs font-semibold uppercase text-slate-600 mb-1">Duration / Time Remaining Note</label>
-                  <input type="text" id="setting-video-duration" class="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-red-500 focus:bg-white transition-all" placeholder="42 mins remaining"/>
+                  <input type="text" id="setting-video-duration" class="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-red-500 focus:bg-white transition-all" placeholder="Optional duration note"/>
                 </div>
               </div>
 
@@ -1749,12 +1749,12 @@
                 </div>
 
                 <div class="border-t border-slate-800 pt-2 flex flex-col gap-1">
-                  <span id="preview-video-venue" class="text-amber-400 text-[10px] font-bold tracking-wider uppercase">GRAND ANDALUSIAN DOME</span>
-                  <h4 id="preview-video-title" class="font-headline-sm text-base font-bold text-white">Mystic Poetry Recital &amp; Qurtuba Ensemble</h4>
-                  <p id="preview-video-desc" class="text-xs text-slate-400">Live Cultural Stage &amp; Ensemble Performances</p>
+                  <span id="preview-video-venue" class="text-amber-400 text-[10px] font-bold tracking-wider uppercase">MAIN STAGE</span>
+                  <h4 id="preview-video-title" class="font-headline-sm text-base font-bold text-white">Main Stage Broadcast</h4>
+                  <p id="preview-video-desc" class="text-xs text-slate-400"></p>
                   <div class="flex items-center gap-4 text-[11px] text-slate-400 pt-1">
-                    <span id="preview-video-viewers" class="flex items-center gap-1"><span class="material-symbols-outlined text-[14px] text-amber-500">visibility</span>4.8k live</span>
-                    <span id="preview-video-duration" class="flex items-center gap-1"><span class="material-symbols-outlined text-[14px] text-amber-500">schedule</span>42 mins remaining</span>
+                    <span id="preview-video-viewers" class="flex items-center gap-1"></span>
+                    <span id="preview-video-duration" class="flex items-center gap-1"></span>
                   </div>
                 </div>
               </div>
@@ -2980,7 +2980,7 @@
 
               <div class="md:col-span-3">
                 <label for="judge-form-name" class="block text-xs font-bold uppercase text-slate-600 mb-1">Judge Full Name *</label>
-                <input type="text" id="judge-form-name" required placeholder="e.g. Usthad Ahmed K." class="w-full h-11 px-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-indigo-600 focus:bg-white"/>
+                <input type="text" id="judge-form-name" required placeholder="e.g. Judge Full Name" class="w-full h-11 px-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-indigo-600 focus:bg-white"/>
               </div>
 
               <div class="md:col-span-3">
@@ -3874,7 +3874,7 @@
 
               <div class="sm:col-span-2">
                 <label for="evt-title" class="block font-bold text-slate-700 mb-1">Programme / Competition Title *</label>
-                <input type="text" id="evt-title" required placeholder="e.g. Grand Andalusian Debate Championship" class="w-full h-10 px-3 bg-white border border-slate-300 rounded-xl text-slate-900 text-xs focus:outline-none focus:border-red-600">
+                <input type="text" id="evt-title" required placeholder="e.g. Qira'at or Arabic Elocution" class="w-full h-10 px-3 bg-white border border-slate-300 rounded-xl text-slate-900 text-xs focus:outline-none focus:border-red-600">
               </div>
             </div>
 
@@ -4271,7 +4271,7 @@
             <h4 id="q-evt-title" class="text-xs font-bold text-slate-900">Competition Name</h4>
             <span id="q-evt-status-badge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-200 text-slate-800">ACTIVE</span>
           </div>
-          <div id="q-evt-meta" class="text-[11px] text-slate-500">Day 1 • Gran Domo Andalusí</div>
+          <div id="q-evt-meta" class="text-[11px] text-slate-500">Day 1 • Main Stage</div>
         </div>
 
         <div class="p-4 bg-red-50 border border-red-200 rounded-xl space-y-3">
@@ -4641,8 +4641,8 @@
           <div class="relative z-10 pt-4 border-t border-[#C88A3C]/30 flex items-end justify-between text-left text-[11px] text-slate-700">
             <div class="space-y-0.5">
               <div class="w-28 border-b border-slate-400 mb-1"></div>
-              <span class="font-bold block text-slate-900 leading-tight">Dr. Tariq Al-Sayed</span>
-              <span class="text-[10px] text-slate-500 block leading-tight">Chief Festival Director</span>
+              <span class="font-bold block text-slate-900 leading-tight">Festival Director</span>
+              <span class="text-[10px] text-slate-500 block leading-tight">Al Murafaqa Control Board</span>
             </div>
             
             <div class="text-center px-4">
@@ -4835,9 +4835,9 @@
           </div>
 
           <div class="pt-1">
-            <span id="modal-preview-video-venue" class="text-amber-400 text-[10px] font-bold tracking-wider uppercase">GRAND ANDALUSIAN DOME</span>
-            <h4 id="modal-preview-video-title" class="font-bold text-sm text-white">Mystic Poetry Recital &amp; Qurtuba Ensemble</h4>
-            <p id="modal-preview-video-desc" class="text-[11px] text-slate-400">Live Cultural Stage &amp; Ensemble Performances</p>
+            <span id="modal-preview-video-venue" class="text-amber-400 text-[10px] font-bold tracking-wider uppercase">MAIN STAGE</span>
+            <h4 id="modal-preview-video-title" class="font-bold text-sm text-white">Main Stage Broadcast</h4>
+            <p id="modal-preview-video-desc" class="text-[11px] text-slate-400"></p>
           </div>
         </div>
 
@@ -4849,18 +4849,18 @@
           </div>
           <div>
             <label for="modal-video-venue" class="block text-xs font-bold uppercase text-slate-600 mb-1">Stage / Venue Tag</label>
-            <input type="text" id="modal-video-venue" class="form-input text-xs" value="GRAND ANDALUSIAN DOME" required/>
+            <input type="text" id="modal-video-venue" class="form-input text-xs" placeholder="e.g. Main Stage" required/>
           </div>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
           <div>
             <label for="modal-video-title" class="block text-xs font-bold uppercase text-slate-600 mb-1">Programme / Video Title</label>
-            <input type="text" id="modal-video-title" class="form-input text-xs" value="Mystic Poetry Recital &amp; Qurtuba Ensemble" required/>
+            <input type="text" id="modal-video-title" class="form-input text-xs" placeholder="Enter broadcast title" required/>
           </div>
           <div>
             <label for="modal-video-desc" class="block text-xs font-bold uppercase text-slate-600 mb-1">Performer / Description</label>
-            <input type="text" id="modal-video-desc" class="form-input text-xs" value="Live Cultural Stage &amp; Ensemble Performances" required/>
+            <input type="text" id="modal-video-desc" class="form-input text-xs" placeholder="Enter broadcast description"/>
           </div>
         </div>
 
@@ -4871,11 +4871,11 @@
           </div>
           <div>
             <label for="modal-video-viewers" class="block text-[11px] font-semibold text-slate-600 mb-1">Viewers Count Note</label>
-            <input type="text" id="modal-video-viewers" class="form-input text-xs" value="4.8k live"/>
+            <input type="text" id="modal-video-viewers" class="form-input text-xs" placeholder="Optional status label"/>
           </div>
           <div>
             <label for="modal-video-duration" class="block text-[11px] font-semibold text-slate-600 mb-1">Duration Note</label>
-            <input type="text" id="modal-video-duration" class="form-input text-xs" value="42 mins remaining"/>
+            <input type="text" id="modal-video-duration" class="form-input text-xs" placeholder="Optional duration note"/>
           </div>
         </div>
 
@@ -4974,17 +4974,17 @@
       <form id="form-assign-team-leader" class="space-y-3.5 text-xs">
         <div>
           <label class="block font-bold text-slate-700 mb-1">Institution / College / Delegation Name *</label>
-          <input type="text" id="leader-form-institution" required placeholder="e.g. Cordoba Cultural Academy" class="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:border-purple-600 focus:bg-white"/>
+          <input type="text" id="leader-form-institution" required placeholder="e.g. Institution or Delegation Name" class="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:border-purple-600 focus:bg-white"/>
         </div>
 
         <div class="grid grid-cols-2 gap-3">
           <div>
             <label class="block font-bold text-slate-700 mb-1">Team Leader Full Name *</label>
-            <input type="text" id="leader-form-name" required placeholder="e.g. Prof. Tariq Al-Mansoor" class="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:border-purple-600 focus:bg-white"/>
+            <input type="text" id="leader-form-name" required placeholder="e.g. Leader Full Name" class="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:border-purple-600 focus:bg-white"/>
           </div>
           <div>
             <label class="block font-bold text-slate-700 mb-1">Team Name (Optional)</label>
-            <input type="text" id="leader-form-team" placeholder="e.g. Cordoba Falcon Ensemble" class="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:border-purple-600 focus:bg-white"/>
+            <input type="text" id="leader-form-team" placeholder="e.g. Delegation Team Name" class="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:border-purple-600 focus:bg-white"/>
           </div>
         </div>
 
