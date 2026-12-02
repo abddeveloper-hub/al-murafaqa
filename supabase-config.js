@@ -93,6 +93,14 @@ export const STORAGE_KEYS = {
   TEAM_GROUPS: 'almurafaqa_team_groups',
   JUDGE_TOKENS: 'almurafaqa_judge_tokens',
   JUDGMENT_ENTRIES: 'almurafaqa_judgment_entries',
+  SCORING_CONFIGS: 'almurafaqa_scoring_configs',
+  SCORING_CRITERIA: 'almurafaqa_scoring_criteria',
+  JUDGE_ASSIGNMENTS: 'almurafaqa_judge_assignments',
+  EVALUATIONS: 'almurafaqa_evaluations',
+  EVALUATION_HISTORY: 'almurafaqa_evaluation_history',
+  RESULT_APPROVALS: 'almurafaqa_result_approvals',
+  RESULT_CALCULATIONS: 'almurafaqa_result_calculations',
+  PUBLISHED_RESULTS: 'almurafaqa_published_results',
 };
 
 // Generate alphanumeric Team Leader access token, e.g. TL-8F2B-91C4
@@ -314,6 +322,16 @@ if (isConfigured && typeof window !== 'undefined') {
   getSupabaseClient().catch(() => null);
 }
 
+async function getActiveBearerToken() {
+  try {
+    if (supabase && supabase.auth && typeof supabase.auth.getSession === 'function') {
+      const { data } = await supabase.auth.getSession();
+      if (data?.session?.access_token) return data.session.access_token;
+    }
+  } catch (_) {}
+  return SUPABASE_CONFIG.anonKey;
+}
+
 // Zero-CDN direct PostgREST read fallback with hard timeout
 async function restSelect(table, queryString = '', { single = false, timeoutMs = 6000 } = {}) {
   if (!isConfigured) {
@@ -322,13 +340,14 @@ async function restSelect(table, queryString = '', { single = false, timeoutMs =
   try {
     const cleanUrl = SUPABASE_CONFIG.url.replace(/\/+$/, '');
     const url = `${cleanUrl}/rest/v1/${table}${queryString ? '?' + queryString : ''}`;
+    const bearer = await getActiveBearerToken();
     const res = await timedFetch(
       url,
       {
         method: 'GET',
         headers: {
           apikey: SUPABASE_CONFIG.anonKey,
-          Authorization: `Bearer ${SUPABASE_CONFIG.anonKey}`,
+          Authorization: `Bearer ${bearer}`,
           Accept: 'application/json',
         },
       },
@@ -356,13 +375,14 @@ async function restRpc(fnName, params = {}, { timeoutMs = 6000 } = {}) {
   try {
     const cleanUrl = SUPABASE_CONFIG.url.replace(/\/+$/, '');
     const url = `${cleanUrl}/rest/v1/rpc/${fnName}`;
+    const bearer = await getActiveBearerToken();
     const res = await timedFetch(
       url,
       {
         method: 'POST',
         headers: {
           apikey: SUPABASE_CONFIG.anonKey,
-          Authorization: `Bearer ${SUPABASE_CONFIG.anonKey}`,
+          Authorization: `Bearer ${bearer}`,
           'Content-Type': 'application/json',
           Accept: 'application/json',
         },
@@ -415,9 +435,10 @@ async function restMutate(method, table, queryString = '', body = null, { single
   try {
     const cleanUrl = SUPABASE_CONFIG.url.replace(/\/+$/, '');
     const url = `${cleanUrl}/rest/v1/${table}${queryString ? '?' + queryString : ''}`;
+    const bearer = await getActiveBearerToken();
     const headers = {
       apikey: SUPABASE_CONFIG.anonKey,
-      Authorization: `Bearer ${SUPABASE_CONFIG.anonKey}`,
+      Authorization: `Bearer ${bearer}`,
       'Content-Type': 'application/json',
       Accept: 'application/json',
     };
@@ -853,9 +874,9 @@ export function sanitizeCategoriesList(cats) {
 }
 
 export const db = {
-  // Check active mode (true whenever Supabase credentials are configured; reads also work via direct REST)
+  // Check active mode (true whenever Supabase credentials are configured; false during isolated offline E2E tests)
   isLive() {
-    return isConfigured;
+    return !this.isOfflineTestMode() && isConfigured;
   },
 
   async getClient(timeoutMs = 3500) {
@@ -3334,6 +3355,8 @@ export const db = {
     }
 
     const now = new Date().toISOString();
+    const weightNum = Math.round(Math.max(0.1, Math.min(100, Number(data?.weight ?? 1) || 1)) * 100) / 100;
+    const cleanInstructions = sanitizePlainText(data?.programme_instructions || data?.instructions || '', 1000);
     const record = {
       id: generateUuid(),
       token: cleanToken,
@@ -3348,7 +3371,7 @@ export const db = {
     };
 
     let cloudError = null;
-    if (this.isLive()) {
+    if (!this.isOfflineTestMode() && this.isLive()) {
       const client = await getSupabaseClient(2500);
       try {
         let inserted = null;
@@ -3372,10 +3395,14 @@ export const db = {
 
         if (!error && inserted) {
           this._judgeCloudSyncState = 'ready';
+          if (weightNum !== 1 || cleanInstructions) {
+            try { await this.updateJudgeAssignmentWeight(inserted.id, weightNum, cleanInstructions); } catch (_) {}
+          }
+          const enriched = { ...inserted, weight: weightNum, instructions: cleanInstructions };
           const list = await this.getJudgeTokens();
-          if (!list.some((t) => t.id === inserted.id)) list.unshift(inserted);
+          if (!list.some((t) => t.id === enriched.id)) list.unshift(enriched);
           try { localStorage.setItem(STORAGE_KEYS.JUDGE_TOKENS, JSON.stringify(list)); } catch (_) {}
-          return inserted;
+          return enriched;
         }
         if (error) {
           if (String(error.code) === '23505') {
@@ -3399,9 +3426,13 @@ export const db = {
       }
     }
 
-    const localRecord = { ...record, _localOnly: true };
+    const localRecord = { ...record, weight: weightNum, instructions: cleanInstructions, _localOnly: !this.isOfflineTestMode() };
     const list = await this.getJudgeTokens();
     list.unshift(localRecord);
+    try { localStorage.setItem(STORAGE_KEYS.JUDGE_TOKENS, JSON.stringify(list)); } catch (_) {}
+    if (weightNum !== 1 || cleanInstructions) {
+      try { await this.updateJudgeAssignmentWeight(localRecord.id, weightNum, cleanInstructions); } catch (_) {}
+    }
     try { localStorage.setItem(STORAGE_KEYS.JUDGE_TOKENS, JSON.stringify(list)); } catch (_) {}
 
     if (this.isLive() && cloudError) {
@@ -3606,7 +3637,7 @@ export const db = {
     return updatedLocal;
   },
 
-  async verifyJudgeToken(rawToken) {
+  async verifyJudgeToken(rawToken, { touchActivity = true } = {}) {
     const cleanToken = sanitizePlainText(rawToken || '', 64).toUpperCase().replace(/\s+/g, '-');
     if (!cleanToken) throw new Error('Please enter a valid judge access token.');
 
@@ -3614,19 +3645,39 @@ export const db = {
     if (this.isLive()) {
       try {
         const client = await getSupabaseClient(2500);
-        const { data, error } = client
-          ? await client.rpc('verify_judge_token', { p_token: cleanToken })
-          : await restRpc('verify_judge_token', { p_token: cleanToken });
+        if (touchActivity) {
+          const { data, error } = client
+            ? await client.rpc('verify_judge_token', { p_token: cleanToken })
+            : await restRpc('verify_judge_token', { p_token: cleanToken });
 
-        if (!error && data && data.tokenRecord) {
-          this._judgeCloudSyncState = 'ready';
-          return data;
-        }
-        if (error) {
-          if (!isMissingRelationOrFnError(error)) {
-            throw new Error(error.message || 'This token is invalid or has been revoked by the admin');
+          if (!error && data && data.tokenRecord) {
+            this._judgeCloudSyncState = 'ready';
+            return data;
           }
-          rpcMissing = true;
+          if (error) {
+            if (!isMissingRelationOrFnError(error)) {
+              throw new Error(error.message || 'This token is invalid or has been revoked by the admin');
+            }
+            rpcMissing = true;
+          }
+        } else {
+          const { data: tokRows, error: tokErr } = client
+            ? await client.from('judge_tokens').select('*, events(*)').eq('token', cleanToken).limit(1)
+            : await restSelect('judge_tokens', `select=*,events(*)&token=eq.${encodeURIComponent(cleanToken)}&limit=1`);
+          const tokRow = Array.isArray(tokRows) ? tokRows[0] : null;
+          if (!tokErr) {
+            if (!tokRow || tokRow.is_active !== true) {
+              throw new Error('This token is invalid or has been revoked by the admin');
+            }
+            if (tokRow.expires_at && Date.parse(tokRow.expires_at) <= Date.now()) {
+              throw new Error('This access token has expired. Please contact the festival administration.');
+            }
+            const festObj = tokRow.events || null;
+            if (!festObj) throw new Error('The fest assigned to this token could not be found.');
+            const entries = await this.getJudgmentEntries(tokRow.fest_id);
+            const entry = entries.find((e) => e.fest_id === tokRow.fest_id && e.judge_token_id === tokRow.id) || null;
+            return { tokenRecord: tokRow, fest: festObj, entry };
+          }
         }
       } catch (err) {
         if (!isMissingRelationOrFnError(err)) throw err;
@@ -3650,8 +3701,10 @@ export const db = {
       throw new Error('The fest assigned to this token could not be found.');
     }
 
-    const now = new Date().toISOString();
-    try { await this.updateJudgeToken(tok.id, { last_activity_at: now }); } catch (_) {}
+    const now = touchActivity ? new Date().toISOString() : (tok.last_activity_at || null);
+    if (touchActivity) {
+      try { await this.updateJudgeToken(tok.id, { last_activity_at: now }); } catch (_) {}
+    }
 
     const entries = await this.getJudgmentEntries(tok.fest_id);
     const entry = entries.find((e) => e.fest_id === tok.fest_id && e.judge_token_id === tok.id) || null;
@@ -3900,6 +3953,885 @@ export const db = {
       tables: results,
       timestamp: new Date().toISOString(),
     };
+  },
+
+  // ----------------------------------------------------------------------------
+  // MODULE 11: ENTERPRISE SCORING ENGINE, CRITERIA, APPROVALS & WORKFLOW
+  // ----------------------------------------------------------------------------
+  _normalizedSchemaReady: null,
+  _schemaProbePromise: null,
+
+  isOfflineTestMode() {
+    return !isConfigured || (typeof globalThis !== 'undefined' && Boolean(globalThis.__AL_OFFLINE_TEST_MODE__));
+  },
+
+  async _ensureNormalizedSchemaReady(forceRefresh = false) {
+    if (this.isOfflineTestMode()) return true;
+    if (!forceRefresh && typeof this._normalizedSchemaReady === 'boolean') {
+      return this._normalizedSchemaReady;
+    }
+    if (!forceRefresh && this._schemaProbePromise) {
+      return await this._schemaProbePromise;
+    }
+    this._schemaProbePromise = (async () => {
+      try {
+        const { data, error } = await restSelect('events', 'select=*&limit=1');
+        if (!error && Array.isArray(data) && data.length > 0) {
+          this._normalizedSchemaReady = Object.prototype.hasOwnProperty.call(data[0], 'fest_id');
+          return this._normalizedSchemaReady;
+        }
+        this._normalizedSchemaReady = false;
+        return false;
+      } catch (_) {
+        this._normalizedSchemaReady = false;
+        return false;
+      } finally {
+        this._schemaProbePromise = null;
+      }
+    })();
+    return await this._schemaProbePromise;
+  },
+
+  async hasAuthenticatedCloudSession() {
+    if (!this.isLive()) return false;
+    try {
+      const client = await getSupabaseClient(2000);
+      if (!client) return false;
+      const { data } = await client.auth.getSession();
+      return Boolean(data?.session?.access_token);
+    } catch (_) {
+      return false;
+    }
+  },
+
+  _buildMigrationError(detail = '') {
+    const err = new Error(
+      `Database migration required: execute migrations/20261202_premium_scoring_system.sql in Supabase SQL Editor.${detail ? ` (${detail})` : ''}`
+    );
+    err.code = 'MIGRATION_REQUIRED';
+    return err;
+  },
+
+  async getProgrammeScoringConfig(eventId = null) {
+    const localMap = safeParseJson(typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.SCORING_CONFIGS) : null, {}) || {};
+    if (!this.isOfflineTestMode() && this.isLive() && (await this._ensureNormalizedSchemaReady())) {
+      try {
+        const qs = eventId ? `event_id=eq.${encodeURIComponent(eventId)}&select=*` : 'select=*';
+        const client = await getSupabaseClient(3000);
+        const { data, error } = client
+          ? (eventId
+              ? await client.from('programme_scoring_config').select('*').eq('event_id', eventId)
+              : await client.from('programme_scoring_config').select('*'))
+          : await restSelect('programme_scoring_config', qs);
+        if (!error && Array.isArray(data)) {
+          data.forEach((row) => { if (row?.event_id) localMap[row.event_id] = row; });
+          try { localStorage.setItem(STORAGE_KEYS.SCORING_CONFIGS, JSON.stringify(localMap)); } catch (_) {}
+          return eventId ? (localMap[eventId] || null) : localMap;
+        }
+      } catch (err) {
+        console.warn('[getProgrammeScoringConfig]', err?.message || err);
+      }
+    }
+    return eventId ? (localMap[eventId] || null) : localMap;
+  },
+
+  async saveProgrammeScoringConfig(eventId, config) {
+    if (!eventId) throw new Error('Programme ID is required.');
+    const payload = {
+      event_id: eventId,
+      competition_mode: config?.competition_mode === 'team' ? 'team' : 'individual',
+      category_type: sanitizePlainText(config?.category_type || 'General', 80) || 'General',
+      allow_decimals: config?.allow_decimals !== false,
+      decimal_precision: Number(config?.decimal_precision ?? (config?.allow_decimals === false ? 0 : 2)),
+      aggregation_method: ['average', 'weighted_average', 'sum', 'median', 'drop_high_low'].includes(config?.aggregation_method)
+        ? config.aggregation_method
+        : 'average',
+      tie_breaker_rules: Array.isArray(config?.tie_breaker_rules) && config.tie_breaker_rules.length > 0
+        ? config.tie_breaker_rules
+        : ['highest_total', 'primary_criterion', 'secondary_criterion', 'lowest_penalty', 'shared_rank'],
+      max_total_marks: Number(config?.max_total_marks) > 0 ? Number(config.max_total_marks) : 100,
+      show_marks_publicly: config?.show_marks_publicly !== false,
+      approval_required: config?.approval_required !== false,
+      updated_at: new Date().toISOString(),
+    };
+
+    if (!this.isOfflineTestMode() && this.isLive()) {
+      if (!(await this._ensureNormalizedSchemaReady(true))) {
+        throw this._buildMigrationError('Execute migrations/20261202_premium_scoring_system.sql in Supabase first.');
+      }
+      const client = await getSupabaseClient(3500);
+      const { data, error } = client
+        ? await client.from('programme_scoring_config').upsert([payload], { onConflict: 'event_id' }).select().single()
+        : await restMutate('POST', 'programme_scoring_config', 'on_conflict=event_id&select=*', [payload], { single: true, prefer: 'resolution=merge-duplicates,return=representation' });
+      if (error) {
+        if (isMissingRelationOrFnError(error)) throw this._buildMigrationError(error.message);
+        throw new Error(error.message || 'Database rejected programme scoring config update.');
+      }
+      const localMap = safeParseJson(localStorage.getItem(STORAGE_KEYS.SCORING_CONFIGS), {}) || {};
+      localMap[eventId] = data || payload;
+      try { localStorage.setItem(STORAGE_KEYS.SCORING_CONFIGS, JSON.stringify(localMap)); } catch (_) {}
+      return data || payload;
+    }
+
+    const localMap = safeParseJson(typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.SCORING_CONFIGS) : null, {}) || {};
+    localMap[eventId] = payload;
+    try { localStorage.setItem(STORAGE_KEYS.SCORING_CONFIGS, JSON.stringify(localMap)); } catch (_) {}
+    return payload;
+  },
+
+  async getScoringCriteria(eventId = null) {
+    const localAll = safeParseJson(typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.SCORING_CRITERIA) : null, []) || [];
+    if (!this.isOfflineTestMode() && this.isLive() && (await this._ensureNormalizedSchemaReady())) {
+      try {
+        const client = await getSupabaseClient(3000);
+        const { data, error } = client
+          ? await (eventId
+              ? client.from('scoring_criteria').select('*').eq('event_id', eventId).eq('is_active', true).order('display_order', { ascending: true })
+              : client.from('scoring_criteria').select('*').eq('is_active', true).order('display_order', { ascending: true }))
+          : await restSelect('scoring_criteria', `select=*&is_active=eq.true&order=display_order.asc${eventId ? `&event_id=eq.${encodeURIComponent(eventId)}` : ''}`);
+        if (!error && Array.isArray(data)) {
+          if (!eventId) {
+            try { localStorage.setItem(STORAGE_KEYS.SCORING_CRITERIA, JSON.stringify(data)); } catch (_) {}
+          }
+          return data;
+        }
+      } catch (err) {
+        console.warn('[getScoringCriteria]', err?.message || err);
+      }
+    }
+    const list = Array.isArray(localAll) ? localAll.filter((c) => c && c.is_active !== false) : [];
+    return (eventId ? list.filter((c) => c.event_id === eventId) : list).sort((a, b) => (a.display_order || 1) - (b.display_order || 1));
+  },
+
+  async saveScoringCriteria(eventId, criteriaList = []) {
+    if (!eventId) throw new Error('Programme ID is required.');
+    const clean = (Array.isArray(criteriaList) ? criteriaList : []).map((c, idx) => {
+      const title = sanitizePlainText(c?.title || c?.label || '', 160);
+      const maxMarks = Math.round((Number(c?.max_marks ?? c?.max ?? 0)) * 100) / 100;
+      if (!title) throw new Error(`Criterion #${idx + 1} requires a title.`);
+      if (!Number.isFinite(maxMarks) || maxMarks <= 0 || maxMarks > 1000) {
+        throw new Error(`Invalid maximum marks for "${title}". Must be > 0.`);
+      }
+      return {
+        id: isUuid(c?.id) ? c.id : generateUuid(),
+        event_id: eventId,
+        title,
+        description: sanitizePlainText(c?.description || '', 500),
+        max_marks: maxMarks,
+        display_order: idx + 1,
+        is_tie_breaker: Boolean(c?.is_tie_breaker),
+        tie_breaker_priority: Number.isFinite(Number(c?.tie_breaker_priority)) ? Number(c.tie_breaker_priority) : (idx + 1),
+        is_active: true,
+        updated_at: new Date().toISOString(),
+      };
+    });
+    if (clean.length === 0) throw new Error('At least one scoring criterion is required.');
+
+    if (!this.isOfflineTestMode() && this.isLive()) {
+      const client = await getSupabaseClient(3500);
+      if (!client) throw new Error('Supabase client unavailable.');
+      const { error: delErr } = await client.from('scoring_criteria').delete().eq('event_id', eventId);
+      if (delErr) {
+        if (isMissingRelationOrFnError(delErr)) throw this._buildMigrationError(delErr.message);
+        throw new Error(delErr.message || 'Failed to update criteria in Supabase.');
+      }
+      const { data, error: insErr } = await client.from('scoring_criteria').insert(clean).select().order('display_order', { ascending: true });
+      if (insErr) throw new Error(insErr.message || 'Failed to save new criteria.');
+      const all = (safeParseJson(localStorage.getItem(STORAGE_KEYS.SCORING_CRITERIA), []) || []).filter((c) => c.event_id !== eventId);
+      try { localStorage.setItem(STORAGE_KEYS.SCORING_CRITERIA, JSON.stringify([...all, ...(data || clean)])); } catch (_) {}
+      return data || clean;
+    }
+
+    const all = (safeParseJson(typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.SCORING_CRITERIA) : null, []) || []).filter((c) => c.event_id !== eventId);
+    const next = [...all, ...clean];
+    try { localStorage.setItem(STORAGE_KEYS.SCORING_CRITERIA, JSON.stringify(next)); } catch (_) {}
+    return clean;
+  },
+
+  async getJudgeAssignments(eventId = null) {
+    const localAll = safeParseJson(typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.JUDGE_ASSIGNMENTS) : null, []) || [];
+    if (!this.isOfflineTestMode() && this.isLive() && (await this._ensureNormalizedSchemaReady())) {
+      try {
+        const client = await getSupabaseClient(3000);
+        const { data, error } = client
+          ? await (eventId
+              ? client.from('judge_assignments').select('*').eq('event_id', eventId).order('display_order', { ascending: true })
+              : client.from('judge_assignments').select('*').order('display_order', { ascending: true }))
+          : await restSelect('judge_assignments', `select=*&order=display_order.asc${eventId ? `&event_id=eq.${encodeURIComponent(eventId)}` : ''}`);
+        if (!error && Array.isArray(data)) {
+          if (!eventId) {
+            try { localStorage.setItem(STORAGE_KEYS.JUDGE_ASSIGNMENTS, JSON.stringify(data)); } catch (_) {}
+          }
+          return data;
+        }
+      } catch (err) {
+        console.warn('[getJudgeAssignments]', err?.message || err);
+      }
+    }
+    const list = Array.isArray(localAll) ? localAll : [];
+    return eventId ? list.filter((a) => a.event_id === eventId) : list;
+  },
+
+  async updateJudgeAssignmentWeight(assignmentOrTokenId, weight, instructions = null) {
+    const numWeight = Math.round(Math.max(0.1, Math.min(100, Number(weight) || 1)) * 100) / 100;
+    const nowIso = new Date().toISOString();
+
+    if (!this.isOfflineTestMode() && this.isLive() && (await this._ensureNormalizedSchemaReady())) {
+      const client = await getSupabaseClient(3500);
+      if (!client) throw new Error('Supabase client unavailable.');
+      const patch = { weight: numWeight, updated_at: nowIso };
+      if (instructions !== null) patch.instructions = sanitizePlainText(instructions, 1000);
+
+      let { data, error } = await client
+        .from('judge_assignments')
+        .update(patch)
+        .or(`id.eq.${assignmentOrTokenId},judge_token_id.eq.${assignmentOrTokenId}`)
+        .select();
+      if (error && !isMissingRelationOrFnError(error)) throw new Error(error.message || 'Failed to update judge weightage.');
+      await client.from('judge_tokens').update({ weight: numWeight, updated_at: nowIso }).eq('id', assignmentOrTokenId);
+      return Array.isArray(data) ? data[0] : data;
+    }
+
+    const list = safeParseJson(typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.JUDGE_ASSIGNMENTS) : null, []) || [];
+    const tokens = await this.getJudgeTokens();
+    const updatedTokens = tokens.map((t) => (t.id === assignmentOrTokenId ? { ...t, weight: numWeight, updated_at: nowIso } : t));
+    try { localStorage.setItem(STORAGE_KEYS.JUDGE_TOKENS, JSON.stringify(updatedTokens)); } catch (_) {}
+    let matched = null;
+    const updatedAssigns = list.map((a) => {
+      if (a.id === assignmentOrTokenId || a.judge_token_id === assignmentOrTokenId) {
+        matched = { ...a, weight: numWeight, ...(instructions !== null ? { instructions } : {}), updated_at: nowIso };
+        return matched;
+      }
+      return a;
+    });
+    if (!matched) {
+      const tok = tokens.find((t) => t.id === assignmentOrTokenId);
+      if (tok) {
+        matched = {
+          id: generateUuid(),
+          event_id: tok.fest_id,
+          judge_token_id: tok.id,
+          judge_name: tok.judge_name,
+          judge_email: tok.judge_email || '',
+          weight: numWeight,
+          instructions: instructions || '',
+          status: tok.is_active ? 'active' : 'suspended',
+          updated_at: nowIso,
+        };
+        updatedAssigns.push(matched);
+      }
+    }
+    try { localStorage.setItem(STORAGE_KEYS.JUDGE_ASSIGNMENTS, JSON.stringify(updatedAssigns)); } catch (_) {}
+    return matched;
+  },
+
+  async loadJudgeWorkspace(rawToken, { touchActivity = true } = {}) {
+    const cleanToken = sanitizePlainText(rawToken || '', 64).toUpperCase().replace(/\s+/g, '-');
+    if (!cleanToken) throw new Error('Access token is required.');
+
+    if (!this.isOfflineTestMode() && this.isLive() && (await this._ensureNormalizedSchemaReady())) {
+      const client = await getSupabaseClient(3000);
+      const { data, error } = client
+        ? await client.rpc('rpc_judge_load_workspace', { p_token: cleanToken })
+        : await restRpc('rpc_judge_load_workspace', { p_token: cleanToken });
+
+      if (!error && data && data.tokenRecord) {
+        this._judgeCloudSyncState = 'ready';
+        return data;
+      }
+      if (error && !isMissingRelationOrFnError(error)) {
+        throw new Error(error.message || 'Invalid or revoked judge token.');
+      }
+    }
+
+    // Fallback (only when running legacy schema / offline test mode)
+    const legacy = await this.verifyJudgeToken(cleanToken, { touchActivity });
+    const eventId = legacy.fest.id;
+    const cfg = (await this.getProgrammeScoringConfig(eventId)) || {
+      event_id: eventId,
+      competition_mode: legacy.fest.participation_type === 'team' ? 'team' : 'individual',
+      category_type: legacy.fest.category || 'General',
+      allow_decimals: true,
+      aggregation_method: 'average',
+      tie_breaker_rules: ['highest_total', 'primary_criterion', 'secondary_criterion', 'lowest_penalty', 'shared_rank'],
+      max_total_marks: 100,
+    };
+    let criteria = await this.getScoringCriteria(eventId);
+    if (criteria.length === 0) {
+      const preset = SCORING_RUBRIC_PRESETS[inferRubricPresetForEvent(legacy.fest)] || SCORING_RUBRIC_PRESETS.standard;
+      criteria = preset.criteria.map((c, idx) => ({
+        id: `preset_${preset.key}_${idx + 1}`,
+        event_id: eventId,
+        title: c.label,
+        description: c.description,
+        max_marks: c.max,
+        display_order: idx + 1,
+        is_tie_breaker: idx < 2,
+        tie_breaker_priority: idx + 1,
+        is_active: true,
+      }));
+    }
+
+    const [regs, assignments, students, groups, leaders, evals, approvals] = await Promise.all([
+      this.getRegistrations(),
+      this.getTeamAssignments ? this.getTeamAssignments() : [],
+      this.getTeamStudents ? this.getTeamStudents() : [],
+      this.getTeamGroups ? this.getTeamGroups() : [],
+      this.getTeamLeaders ? this.getTeamLeaders() : [],
+      this.getAllEvaluations({ eventId }),
+      this.getResultApprovals(),
+    ]);
+
+    const leaderMap = new Map((leaders || []).map((l) => [l.id, l]));
+    const studentMap = new Map((students || []).map((s) => [s.id, s]));
+    const competitors = [];
+    const seenKeys = new Set();
+    const pushComp = (c) => {
+      if (!c?.participant_name || seenKeys.has(c.subject_key)) return;
+      seenKeys.add(c.subject_key);
+      competitors.push(c);
+    };
+
+    (regs || []).filter((r) => r.event_id === eventId && !r.is_restricted).forEach((r) => {
+      pushComp({
+        subject_key: `reg:${r.id}`,
+        subject_type: r.team_name || cfg.competition_mode === 'team' ? 'team' : 'individual',
+        registration_id: r.id,
+        team_student_id: null,
+        team_group_id: null,
+        participant_name: r.team_name || r.leader_name,
+        team_or_institution: r.college_name || '',
+        chest_number: r.ticket_code || '',
+      });
+    });
+    (groups || []).filter((g) => g.event_id === eventId).forEach((g) => {
+      const leader = leaderMap.get(g.team_leader_id);
+      pushComp({
+        subject_key: `grp:${g.id}`,
+        subject_type: 'team',
+        registration_id: null,
+        team_student_id: null,
+        team_group_id: g.id,
+        participant_name: g.team_name,
+        team_or_institution: leader?.institution_name || leader?.team_name || '',
+        chest_number: 'TEAM',
+      });
+    });
+    (assignments || []).filter((a) => a.event_id === eventId).forEach((a) => {
+      const leader = leaderMap.get(a.team_leader_id);
+      (Array.isArray(a.student_ids) ? a.student_ids : []).forEach((sid) => {
+        const stu = studentMap.get(sid);
+        if (stu?.student_name) {
+          pushComp({
+            subject_key: `stu:${stu.id}`,
+            subject_type: cfg.competition_mode === 'team' ? 'team' : 'individual',
+            registration_id: a.registration_id || null,
+            team_student_id: stu.id,
+            team_group_id: null,
+            participant_name: stu.student_name,
+            team_or_institution: leader?.institution_name || leader?.team_name || '',
+            chest_number: stu.chest_number || stu.student_code || '',
+          });
+        }
+      });
+    });
+
+    const myEvals = (evals || []).filter((ev) => ev.judge_token_id === legacy.tokenRecord.id);
+    const approval = (approvals || []).find((ap) => ap.event_id === eventId) || null;
+    const assigns = await this.getJudgeAssignments(eventId);
+    const myAssign = assigns.find((a) => a.judge_token_id === legacy.tokenRecord.id) || {
+      id: legacy.tokenRecord.id,
+      event_id: eventId,
+      judge_token_id: legacy.tokenRecord.id,
+      judge_name: legacy.tokenRecord.judge_name,
+      weight: legacy.tokenRecord.weight || 1,
+      instructions: legacy.tokenRecord.instructions || '',
+      status: legacy.tokenRecord.is_active ? 'active' : 'suspended',
+    };
+
+    return {
+      tokenRecord: legacy.tokenRecord,
+      assignment: myAssign,
+      programme: legacy.fest,
+      config: cfg,
+      approval,
+      criteria,
+      competitors,
+      evaluations: myEvals,
+      legacyEntry: legacy.entry,
+      _offlineOrLegacy: true,
+    };
+  },
+
+  async saveJudgeEvaluation(rawToken, evalPayload) {
+    const cleanToken = sanitizePlainText(rawToken || '', 64).toUpperCase().replace(/\s+/g, '-');
+    const action = evalPayload?.action === 'submit' ? 'submit' : 'draft';
+    const marksInput = Array.isArray(evalPayload?.marks) ? evalPayload.marks : [];
+
+    if (!cleanToken) throw new Error('Judge authentication token is missing.');
+    if (!evalPayload?.event_id || !evalPayload?.subject_key || !evalPayload?.participant_name) {
+      throw new Error('Missing programme or participant identity for evaluation.');
+    }
+
+    if (!this.isOfflineTestMode() && this.isLive()) {
+      const client = await getSupabaseClient(3500);
+      const rpcParams = {
+        p_token: cleanToken,
+        p_event_id: evalPayload.event_id,
+        p_subject_key: String(evalPayload.subject_key),
+        p_subject_type: evalPayload.subject_type === 'team' ? 'team' : 'individual',
+        p_participant_name: sanitizePlainText(evalPayload.participant_name, 200),
+        p_team_or_institution: sanitizePlainText(evalPayload.team_or_institution || '', 200),
+        p_chest_number: sanitizePlainText(evalPayload.chest_number || '', 60),
+        p_entry_status: ['scored', 'absent', 'dq'].includes(evalPayload.entry_status) ? evalPayload.entry_status : 'scored',
+        p_marks: marksInput,
+        p_penalty_marks: Number(evalPayload.penalty_marks || 0),
+        p_penalty_reason: sanitizePlainText(evalPayload.penalty_reason || '', 300),
+        p_remarks: sanitizePlainText(evalPayload.remarks || '', 1500),
+        p_action: action,
+        p_expected_version: evalPayload.expected_version ?? null,
+        p_client_submission_id: sanitizePlainText(evalPayload.client_submission_id || '', 100),
+        p_registration_id: isUuid(evalPayload.registration_id) ? evalPayload.registration_id : null,
+        p_team_student_id: isUuid(evalPayload.team_student_id) ? evalPayload.team_student_id : null,
+        p_team_group_id: isUuid(evalPayload.team_group_id) ? evalPayload.team_group_id : null,
+      };
+      const { data, error } = client
+        ? await client.rpc('rpc_judge_upsert_evaluation', rpcParams)
+        : await restRpc('rpc_judge_upsert_evaluation', rpcParams);
+
+      if (error) {
+        if (isMissingRelationOrFnError(error)) throw this._buildMigrationError(error.message);
+        throw new Error(error.message || 'Database rejected evaluation save.');
+      }
+      return data;
+    }
+
+    // Offline / local unit engine (serialized queue prevents parallel read-modify-write races)
+    const runLocalSave = async () => {
+    const cleanEntryStatus = ['scored', 'absent', 'dq'].includes(evalPayload?.entry_status) ? evalPayload.entry_status : 'scored';
+    const tokens = await this.getJudgeTokens();
+    const tok = tokens.find((t) => String(t.token || '').trim().toUpperCase() === cleanToken && t.is_active !== false);
+    if (!tok) throw new Error('Unauthorized: invalid or revoked judge token.');
+    if (tok.expires_at && Date.parse(tok.expires_at) <= Date.now()) throw new Error('Unauthorized: token expired.');
+    if (tok.fest_id !== evalPayload.event_id) throw new Error('Unauthorized scope: wrong programme.');
+
+    const approvals = await this.getResultApprovals();
+    const ap = approvals.find((a) => a.event_id === evalPayload.event_id);
+    if (ap && (ap.is_locked || ['APPROVED', 'PUBLISHED'].includes(ap.status))) {
+      throw new Error('Results for this programme are approved/locked and cannot be edited.');
+    }
+
+    const cfg = (await this.getProgrammeScoringConfig(evalPayload.event_id)) || { allow_decimals: true, max_total_marks: 100 };
+    const criteria = await this.getScoringCriteria(evalPayload.event_id);
+    const valRes = validateCriteriaMarks(marksInput, criteria, {
+      allowDecimals: cfg.allow_decimals !== false,
+      penaltyMarks: Number(evalPayload.penalty_marks || 0),
+    });
+    if (cleanEntryStatus === 'scored' && valRes.errors.length > 0) {
+      throw new Error(valRes.errors[0]);
+    }
+
+    const all = safeParseJson(localStorage.getItem(STORAGE_KEYS.EVALUATIONS), []) || [];
+    const existingIdx = all.findIndex(
+      (e) => e.event_id === evalPayload.event_id && e.judge_token_id === tok.id && e.subject_key === evalPayload.subject_key
+    );
+    const existing = existingIdx >= 0 ? all[existingIdx] : null;
+    if (existing) {
+      if (evalPayload.client_submission_id && existing.client_submission_id === evalPayload.client_submission_id && existing.workflow_status === 'SUBMITTED') {
+        return { ...existing, idempotentDuplicate: true };
+      }
+      if (['SUBMITTED', 'APPROVED', 'PUBLISHED'].includes(existing.workflow_status)) {
+        throw new Error('Evaluation already submitted and locked. Ask an administrator to reopen it for corrections.');
+      }
+      if (evalPayload.expected_version != null && existing.version !== evalPayload.expected_version) {
+        throw new Error('Evaluation version mismatch. Refresh before saving.');
+      }
+    }
+
+    const nowIso = new Date().toISOString();
+    const nextStatus = action === 'submit' ? 'SUBMITTED' : 'DRAFT';
+    const nextRecord = {
+      id: existing?.id || generateUuid(),
+      event_id: evalPayload.event_id,
+      judge_token_id: tok.id,
+      judge_name: tok.judge_name,
+      subject_type: evalPayload.subject_type === 'team' ? 'team' : 'individual',
+      registration_id: evalPayload.registration_id || null,
+      team_student_id: evalPayload.team_student_id || null,
+      team_group_id: evalPayload.team_group_id || null,
+      subject_key: evalPayload.subject_key,
+      participant_name: sanitizePlainText(evalPayload.participant_name, 200),
+      team_or_institution: sanitizePlainText(evalPayload.team_or_institution || '', 200),
+      chest_number: sanitizePlainText(evalPayload.chest_number || '', 60),
+      entry_status: cleanEntryStatus,
+      workflow_status: nextStatus,
+      raw_total_marks: cleanEntryStatus === 'scored' ? valRes.rawTotal : 0,
+      penalty_marks: cleanEntryStatus === 'scored' ? valRes.penaltyMarks : 0,
+      final_total_marks: cleanEntryStatus === 'scored' ? valRes.finalTotal : 0,
+      max_possible_marks: valRes.maxPossible || cfg.max_total_marks || 100,
+      remarks: sanitizePlainText(evalPayload.remarks || '', 1500),
+      penalty_reason: sanitizePlainText(evalPayload.penalty_reason || '', 300),
+      version: (existing?.version || 0) + 1,
+      client_submission_id: evalPayload.client_submission_id || '',
+      marks: marksInput.map((m, idx) => ({
+        criterion_id: m.criterion_id || null,
+        criterion_title: m.criterion_title || `Criterion ${idx + 1}`,
+        criterion_order: m.criterion_order || idx + 1,
+        max_marks: Number(m.max_marks || 100),
+        marks_awarded: cleanEntryStatus === 'scored' ? Number(m.marks_awarded || 0) : 0,
+      })),
+      draft_saved_at: nextStatus === 'DRAFT' ? nowIso : existing?.draft_saved_at || null,
+      submitted_at: nextStatus === 'SUBMITTED' ? nowIso : existing?.submitted_at || null,
+      created_at: existing?.created_at || nowIso,
+      updated_at: nowIso,
+    };
+
+    if (existingIdx >= 0) all[existingIdx] = nextRecord;
+    else all.unshift(nextRecord);
+    localStorage.setItem(STORAGE_KEYS.EVALUATIONS, JSON.stringify(all));
+
+    const hist = safeParseJson(localStorage.getItem(STORAGE_KEYS.EVALUATION_HISTORY), []) || [];
+    hist.unshift({
+      id: generateUuid(),
+      evaluation_id: nextRecord.id,
+      event_id: nextRecord.event_id,
+      actor_role: 'judge',
+      actor_name: tok.judge_name,
+      previous_status: existing?.workflow_status || null,
+      new_status: nextStatus,
+      previous_total: existing?.final_total_marks ?? null,
+      new_total: nextRecord.final_total_marks,
+      previous_marks: existing?.marks || [],
+      new_marks: nextRecord.marks,
+      reason: nextStatus === 'SUBMITTED' ? 'Judge submitted final evaluation' : 'Judge saved evaluation draft',
+      created_at: nowIso,
+    });
+    localStorage.setItem(STORAGE_KEYS.EVALUATION_HISTORY, JSON.stringify(hist));
+
+    if (nextStatus === 'SUBMITTED') {
+      await this._localRecalculateEventResults(evalPayload.event_id);
+      const nextAps = (await this.getResultApprovals()).filter((a) => a.event_id !== evalPayload.event_id);
+      const prevAp = approvals.find((a) => a.event_id === evalPayload.event_id);
+      nextAps.unshift({
+        id: prevAp?.id || generateUuid(),
+        event_id: evalPayload.event_id,
+        status: prevAp?.status && prevAp.status !== 'DRAFT' ? prevAp.status : 'SUBMITTED',
+        submitted_by: tok.judge_name,
+        submitted_at: prevAp?.submitted_at || nowIso,
+        is_locked: Boolean(prevAp?.is_locked),
+        updated_at: nowIso,
+      });
+      localStorage.setItem(STORAGE_KEYS.RESULT_APPROVALS, JSON.stringify(nextAps));
+    }
+    return nextRecord;
+    };
+    const prevQ = this._localEvalQueue || Promise.resolve();
+    const nextQ = prevQ.then(runLocalSave, runLocalSave);
+    this._localEvalQueue = nextQ.catch(() => {});
+    return nextQ;
+  },
+
+  async getAllEvaluations({ eventId = null } = {}) {
+    if (!this.isOfflineTestMode() && this.isLive() && (await this._ensureNormalizedSchemaReady())) {
+      try {
+        const client = await getSupabaseClient(3000);
+        const { data, error } = client
+          ? await (eventId
+              ? client.from('evaluations').select('*, marks:evaluation_marks(*)').eq('event_id', eventId).order('updated_at', { ascending: false })
+              : client.from('evaluations').select('*, marks:evaluation_marks(*)').order('updated_at', { ascending: false }))
+          : await restSelect('evaluations', `select=*,marks:evaluation_marks(*)&order=updated_at.desc${eventId ? `&event_id=eq.${encodeURIComponent(eventId)}` : ''}`);
+        if (!error && Array.isArray(data)) {
+          if (!eventId) try { localStorage.setItem(STORAGE_KEYS.EVALUATIONS, JSON.stringify(data)); } catch (_) {}
+          return data;
+        }
+      } catch (err) {
+        console.warn('[getAllEvaluations]', err?.message || err);
+      }
+    }
+    const list = safeParseJson(typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.EVALUATIONS) : null, []) || [];
+    return eventId ? list.filter((e) => e.event_id === eventId) : list;
+  },
+
+  async getEvaluationHistory(evaluationId) {
+    if (!evaluationId) return [];
+    if (!this.isOfflineTestMode() && this.isLive() && (await this._ensureNormalizedSchemaReady())) {
+      const client = await getSupabaseClient(3000);
+      const { data, error } = client
+        ? await client.from('evaluation_history').select('*').eq('evaluation_id', evaluationId).order('created_at', { ascending: false })
+        : await restSelect('evaluation_history', `select=*&evaluation_id=eq.${encodeURIComponent(evaluationId)}&order=created_at.desc`);
+      if (!error && Array.isArray(data)) return data;
+    }
+    const hist = safeParseJson(typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.EVALUATION_HISTORY) : null, []) || [];
+    return hist.filter((h) => h.evaluation_id === evaluationId);
+  },
+
+  async getResultApprovals() {
+    if (!this.isOfflineTestMode() && this.isLive() && (await this._ensureNormalizedSchemaReady())) {
+      try {
+        const client = await getSupabaseClient(3000);
+        const { data, error } = client
+          ? await client.from('result_approvals').select('*').order('updated_at', { ascending: false })
+          : await restSelect('result_approvals', 'select=*&order=updated_at.desc');
+        if (!error && Array.isArray(data)) {
+          try { localStorage.setItem(STORAGE_KEYS.RESULT_APPROVALS, JSON.stringify(data)); } catch (_) {}
+          return data;
+        }
+      } catch (err) {
+        console.warn('[getResultApprovals]', err?.message || err);
+      }
+    }
+    return safeParseJson(typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.RESULT_APPROVALS) : null, []) || [];
+  },
+
+  async adminReopenEvaluation(evaluationId, reason) {
+    const cleanReason = sanitizePlainText(reason || '', 500);
+    if (!cleanReason) throw new Error('Please provide a reason for reopening the evaluation.');
+
+    if (!this.isOfflineTestMode() && this.isLive()) {
+      const client = await getSupabaseClient(3500);
+      const { data, error } = client
+        ? await client.rpc('rpc_admin_reopen_evaluation', { p_evaluation_id: evaluationId, p_reason: cleanReason })
+        : await restRpc('rpc_admin_reopen_evaluation', { p_evaluation_id: evaluationId, p_reason: cleanReason });
+      if (error) {
+        if (isMissingRelationOrFnError(error)) throw this._buildMigrationError(error.message);
+        throw new Error(error.message || 'Failed to reopen evaluation.');
+      }
+      return data;
+    }
+
+    const all = await this.getAllEvaluations();
+    const idx = all.findIndex((e) => e.id === evaluationId);
+    if (idx === -1) throw new Error('Evaluation not found.');
+    const prev = all[idx];
+    const nowIso = new Date().toISOString();
+    const updated = {
+      ...prev,
+      workflow_status: 'REOPENED',
+      reopen_reason: cleanReason,
+      reopened_by: 'Administrator',
+      reopened_at: nowIso,
+      version: (prev.version || 1) + 1,
+      updated_at: nowIso,
+    };
+    all[idx] = updated;
+    localStorage.setItem(STORAGE_KEYS.EVALUATIONS, JSON.stringify(all));
+
+    const aps = (await this.getResultApprovals()).map((a) =>
+      a.event_id === prev.event_id ? { ...a, is_locked: false, status: 'SUBMITTED', reopen_reason: cleanReason, reopened_at: nowIso, updated_at: nowIso } : a
+    );
+    localStorage.setItem(STORAGE_KEYS.RESULT_APPROVALS, JSON.stringify(aps));
+
+    const hist = safeParseJson(localStorage.getItem(STORAGE_KEYS.EVALUATION_HISTORY), []) || [];
+    hist.unshift({
+      id: generateUuid(),
+      evaluation_id: updated.id,
+      event_id: updated.event_id,
+      actor_role: 'admin',
+      actor_name: 'Administrator',
+      previous_status: prev.workflow_status,
+      new_status: 'REOPENED',
+      previous_total: prev.final_total_marks,
+      new_total: updated.final_total_marks,
+      previous_marks: prev.marks || [],
+      new_marks: updated.marks || [],
+      reason: cleanReason,
+      created_at: nowIso,
+    });
+    localStorage.setItem(STORAGE_KEYS.EVALUATION_HISTORY, JSON.stringify(hist));
+    return updated;
+  },
+
+  async adminTransitionProgrammeWorkflow(eventId, action, { notes = '', showMarks = true } = {}) {
+    if (!eventId) throw new Error('Programme ID is required.');
+    const cleanAction = ['approve', 'publish', 'unpublish'].includes(action) ? action : 'approve';
+
+    if (!this.isOfflineTestMode() && this.isLive()) {
+      const client = await getSupabaseClient(4000);
+      const params = { p_event_id: eventId, p_action: cleanAction, p_notes: sanitizePlainText(notes || '', 500), p_show_marks: Boolean(showMarks) };
+      const { data, error } = client
+        ? await client.rpc('rpc_admin_approve_and_publish', params)
+        : await restRpc('rpc_admin_approve_and_publish', params);
+      if (error) {
+        if (isMissingRelationOrFnError(error)) throw this._buildMigrationError(error.message);
+        throw new Error(error.message || 'Database rejected workflow transition.');
+      }
+      return data;
+    }
+
+    const nowIso = new Date().toISOString();
+    const evals = await this.getAllEvaluations();
+    const aps = await this.getResultApprovals();
+    const prevAp = aps.find((a) => a.event_id === eventId);
+
+    if (cleanAction === 'approve') {
+      const submittedCount = evals.filter((e) => e.event_id === eventId && ['SUBMITTED', 'APPROVED', 'PUBLISHED'].includes(e.workflow_status)).length;
+      if (submittedCount === 0) throw new Error('Cannot approve: no submitted evaluations exist for this programme.');
+      await this._localRecalculateEventResults(eventId);
+      const nextEvals = evals.map((e) => (e.event_id === eventId && e.workflow_status === 'SUBMITTED' ? { ...e, workflow_status: 'APPROVED', approved_at: nowIso } : e));
+      localStorage.setItem(STORAGE_KEYS.EVALUATIONS, JSON.stringify(nextEvals));
+      const apObj = { ...(prevAp || { id: generateUuid(), event_id: eventId }), status: 'APPROVED', approved_by: 'Administrator', approved_at: nowIso, approval_notes: notes, is_locked: true, updated_at: nowIso };
+      localStorage.setItem(STORAGE_KEYS.RESULT_APPROVALS, JSON.stringify([apObj, ...aps.filter((a) => a.event_id !== eventId)]));
+      return apObj;
+    }
+
+    if (cleanAction === 'publish') {
+      if (!prevAp || !['APPROVED', 'PUBLISHED'].includes(prevAp.status)) {
+        throw new Error('Results must be APPROVED before publication.');
+      }
+      const calcs = await this._localRecalculateEventResults(eventId);
+      const evts = await this.getEvents();
+      const evt = evts.find((e) => e.id === eventId) || {};
+      const nextEvals = evals.map((e) => (e.event_id === eventId && e.workflow_status === 'APPROVED' ? { ...e, workflow_status: 'PUBLISHED', published_at: nowIso } : e));
+      localStorage.setItem(STORAGE_KEYS.EVALUATIONS, JSON.stringify(nextEvals));
+      const apObj = { ...prevAp, status: 'PUBLISHED', published_by: 'Administrator', published_at: nowIso, is_locked: true, updated_at: nowIso };
+      localStorage.setItem(STORAGE_KEYS.RESULT_APPROVALS, JSON.stringify([apObj, ...aps.filter((a) => a.event_id !== eventId)]));
+
+      const allPub = (safeParseJson(localStorage.getItem(STORAGE_KEYS.PUBLISHED_RESULTS), []) || []).filter((p) => p.event_id !== eventId);
+      const newPub = calcs
+        .filter((c) => c.entry_status === 'scored' && c.rank != null)
+        .map((c) => ({
+          id: generateUuid(),
+          event_id: eventId,
+          event_title: evt.title || 'Programme',
+          event_code: evt.code || '',
+          category: evt.category || 'General',
+          subject_key: c.subject_key,
+          subject_type: c.subject_type,
+          participant_name: c.participant_name,
+          team_or_institution: c.team_or_institution,
+          chest_number: c.chest_number,
+          position: c.position,
+          rank: c.rank,
+          final_marks: showMarks ? c.average_marks : null,
+          max_marks: c.max_possible_marks,
+          percentage: showMarks ? c.percentage : null,
+          winning_margin: showMarks ? c.winning_margin : null,
+          show_marks_publicly: Boolean(showMarks),
+          is_published: true,
+          published_at: nowIso,
+        }));
+      localStorage.setItem(STORAGE_KEYS.PUBLISHED_RESULTS, JSON.stringify([...allPub, ...newPub]));
+
+      const winnersArr = calcs.filter((c) => [1, 2, 3].includes(c.position)).map((c) => ({
+        position: c.position,
+        winner_name: c.participant_name,
+        college_name: c.team_or_institution || 'Contender',
+      }));
+      if (winnersArr.length > 0) await this.saveWinners(eventId, winnersArr, true);
+      return apObj;
+    }
+
+    const apObj = { ...(prevAp || { id: generateUuid(), event_id: eventId }), status: 'APPROVED', published_at: null, is_locked: true, updated_at: nowIso };
+    localStorage.setItem(STORAGE_KEYS.RESULT_APPROVALS, JSON.stringify([apObj, ...aps.filter((a) => a.event_id !== eventId)]));
+    const allPub = (safeParseJson(localStorage.getItem(STORAGE_KEYS.PUBLISHED_RESULTS), []) || []).map((p) => (p.event_id === eventId ? { ...p, is_published: false } : p));
+    localStorage.setItem(STORAGE_KEYS.PUBLISHED_RESULTS, JSON.stringify(allPub));
+    return apObj;
+  },
+
+  async _localRecalculateEventResults(eventId) {
+    const [evals, cfg, criteria, assigns, tokens] = await Promise.all([
+      this.getAllEvaluations({ eventId }),
+      this.getProgrammeScoringConfig(eventId),
+      this.getScoringCriteria(eventId),
+      this.getJudgeAssignments(eventId),
+      this.getJudgeTokens(),
+    ]);
+    const weightMap = new Map();
+    (tokens || []).forEach((t) => weightMap.set(t.id, Number(t.weight || 1)));
+    (assigns || []).forEach((a) => {
+      if (a.judge_token_id) weightMap.set(a.judge_token_id, Number(a.weight || 1));
+      weightMap.set(a.judge_name, Number(a.weight || 1));
+    });
+    const activeEvals = (evals || []).filter((e) => ['SUBMITTED', 'APPROVED', 'PUBLISHED'].includes(e.workflow_status));
+    const grouped = new Map();
+    activeEvals.forEach((ev) => {
+      if (!grouped.has(ev.subject_key)) {
+        grouped.set(ev.subject_key, {
+          subject_key: ev.subject_key,
+          subject_type: ev.subject_type,
+          participant_name: ev.participant_name,
+          team_or_institution: ev.team_or_institution,
+          chest_number: ev.chest_number,
+          evaluations: [],
+        });
+      }
+      grouped.get(ev.subject_key).evaluations.push(ev);
+    });
+    const subjects = Array.from(grouped.values()).map((g) => {
+      const agg = computeAggregatedMarks(g.evaluations, cfg || {}, weightMap, criteria || []);
+      return { ...g, ...agg, event_id: eventId };
+    });
+    const ranked = rankSubjectsDeterministically(subjects, cfg || {}, criteria || []);
+    const existingAll = (safeParseJson(localStorage.getItem(STORAGE_KEYS.RESULT_CALCULATIONS), []) || []).filter((r) => r.event_id !== eventId);
+    const savedRows = ranked.map((r) => ({ id: generateUuid(), ...r, calculated_at: new Date().toISOString() }));
+    localStorage.setItem(STORAGE_KEYS.RESULT_CALCULATIONS, JSON.stringify([...existingAll, ...savedRows]));
+    return savedRows;
+  },
+
+  async getPublishedResultsPublic({ eventId = null, category = null } = {}) {
+    if (!this.isOfflineTestMode() && this.isLive() && (await this._ensureNormalizedSchemaReady())) {
+      try {
+        const client = supabase || null;
+        const { data, error } = client
+          ? await client.rpc('rpc_public_get_published_results', { p_event_id: eventId || null, p_category: category || null })
+          : await restRpc('rpc_public_get_published_results', { p_event_id: eventId || null, p_category: category || null });
+        if (!error && Array.isArray(data)) return data;
+      } catch (err) {
+        console.warn('[getPublishedResultsPublic]', err?.message || err);
+      }
+    }
+    const all = safeParseJson(typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.PUBLISHED_RESULTS) : null, []) || [];
+    return all.filter((r) => r && r.is_published === true && (!eventId || r.event_id === eventId) && (!category || String(r.category).toLowerCase() === String(category).toLowerCase()));
+  },
+
+  async getAuthorizedLeaderResults(token) {
+    if (!token) return [];
+    if (!this.isOfflineTestMode() && this.isLive() && (await this._ensureNormalizedSchemaReady())) {
+      const client = supabase || null;
+      const { data, error } = client
+        ? await client.rpc('rpc_leader_get_authorized_results', { p_token: token })
+        : await restRpc('rpc_leader_get_authorized_results', { p_token: token });
+      if (!error && Array.isArray(data)) return data;
+    }
+    const [leaders, students, pub] = await Promise.all([
+      this.getTeamLeaders(),
+      this.getTeamStudents(),
+      this.getPublishedResultsPublic(),
+    ]);
+    const leader = (leaders || []).find((l) => String(l.token || '').trim().toUpperCase() === String(token).trim().toUpperCase());
+    if (!leader) return [];
+    const myStudents = (students || []).filter((s) => s.team_leader_id === leader.id);
+    const names = new Set(myStudents.map((s) => String(s.student_name || '').toLowerCase()));
+    const codes = new Set(myStudents.flatMap((s) => [s.chest_number, s.student_code].filter(Boolean).map((x) => String(x).toLowerCase())));
+    return pub.filter(
+      (r) =>
+        String(r.team_or_institution || '').toLowerCase() === String(leader.institution_name || '').toLowerCase() ||
+        names.has(String(r.participant_name || '').toLowerCase()) ||
+        codes.has(String(r.chest_number || '').toLowerCase())
+    );
+  },
+
+  async getParticipantPublishedResults(ticketOrCode) {
+    if (!ticketOrCode) return [];
+    const primaryQuery = Array.isArray(ticketOrCode) ? (ticketOrCode.find(Boolean) || '') : String(ticketOrCode);
+    if (!this.isOfflineTestMode() && this.isLive() && (await this._ensureNormalizedSchemaReady())) {
+      try {
+        const client = supabase || null;
+        const { data, error } = client
+          ? await client.rpc('rpc_participant_get_results', { p_ticket_or_code: primaryQuery })
+          : await restRpc('rpc_participant_get_results', { p_ticket_or_code: primaryQuery });
+        if (!error && Array.isArray(data)) return data;
+      } catch (_) {}
+    }
+    const queries = (Array.isArray(ticketOrCode) ? ticketOrCode : [ticketOrCode])
+      .map((x) => String(x || '').trim().toLowerCase())
+      .filter(Boolean);
+    const pub = await this.getPublishedResultsPublic();
+    return pub.filter((r) => queries.some((q) =>
+      String(r.chest_number || '').toLowerCase() === q ||
+      String(r.participant_name || '').toLowerCase() === q ||
+      String(r.subject_key || '').toLowerCase() === `reg:${q}`
+    ));
   },
 };
 
@@ -4773,4 +5705,391 @@ export function buildStageRollCallRows(eventId, {
 
   rows.sort((a, b) => String(a.chestNumber || a.code).localeCompare(String(b.chestNumber || b.code)));
   return { event: evt, stageStatus, rows };
+}
+
+// ------------------------------------------------------------------------------
+// 5. DETERMINISTIC EVALUATION VALIDATION, WEIGHTED AGGREGATION & ANALYTICS ENGINE
+// ------------------------------------------------------------------------------
+
+export function validateCriteriaMarks(marks = [], criteria = [], { allowDecimals = true, penaltyMarks = 0 } = {}) {
+  const errors = [];
+  const critById = new Map((Array.isArray(criteria) ? criteria : []).map((c) => [String(c.id), c]));
+  const critByTitle = new Map((Array.isArray(criteria) ? criteria : []).map((c) => [String(c.title || '').trim().toLowerCase(), c]));
+
+  let rawTotal = 0;
+  let maxPossible = 0;
+  const normalizedMarks = [];
+
+  (Array.isArray(marks) ? marks : []).forEach((m, idx) => {
+    const matched =
+      (m?.criterion_id && critById.get(String(m.criterion_id))) ||
+      (m?.criterion_title && critByTitle.get(String(m.criterion_title).trim().toLowerCase())) ||
+      null;
+    const title = matched?.title || m?.criterion_title || `Criterion ${idx + 1}`;
+    const max = Number(matched?.max_marks ?? m?.max_marks ?? 100);
+    const awarded = Number(m?.marks_awarded);
+
+    if (!Number.isFinite(awarded)) {
+      errors.push(`Invalid mark for "${title}": must be a valid number.`);
+      return;
+    }
+    if (awarded < 0 || awarded > max) {
+      errors.push(`Mark ${awarded} for "${title}" exceeds allowed range (0 to ${max}).`);
+      return;
+    }
+    if (!allowDecimals && Math.floor(awarded) !== awarded) {
+      errors.push(`Decimal marks are disabled for this programme ("${title}": ${awarded}).`);
+      return;
+    }
+
+    const cleanVal = Math.round(awarded * 100) / 100;
+    rawTotal += cleanVal;
+    maxPossible += max;
+    normalizedMarks.push({
+      criterion_id: matched?.id || m?.criterion_id || null,
+      criterion_title: title,
+      criterion_order: matched?.display_order || m?.criterion_order || idx + 1,
+      max_marks: max,
+      marks_awarded: cleanVal,
+    });
+  });
+
+  if (maxPossible <= 0 && Array.isArray(criteria) && criteria.length > 0) {
+    maxPossible = criteria.reduce((sum, c) => sum + (Number(c.max_marks) || 0), 0);
+  }
+  const cleanRaw = Math.round(rawTotal * 100) / 100;
+  const cleanPenalty = Math.max(0, Math.round((Number(penaltyMarks) || 0) * 100) / 100);
+  const finalTotal = Math.max(0, Math.round((cleanRaw - cleanPenalty) * 100) / 100);
+  const remainingMarks = Math.max(0, Math.round((maxPossible - cleanRaw) * 100) / 100);
+
+  return {
+    valid: errors.length === 0,
+    errors,
+    rawTotal: cleanRaw,
+    penaltyMarks: cleanPenalty,
+    finalTotal,
+    maxPossible,
+    remainingMarks,
+    marks: normalizedMarks,
+  };
+}
+
+export function computeAggregatedMarks(judgeEvaluations = [], config = {}, judgeWeightsMap = new Map(), criteria = []) {
+  const list = Array.isArray(judgeEvaluations) ? judgeEvaluations : [];
+  const hasDq = list.some((e) => e.entry_status === 'dq');
+  const allAbsent = list.length > 0 && list.every((e) => e.entry_status === 'absent');
+  const entry_status = hasDq ? 'dq' : allAbsent ? 'absent' : 'scored';
+  const valid = entry_status === 'scored' ? list.filter((e) => e.entry_status === 'scored' && Number.isFinite(Number(e.final_total_marks))) : [];
+
+  const method = config?.aggregation_method || 'average';
+  const baseMax = Number(valid[0]?.max_possible_marks || config?.max_total_marks || 100);
+  const breakdown = list.map((e) => {
+    const w = judgeWeightsMap.get(e.judge_token_id) ?? judgeWeightsMap.get(e.judge_name) ?? Number(e.weight || 1);
+    return {
+      evaluation_id: e.id,
+      judge_name: e.judge_name,
+      weight: Math.round(w * 100) / 100,
+      entry_status: e.entry_status,
+      workflow_status: e.workflow_status,
+      raw_total_marks: Number(e.raw_total_marks || 0),
+      penalty_marks: Number(e.penalty_marks || 0),
+      final_total_marks: Number(e.final_total_marks || 0),
+      remarks: e.remarks || '',
+      criteria_marks: e.marks || [],
+    };
+  });
+
+  if (valid.length === 0 || entry_status !== 'scored') {
+    return {
+      entry_status,
+      judge_count: valid.length,
+      total_weighted_marks: 0,
+      average_marks: 0,
+      max_possible_marks: baseMax,
+      percentage: 0,
+      avg_primary_criterion: 0,
+      avg_secondary_criterion: 0,
+      total_penalties: 0,
+      min_score: null,
+      max_score: null,
+      spread: 0,
+      judge_breakdown: breakdown,
+    };
+  }
+
+  const scores = valid.map((e) => Number(e.final_total_marks));
+  const weights = valid.map((e) => judgeWeightsMap.get(e.judge_token_id) ?? judgeWeightsMap.get(e.judge_name) ?? Number(e.weight || 1));
+  const sum = scores.reduce((a, b) => a + b, 0);
+  const weightSum = weights.reduce((a, b) => a + b, 0);
+
+  let computed = sum / valid.length;
+  let effectiveMax = baseMax;
+  if (method === 'sum') {
+    computed = sum;
+    effectiveMax = baseMax * valid.length;
+  } else if (method === 'weighted_average' && weightSum > 0) {
+    computed = valid.reduce((acc, e, i) => acc + Number(e.final_total_marks) * weights[i], 0) / weightSum;
+  } else if (method === 'median') {
+    const sorted = [...scores].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    computed = sorted.length % 2 === 0 ? (sorted[mid - 1] + sorted[mid]) / 2 : sorted[mid];
+  } else if (method === 'drop_high_low' && scores.length >= 3) {
+    const sorted = [...scores].sort((a, b) => a - b).slice(1, -1);
+    computed = sorted.reduce((a, b) => a + b, 0) / sorted.length;
+  }
+
+  const average_marks = Math.round(computed * 100) / 100;
+  const percentage = effectiveMax > 0 ? Math.min(100, Math.round((average_marks / effectiveMax) * 10000) / 100) : 0;
+  const min_score = Math.min(...scores);
+  const max_score = Math.max(...scores);
+  const spread = Math.round((max_score - min_score) * 100) / 100;
+
+  const critList = Array.isArray(criteria) ? criteria : [];
+  const tieCrit1 = critList.find((c) => c.is_tie_breaker && Number(c.tie_breaker_priority) === 1) || critList[0] || null;
+  const tieCrit2 = critList.find((c) => c.is_tie_breaker && Number(c.tie_breaker_priority) === 2) || critList[1] || null;
+
+  const avgCritAt = (slotIdx, targetCrit = null) => {
+    const vals = valid.map((e) => {
+      const mList = [...(Array.isArray(e.marks) ? e.marks : [])].sort((a, b) => (a.criterion_order || 1) - (b.criterion_order || 1));
+      if (targetCrit) {
+        const hit = mList.find((m) =>
+          (targetCrit.id && String(m.criterion_id || '') === String(targetCrit.id)) ||
+          (targetCrit.title && String(m.criterion_title || '').trim().toLowerCase() === String(targetCrit.title).trim().toLowerCase())
+        );
+        if (hit) return Number(hit.marks_awarded || 0);
+      }
+      return Number(mList[slotIdx]?.marks_awarded || 0);
+    });
+    return Math.round((vals.reduce((a, b) => a + b, 0) / valid.length) * 100) / 100;
+  };
+
+  return {
+    entry_status,
+    judge_count: valid.length,
+    total_weighted_marks: Math.round(sum * 100) / 100,
+    average_marks,
+    max_possible_marks: effectiveMax,
+    percentage,
+    avg_primary_criterion: avgCritAt(0, tieCrit1),
+    avg_secondary_criterion: avgCritAt(1, tieCrit2),
+    total_penalties: Math.round(valid.reduce((a, e) => a + Number(e.penalty_marks || 0), 0) * 100) / 100,
+    min_score,
+    max_score,
+    spread,
+    judge_breakdown: breakdown,
+  };
+}
+
+export function rankSubjectsDeterministically(subjects = [], config = {}) {
+  const tieRules = Array.isArray(config?.tie_breaker_rules) && config.tie_breaker_rules.length > 0
+    ? config.tie_breaker_rules
+    : ['highest_total', 'primary_criterion', 'secondary_criterion', 'lowest_penalty', 'shared_rank'];
+
+  const active = (subjects || []).filter((s) => s.entry_status === 'scored' && s.judge_count > 0);
+  const inactive = (subjects || []).filter((s) => s.entry_status !== 'scored' || s.judge_count === 0);
+
+  const metricForRule = (row, rule) => {
+    if (rule === 'highest_total') return Number(row.average_marks || 0);
+    if (rule === 'primary_criterion') return Number(row.avg_primary_criterion || 0);
+    if (rule === 'secondary_criterion') return Number(row.avg_secondary_criterion || 0);
+    if (rule === 'lowest_penalty') return -Number(row.total_penalties || 0);
+    return 0;
+  };
+  const activeTieKeys = tieRules.filter((r) => ['highest_total', 'primary_criterion', 'secondary_criterion', 'lowest_penalty'].includes(r));
+
+  active.sort((a, b) => {
+    for (const rule of activeTieKeys) {
+      const diff = metricForRule(b, rule) - metricForRule(a, rule);
+      if (Math.abs(diff) > 0.0001) return diff;
+    }
+    return String(a.participant_name || '').localeCompare(String(b.participant_name || ''));
+  });
+
+  const sigOf = (row) => activeTieKeys.map((r) => metricForRule(row, r).toFixed(2)).join('|');
+  const sigCounts = new Map();
+  active.forEach((r) => sigCounts.set(sigOf(r), (sigCounts.get(sigOf(r)) || 0) + 1));
+
+  let prevSig = null;
+  let currentRank = 0;
+  const total_participants = active.length;
+
+  const rankedActive = active.map((row, idx) => {
+    const sig = sigOf(row);
+    if (prevSig === null || sig !== prevSig) {
+      currentRank = idx + 1;
+      prevSig = sig;
+    }
+    const nextLower = active.find((other) => other.average_marks < row.average_marks);
+    const winning_margin = nextLower ? Math.round((row.average_marks - nextLower.average_marks) * 100) / 100 : 0;
+    return {
+      ...row,
+      rank: currentRank,
+      position: currentRank,
+      is_tied: (sigCounts.get(sig) || 0) > 1,
+      winning_margin,
+      total_participants,
+      tie_breaker_trace: {
+        aggregation_method: config?.aggregation_method || 'average',
+        tie_breaker_rules: tieRules,
+        avg_primary_criterion: row.avg_primary_criterion,
+        avg_secondary_criterion: row.avg_secondary_criterion,
+        total_penalties: row.total_penalties,
+      },
+    };
+  });
+
+  const unranked = inactive.map((row) => ({
+    ...row,
+    rank: null,
+    position: null,
+    is_tied: false,
+    winning_margin: 0,
+    total_participants,
+    tie_breaker_trace: {},
+  }));
+
+  return [...rankedActive, ...unranked];
+}
+
+export function computeScoringAnalytics({
+  events = [],
+  registrations = [],
+  teamAssignments = [],
+  evaluations = [],
+  judgeTokens = [],
+  judgeAssignments = [],
+  approvals = [],
+} = {}) {
+  const evalsList = Array.isArray(evaluations) ? evaluations : [];
+  const tokensList = Array.isArray(judgeTokens) ? judgeTokens : [];
+  const assignsList = Array.isArray(judgeAssignments) ? judgeAssignments : [];
+  const approvalsMap = new Map((Array.isArray(approvals) ? approvals : []).map((a) => [a.event_id, a]));
+
+  const distBuckets = { '90-100': 0, '80-89': 0, '70-79': 0, '60-69': 0, '50-59': 0, '<50': 0 };
+  const byCategoryMap = new Map();
+  const byJudgeMap = new Map();
+
+  const byProgramme = (Array.isArray(events) ? events : []).map((evt) => {
+    const evEvals = evalsList.filter((e) => e.event_id === evt.id);
+    const drafts = evEvals.filter((e) => ['DRAFT', 'REOPENED'].includes(e.workflow_status)).length;
+    const submitted = evEvals.filter((e) => ['SUBMITTED', 'APPROVED', 'PUBLISHED'].includes(e.workflow_status)).length;
+    const scoredVals = evEvals
+      .filter((e) => e.entry_status === 'scored' && ['SUBMITTED', 'APPROVED', 'PUBLISHED'].includes(e.workflow_status))
+      .map((e) => Number(e.final_total_marks || 0));
+
+    const regCount = (registrations || []).filter((r) => r.event_id === evt.id && !r.is_restricted).length;
+    const assignedStuIds = new Set();
+    (teamAssignments || []).filter((a) => a.event_id === evt.id).forEach((a) => {
+      (a.student_ids || []).forEach((id) => assignedStuIds.add(id));
+    });
+    const contenderCount = Math.max(regCount + assignedStuIds.size, new Set(evEvals.map((e) => e.subject_key)).size);
+
+    const progTokens = tokensList.filter((t) => t.fest_id === evt.id && t.is_active !== false);
+    const judgeCount = Math.max(progTokens.length, assignsList.filter((a) => a.event_id === evt.id).length);
+    const expectedEvals = contenderCount * Math.max(1, judgeCount);
+    const completionPct = expectedEvals > 0 ? Math.min(100, Math.round((submitted / expectedEvals) * 100)) : 0;
+
+    const avgScore = scoredVals.length > 0 ? Math.round((scoredVals.reduce((a, b) => a + b, 0) / scoredVals.length) * 100) / 100 : null;
+    const highScore = scoredVals.length > 0 ? Math.max(...scoredVals) : null;
+    const lowScore = scoredVals.length > 0 ? Math.min(...scoredVals) : null;
+    const ap = approvalsMap.get(evt.id);
+    const workflowStatus = ap?.status || (submitted > 0 ? 'SUBMITTED' : drafts > 0 ? 'DRAFT' : 'PENDING');
+
+    const cat = evt.category || 'General';
+    if (!byCategoryMap.has(cat)) {
+      byCategoryMap.set(cat, { category: cat, programmeCount: 0, evaluationCount: 0, submittedCount: 0, expectedCount: 0, scores: [] });
+    }
+    const cb = byCategoryMap.get(cat);
+    cb.programmeCount++;
+    cb.evaluationCount += evEvals.length;
+    cb.submittedCount += submitted;
+    cb.expectedCount += expectedEvals;
+    cb.scores.push(...scoredVals);
+
+    return {
+      eventId: evt.id,
+      title: evt.title,
+      category: cat,
+      contenderCount,
+      judgeCount,
+      draftCount: drafts,
+      submittedCount: submitted,
+      expectedEvals,
+      pendingCount: Math.max(0, expectedEvals - submitted),
+      completionPct,
+      avgScore,
+      highScore,
+      lowScore,
+      workflowStatus,
+    };
+  });
+
+  evalsList.forEach((ev) => {
+    const jKey = ev.judge_name || 'Unknown Judge';
+    if (!byJudgeMap.has(jKey)) {
+      byJudgeMap.set(jKey, { judgeName: jKey, events: new Set(), draftCount: 0, submittedCount: 0, scores: [] });
+    }
+    const jb = byJudgeMap.get(jKey);
+    jb.events.add(ev.event_id);
+    if (['DRAFT', 'REOPENED'].includes(ev.workflow_status)) jb.draftCount++;
+    if (['SUBMITTED', 'APPROVED', 'PUBLISHED'].includes(ev.workflow_status)) {
+      jb.submittedCount++;
+      if (ev.entry_status === 'scored') {
+        const sc = Number(ev.final_total_marks || 0);
+        const pct = Number(ev.max_possible_marks || 100) > 0 ? (sc / Number(ev.max_possible_marks || 100)) * 100 : sc;
+        jb.scores.push(sc);
+        if (pct >= 90) distBuckets['90-100']++;
+        else if (pct >= 80) distBuckets['80-89']++;
+        else if (pct >= 70) distBuckets['70-79']++;
+        else if (pct >= 60) distBuckets['60-69']++;
+        else if (pct >= 50) distBuckets['50-59']++;
+        else distBuckets['<50']++;
+      }
+    }
+  });
+
+  const byCategory = Array.from(byCategoryMap.values()).map((c) => ({
+    category: c.category,
+    programmeCount: c.programmeCount,
+    evaluationCount: c.evaluationCount,
+    submittedCount: c.submittedCount,
+    avgScore: c.scores.length > 0 ? Math.round((c.scores.reduce((a, b) => a + b, 0) / c.scores.length) * 100) / 100 : null,
+    highScore: c.scores.length > 0 ? Math.max(...c.scores) : null,
+    lowScore: c.scores.length > 0 ? Math.min(...c.scores) : null,
+    completionPct: c.expectedCount > 0 ? Math.min(100, Math.round((c.submittedCount / c.expectedCount) * 100)) : 0,
+  }));
+
+  const byJudge = Array.from(byJudgeMap.values()).map((j) => ({
+    judgeName: j.judgeName,
+    assignedProgrammes: j.events.size,
+    draftCount: j.draftCount,
+    submittedCount: j.submittedCount,
+    avgScore: j.scores.length > 0 ? Math.round((j.scores.reduce((a, b) => a + b, 0) / j.scores.length) * 100) / 100 : null,
+    minScore: j.scores.length > 0 ? Math.min(...j.scores) : null,
+    maxScore: j.scores.length > 0 ? Math.max(...j.scores) : null,
+  }));
+
+  const totalPending = byProgramme.reduce((sum, p) => sum + p.pendingCount, 0);
+  const totalDrafts = evalsList.filter((e) => ['DRAFT', 'REOPENED'].includes(e.workflow_status)).length;
+  const totalSubmitted = evalsList.filter((e) => ['SUBMITTED', 'APPROVED', 'PUBLISHED'].includes(e.workflow_status)).length;
+  const totalApproved = byProgramme.filter((p) => p.workflowStatus === 'APPROVED').length;
+  const totalPublished = byProgramme.filter((p) => p.workflowStatus === 'PUBLISHED').length;
+
+  return {
+    summary: {
+      totalProgrammes: (events || []).length,
+      totalContenders: byProgramme.reduce((s, p) => s + p.contenderCount, 0),
+      totalAssignedJudges: tokensList.filter((t) => t.is_active !== false).length,
+      pendingEvaluations: totalPending,
+      draftsInProgress: totalDrafts,
+      submittedEvaluations: totalSubmitted,
+      approvedResults: totalApproved,
+      publishedResults: totalPublished,
+    },
+    byProgramme,
+    byCategory,
+    byJudge,
+    scoreDistribution: distBuckets,
+    pendingReport: byProgramme.filter((p) => p.pendingCount > 0),
+  };
 }

@@ -381,6 +381,10 @@
             <button type="button" data-standings-view="divisions" class="standings-view-btn px-2.5 py-1 rounded-lg font-bold text-neutral-600 hover:text-neutral-900 cursor-pointer">Divisions</button>
             <button type="button" data-standings-view="individuals" class="standings-view-btn px-2.5 py-1 rounded-lg font-bold text-neutral-600 hover:text-neutral-900 cursor-pointer">Top Scorers</button>
           </div>
+          <button type="button" id="btn-download-results-csv" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer shadow-xs">
+            <span class="material-symbols-outlined text-[14px]">download</span>
+            <span>Download Report (CSV)</span>
+          </button>
           <button type="button" id="btn-print-results" onclick="window.print()" class="px-2.5 py-1.5 rounded-lg bg-neutral-100 hover:bg-neutral-200 text-neutral-700 text-[11px] font-bold flex items-center gap-1 cursor-pointer">
             <span class="material-symbols-outlined text-[14px]">print</span>
             <span>Print</span>
@@ -410,10 +414,15 @@
         </button>
       </div>
 
-      <!-- Search Input -->
-      <div class="relative w-full md:w-80 shrink-0">
-        <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-[19px]">search</span>
-        <input type="text" id="results-search-input" placeholder="Search event, contender, or team..." class="w-full pl-9 pr-3 py-2 text-xs bg-neutral-100 hover:bg-neutral-200/60 focus:bg-white focus:ring-2 focus:ring-fest-red/30 border border-neutral-200 rounded-xl outline-none font-body transition-all">
+      <!-- Programme Dropdown + Search Input -->
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full md:w-auto shrink-0">
+        <select id="results-programme-select" class="h-9 px-3 text-xs font-semibold text-neutral-800 bg-neutral-100 hover:bg-neutral-200/60 focus:bg-white border border-neutral-200 rounded-xl outline-none">
+          <option value="">All Programmes</option>
+        </select>
+        <div class="relative w-full sm:w-64 shrink-0">
+          <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-[19px]">search</span>
+          <input type="text" id="results-search-input" placeholder="Search event, contender, or team..." class="w-full pl-9 pr-3 py-2 text-xs bg-neutral-100 hover:bg-neutral-200/60 focus:bg-white focus:ring-2 focus:ring-fest-red/30 border border-neutral-200 rounded-xl outline-none font-body transition-all">
+        </div>
       </div>
     </div>
 
@@ -552,6 +561,7 @@
 
     // Results State
     let cachedWinnersList = [];
+    let cachedPublishedNormalized = [];
     let cachedEventsMap = {};
     let publishedJudgmentFestIds = new Set();
     let activeResultCategory = 'ALL';
@@ -759,6 +769,23 @@
         const w1 = winners.find(w => Number(w.position) === 1);
         const w2 = winners.find(w => Number(w.position) === 2);
         const w3 = winners.find(w => Number(w.position) === 3);
+        const normByPos = new Map(
+          (cachedPublishedNormalized || [])
+            .filter((r) => String(r.event_id) === String(eventId))
+            .map((r) => [Number(r.rank || r.final_position || 0), r])
+        );
+        const getMarkBadge = (winner, pos) => {
+          const matched = normByPos.get(pos) || (cachedPublishedNormalized || []).find((r) =>
+            String(r.event_id) === String(eventId) &&
+            (r.participant_name || r.subject_name || '').trim().toLowerCase() === (winner?.winner_name || '').trim().toLowerCase()
+          );
+          if (!matched) return '';
+          const scoreVal = matched.final_marks ?? matched.final_score;
+          const maxVal = matched.max_marks ?? matched.max_possible;
+          if (scoreVal === null || scoreVal === undefined) return '';
+          const pctStr = matched.percentage !== null && matched.percentage !== undefined ? ` • ${matched.percentage}%` : '';
+          return `<span class="text-[10px] font-mono font-bold text-indigo-700">${scoreVal}${maxVal ? `/${maxVal}` : ''}${pctStr}</span>`;
+        };
 
         return `
           <div class="result-card rounded-3xl p-5 shadow-sm flex flex-col justify-between gap-4 overflow-hidden min-w-0">
@@ -792,6 +819,7 @@
                   <div class="flex flex-col items-end shrink-0">
                     <span class="text-[9px] font-extrabold uppercase tracking-wider text-amber-800 bg-amber-200/70 px-2 py-0.5 rounded-lg">1st Place</span>
                     <span class="text-[9px] font-bold text-amber-900 mt-0.5">${p1} PTS</span>
+                    ${getMarkBadge(w1, 1)}
                   </div>
                 </div>
               ` : ''}
@@ -811,6 +839,7 @@
                   <div class="flex flex-col items-end shrink-0">
                     <span class="text-[9px] font-extrabold uppercase tracking-wider text-slate-700 bg-slate-200/80 px-2 py-0.5 rounded-lg">2nd Place</span>
                     <span class="text-[9px] font-bold text-slate-800 mt-0.5">${p2} PTS</span>
+                    ${getMarkBadge(w2, 2)}
                   </div>
                 </div>
               ` : ''}
@@ -830,6 +859,7 @@
                   <div class="flex flex-col items-end shrink-0">
                     <span class="text-[9px] font-extrabold uppercase tracking-wider text-orange-800 bg-orange-200/70 px-2 py-0.5 rounded-lg">3rd Place</span>
                     <span class="text-[9px] font-bold text-orange-900 mt-0.5">${p3} PT${p3 === 1 ? '' : 'S'}</span>
+                    ${getMarkBadge(w3, 3)}
                   </div>
                 </div>
               ` : ''}
@@ -859,13 +889,15 @@
       const chipsContainer = document.getElementById('results-category-chips');
 
       try {
-        const [winnersData, eventsData, settingsData, restrictions, pubJudgments] = await Promise.all([
+        const [winnersData, eventsData, settingsData, restrictions, pubJudgments, pubNormResults] = await Promise.all([
           db.getWinners(),
           db.getEvents(),
           db.getSettings ? db.getSettings() : null,
           db.getRestrictions ? db.getRestrictions() : null,
-          db.getPublicFestJudgments ? db.getPublicFestJudgments() : []
+          db.getPublicFestJudgments ? db.getPublicFestJudgments() : [],
+          db.getPublishedResultsPublic ? db.getPublishedResultsPublic() : []
         ]);
+        cachedPublishedNormalized = Array.isArray(pubNormResults) ? pubNormResults.filter((r) => r && r.is_published !== false) : [];
         publishedJudgmentFestIds = new Set(
           (Array.isArray(pubJudgments) ? pubJudgments : [])
             .filter((j) => j && j.is_published === true && j.fest_id)
@@ -875,6 +907,7 @@
 
         if (restrictions?.score_embargo) {
           cachedWinnersList = [];
+          cachedPublishedNormalized = [];
           if (countBadge) countBadge.textContent = 'Jury Embargo Active';
           const standingsEl = document.getElementById('team-standings-grid');
           const resultsEl = document.getElementById('results-cards-container');
@@ -905,8 +938,21 @@
           });
         }
 
-        // Only published winners
+        // Only published winners (+ published normalized podiums if not already represented)
         cachedWinnersList = (winnersData || []).filter(w => w && w.published !== false && w.winner_name && w.winner_name.trim().length > 0);
+        const existingWinKeys = new Set(cachedWinnersList.map((w) => `${w.event_id}::${w.position}`));
+        cachedPublishedNormalized.forEach((pr) => {
+          const pos = Number(pr.rank || 0);
+          if (pos >= 1 && pos <= 3 && !existingWinKeys.has(`${pr.event_id}::${pos}`)) {
+            cachedWinnersList.push({
+              event_id: pr.event_id,
+              position: pos,
+              winner_name: pr.subject_name,
+              college_name: pr.subject_institution || '',
+              published: true,
+            });
+          }
+        });
 
         // Group by event_id
         const byEvent = {};
@@ -916,6 +962,61 @@
         });
 
         const publishedEventIds = Object.keys(byEvent);
+
+        const progSel = document.getElementById('results-programme-select');
+        if (progSel) {
+          progSel.innerHTML = '<option value="">All Programmes</option>' + publishedEventIds.map((id) => {
+            const evt = cachedEventsMap[id];
+            const title = evt?.title || byEvent[id][0]?.events?.title || id;
+            return `<option value="${escapeHtml(id)}">${escapeHtml(title)}</option>`;
+          }).join('');
+          if (activeEventFilter && publishedEventIds.includes(activeEventFilter)) {
+            progSel.value = activeEventFilter;
+          }
+          if (!progSel.dataset.bound) {
+            progSel.dataset.bound = 'true';
+            progSel.addEventListener('change', (e) => {
+              activeEventFilter = e.target.value || '';
+              renderResultsGrid();
+            });
+          }
+        }
+
+        const btnCsv = document.getElementById('btn-download-results-csv');
+        if (btnCsv && !btnCsv.dataset.bound) {
+          btnCsv.dataset.bound = 'true';
+          btnCsv.addEventListener('click', () => {
+            const rows = cachedWinnersList.map((w) => {
+              const evt = cachedEventsMap[w.event_id] || {};
+              const norm = (cachedPublishedNormalized || []).find((r) =>
+                String(r.event_id) === String(w.event_id) &&
+                Number(r.rank) === Number(w.position)
+              );
+              return [
+                evt.title || w.events?.title || w.event_id,
+                evt.category || 'General',
+                w.position,
+                w.winner_name,
+                w.college_name || '',
+                norm?.final_marks ?? norm?.final_score ?? '',
+                norm?.percentage ?? '',
+              ];
+            });
+            const csvText = [
+              ['Programme', 'Category', 'Position', 'Contender', 'Institution', 'Final Marks', 'Percentage'].join(','),
+              ...rows.map((cols) => cols.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')),
+            ].join('\n');
+            const blob = new Blob([csvText], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'al_murafaqa_official_results.csv';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+          });
+        }
 
         if (countBadge) {
           countBadge.textContent = `${publishedEventIds.length} Programmes Declared`;
@@ -995,6 +1096,9 @@
             .channel('public:winners:results_page')
             .on('postgres_changes', { event: '*', schema: 'public', table: 'winners' }, () => {
               console.log('[Realtime] Winners table updated - reloading official results.');
+              loadOfficialResults();
+            })
+            .on('postgres_changes', { event: '*', schema: 'public', table: 'published_results' }, () => {
               loadOfficialResults();
             })
             .subscribe();

@@ -17,6 +17,10 @@ import {
   normalizeFestDates,
   computeChampionshipStandings,
   aggregateFestJudgments,
+  computeAggregatedMarks,
+  rankSubjectsDeterministically,
+  computeScoringAnalytics,
+  validateCriteriaMarks,
   SCORING_RUBRIC_PRESETS,
   inferRubricPresetForEvent,
   getTrackRubricConfig,
@@ -55,6 +59,12 @@ let cachedTeamGroups = [];
 let cachedTeamAssignments = [];
 let cachedJudgeTokens = [];
 let cachedJudgmentEntries = [];
+let cachedProgrammeConfigs = {};
+let cachedScoringCriteria = [];
+let cachedNormalizedEvaluations = [];
+let cachedResultApprovals = [];
+let cachedHasCloudAdminSession = false;
+let activeConfigCriteriaRows = [];
 let activeRole = 'superadmin'; // 'superadmin' | 'jury' | 'marshal' | 'stageops'
 let currentAttendeeLookup = null;
 let html5QrScanner = null;
@@ -501,7 +511,7 @@ window.switchTab = switchTab;
 
 async function loadAllData() {
   try {
-    const [settings, events, registrations, announcements, winners, scores, stageOps, auditLogs, restrictions, teamLeaders, categories, teamStudents, teamGroups, teamAssignments, judgeTokens, judgmentEntries] = await Promise.all([
+    const [settings, events, registrations, announcements, winners, scores, stageOps, auditLogs, restrictions, teamLeaders, categories, teamStudents, teamGroups, teamAssignments, judgeTokens, judgmentEntries, progConfigs, scoringCriteria, normalizedEvals, resultApprovals, hasCloudSession] = await Promise.all([
       db.getSettings(),
       db.getEvents(),
       db.getRegistrations(),
@@ -518,6 +528,11 @@ async function loadAllData() {
       db.getTeamAssignments ? db.getTeamAssignments() : [],
       db.getJudgeTokens ? db.getJudgeTokens() : [],
       db.getJudgmentEntries ? db.getJudgmentEntries() : [],
+      db.getProgrammeScoringConfig ? db.getProgrammeScoringConfig() : [],
+      db.getScoringCriteria ? db.getScoringCriteria() : [],
+      db.getAllEvaluations ? db.getAllEvaluations() : [],
+      db.getResultApprovals ? db.getResultApprovals() : [],
+      db.hasAuthenticatedCloudSession ? db.hasAuthenticatedCloudSession() : false,
     ]);
 
     cachedSettings = settings;
@@ -536,6 +551,11 @@ async function loadAllData() {
     cachedTeamAssignments = teamAssignments || [];
     cachedJudgeTokens = judgeTokens || [];
     cachedJudgmentEntries = judgmentEntries || [];
+    cachedProgrammeConfigs = (progConfigs && typeof progConfigs === 'object' && !Array.isArray(progConfigs)) ? progConfigs : {};
+    cachedScoringCriteria = scoringCriteria || [];
+    cachedNormalizedEvaluations = normalizedEvals || [];
+    cachedResultApprovals = resultApprovals || [];
+    cachedHasCloudAdminSession = Boolean(hasCloudSession);
     window.festivalCategories = cachedCategories;
 
     populateCategoryDropdowns();
@@ -5562,36 +5582,172 @@ async function renderAnalyticsTab() {
         </td>
       </tr>
     `;
-    return;
+  } else {
+    tbody.innerHTML = rankedColleges.map((c, idx) => {
+      const rankPills = [
+        '<span class="inline-flex items-center justify-center px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold font-mono text-[11px] border border-amber-300 shadow-xs">1ST</span>',
+        '<span class="inline-flex items-center justify-center px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-bold font-mono text-[11px] border border-slate-300 shadow-xs">2ND</span>',
+        '<span class="inline-flex items-center justify-center px-2 py-0.5 rounded bg-amber-50 text-amber-900 font-bold font-mono text-[11px] border border-amber-200 shadow-xs">3RD</span>',
+      ];
+      const badge = rankPills[idx] || `<span class="font-mono text-slate-500 font-semibold">#${idx + 1}</span>`;
+      const rowClass = idx === 0 ? 'bg-amber-50/70 font-bold' : idx === 1 ? 'bg-slate-50' : idx === 2 ? 'bg-orange-50/40' : '';
+
+      return `
+        <tr class="${rowClass} hover:bg-slate-50 transition-colors">
+          <td class="py-3 px-4 font-bold text-sm text-slate-800 whitespace-nowrap">
+            ${badge}
+          </td>
+          <td class="py-3 px-4">
+            <strong class="text-slate-900 block">${escapeHtml(c.name)}</strong>
+            <span class="text-[10px] text-slate-500 font-normal">Accredited Institution</span>
+          </td>
+          <td class="py-3 px-3 text-center font-bold text-amber-700">${c.gold}</td>
+          <td class="py-3 px-3 text-center font-bold text-slate-600">${c.silver}</td>
+          <td class="py-3 px-3 text-center font-bold text-orange-700">${c.bronze}</td>
+          <td class="py-3 px-4 text-right font-mono font-extrabold text-base text-red-600">
+            ${c.points}
+          </td>
+        </tr>
+      `;
+    }).join('');
   }
 
-  tbody.innerHTML = rankedColleges.map((c, idx) => {
-    const rankPills = [
-      '<span class="inline-flex items-center justify-center px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold font-mono text-[11px] border border-amber-300 shadow-xs">1ST</span>',
-      '<span class="inline-flex items-center justify-center px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-bold font-mono text-[11px] border border-slate-300 shadow-xs">2ND</span>',
-      '<span class="inline-flex items-center justify-center px-2 py-0.5 rounded bg-amber-50 text-amber-900 font-bold font-mono text-[11px] border border-amber-200 shadow-xs">3RD</span>',
-    ];
-    const badge = rankPills[idx] || `<span class="font-mono text-slate-500 font-semibold">#${idx + 1}</span>`;
-    const rowClass = idx === 0 ? 'bg-amber-50/70 font-bold' : idx === 1 ? 'bg-slate-50' : idx === 2 ? 'bg-orange-50/40' : '';
+  renderScoringAnalyticsSection();
+}
 
-    return `
-      <tr class="${rowClass} hover:bg-slate-50 transition-colors">
-        <td class="py-3 px-4 font-bold text-sm text-slate-800 whitespace-nowrap">
-          ${badge}
-        </td>
-        <td class="py-3 px-4">
-          <strong class="text-slate-900 block">${escapeHtml(c.name)}</strong>
-          <span class="text-[10px] text-slate-500 font-normal">Accredited Institution</span>
-        </td>
-        <td class="py-3 px-3 text-center font-bold text-amber-700">${c.gold}</td>
-        <td class="py-3 px-3 text-center font-bold text-slate-600">${c.silver}</td>
-        <td class="py-3 px-3 text-center font-bold text-orange-700">${c.bronze}</td>
-        <td class="py-3 px-4 text-right font-mono font-extrabold text-base text-red-600">
-          ${c.points}
-        </td>
-      </tr>
-    `;
-  }).join('');
+function renderScoringAnalyticsSection() {
+  const distEl = document.getElementById('analytics-score-distribution');
+  const progBody = document.getElementById('analytics-prog-perf-body');
+  const catBody = document.getElementById('analytics-cat-perf-body');
+  const judgeBody = document.getElementById('analytics-judge-stats-body');
+  const pendingEl = document.getElementById('analytics-pending-reports');
+  if (!distEl && !progBody) return;
+
+  const analytics = computeScoringAnalytics({
+    events: cachedEvents,
+    registrations: cachedRegistrations,
+    teamAssignments: cachedTeamAssignments,
+    evaluations: cachedNormalizedEvaluations,
+    judgeTokens: cachedJudgeTokens,
+    judgeAssignments: cachedJudgeTokens,
+    approvals: cachedResultApprovals,
+  });
+
+  const sEl = document.getElementById('an-sc-submitted');
+  const pEl = document.getElementById('an-sc-published');
+  const penEl = document.getElementById('an-sc-pending');
+  if (sEl) sEl.textContent = analytics.summary.submittedEvaluations;
+  if (pEl) pEl.textContent = analytics.summary.publishedResults;
+  if (penEl) penEl.textContent = analytics.summary.pendingEvaluations;
+
+  if (distEl) {
+    const dist = analytics.scoreDistribution || {};
+    const buckets = [
+      { key: '90-100', label: '90–100%', cls: 'bg-emerald-600' },
+      { key: '80-89', label: '80–89%', cls: 'bg-emerald-500' },
+      { key: '70-79', label: '70–79%', cls: 'bg-blue-500' },
+      { key: '60-69', label: '60–69%', cls: 'bg-amber-500' },
+      { key: '50-59', label: '50–59%', cls: 'bg-orange-500' },
+      { key: '<50', label: 'Below 50%', cls: 'bg-red-500' },
+    ];
+    const maxCount = Math.max(1, ...buckets.map((b) => dist[b.key] || 0));
+    distEl.innerHTML = buckets.map((b) => {
+      const cnt = dist[b.key] || 0;
+      const pct = Math.round((cnt / maxCount) * 100);
+      return `
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-slate-700">${b.label}</span>
+            <span class="font-mono font-extrabold text-slate-900">${cnt}</span>
+          </div>
+          <div class="w-full h-2 bg-slate-200 rounded-full overflow-hidden">
+            <div class="h-full ${b.cls} rounded-full transition-all" style="width:${cnt > 0 ? Math.max(8, pct) : 0}%"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  if (progBody) {
+    const rows = analytics.byProgramme || [];
+    progBody.innerHTML = rows.length === 0
+      ? '<tr><td colspan="5" class="py-6 text-center text-slate-400">No programmes configured yet.</td></tr>'
+      : rows.map((p) => {
+          const wfBadge = p.workflowStatus === 'PUBLISHED'
+            ? '<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">PUBLISHED</span>'
+            : p.workflowStatus === 'APPROVED'
+            ? '<span class="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-bold">APPROVED</span>'
+            : p.workflowStatus === 'SUBMITTED'
+            ? '<span class="px-2 py-0.5 rounded-full bg-blue-100 text-blue-800 text-[10px] font-bold">SUBMITTED</span>'
+            : '<span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">DRAFT</span>';
+          return `
+            <tr>
+              <td class="py-2.5 px-3">
+                <div class="font-bold text-slate-900">${escapeHtml(p.title)}</div>
+                <div class="text-[10px] text-slate-500">${escapeHtml(p.category)} • ${p.contenderCount} contenders • ${p.judgeCount} judges</div>
+              </td>
+              <td class="py-2.5 px-2.5 text-center">
+                <div class="font-mono font-bold text-slate-800">${p.completionPct}%</div>
+                <div class="w-16 mx-auto h-1.5 bg-slate-200 rounded-full overflow-hidden mt-1">
+                  <div class="h-full bg-indigo-600 rounded-full" style="width:${p.completionPct}%"></div>
+                </div>
+              </td>
+              <td class="py-2.5 px-2.5 text-center font-mono font-bold text-slate-900">${p.submittedCount > 0 && p.avgScore !== null ? p.avgScore : '—'}</td>
+              <td class="py-2.5 px-2.5 text-center font-mono text-slate-600">${p.submittedCount > 0 && p.highScore !== null ? `${p.highScore} / ${p.lowScore}` : '— / —'}</td>
+              <td class="py-2.5 px-3 text-right">${wfBadge}</td>
+            </tr>
+          `;
+        }).join('');
+  }
+
+  if (catBody) {
+    const rows = analytics.byCategory || [];
+    catBody.innerHTML = rows.length === 0
+      ? '<tr><td colspan="4" class="py-6 text-center text-slate-400">No category evaluations yet.</td></tr>'
+      : rows.map((c) => `
+          <tr>
+            <td class="py-2.5 px-3 font-bold text-slate-900">${escapeHtml(c.category)}</td>
+            <td class="py-2.5 px-2.5 text-center font-mono">${c.programmeCount}</td>
+            <td class="py-2.5 px-2.5 text-center font-mono">${c.submittedCount}</td>
+            <td class="py-2.5 px-3 text-right font-mono font-bold text-indigo-700">${c.submittedCount > 0 && c.avgScore !== null ? `${c.avgScore} / ${c.highScore}` : '—'}</td>
+          </tr>
+        `).join('');
+  }
+
+  if (judgeBody) {
+    const rows = analytics.byJudge || [];
+    judgeBody.innerHTML = rows.length === 0
+      ? '<tr><td colspan="4" class="py-6 text-center text-slate-400">No judges assigned yet.</td></tr>'
+      : rows.map((j) => {
+          const tok = (cachedJudgeTokens || []).find((t) => (t.judge_name || '') === j.judgeName);
+          return `
+          <tr>
+            <td class="py-2.5 px-3">
+              <div class="font-bold text-slate-900">${escapeHtml(j.judgeName)}</div>
+              <div class="text-[10px] text-slate-500">${j.assignedProgrammes} programme(s)</div>
+            </td>
+            <td class="py-2.5 px-2.5 text-center font-mono font-bold">${Number(tok?.weight || 1).toFixed(1)}x</td>
+            <td class="py-2.5 px-2.5 text-center font-mono">${j.submittedCount} sub (${j.draftCount} drafts)</td>
+            <td class="py-2.5 px-3 text-right font-mono font-bold text-slate-900">${j.submittedCount > 0 && j.avgScore !== null ? j.avgScore : '—'}</td>
+          </tr>
+        `;
+        }).join('');
+  }
+
+  if (pendingEl) {
+    const pendings = analytics.pendingReport || [];
+    pendingEl.innerHTML = pendings.length === 0
+      ? '<div class="py-6 text-center text-emerald-700 font-semibold">All assigned evaluations are completed!</div>'
+      : pendings.map((r) => `
+          <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 flex items-center justify-between gap-2">
+            <div>
+              <div class="font-bold text-amber-950">${escapeHtml(r.title)}</div>
+              <div class="text-[10px] text-amber-800">${escapeHtml(r.category)} • ${r.judgeCount} judge(s) assigned • ${r.contenderCount} contenders</div>
+            </div>
+            <span class="px-2 py-0.5 rounded-full bg-white border border-amber-300 text-amber-900 font-mono font-bold text-[11px] shrink-0">${r.pendingCount} pending</span>
+          </div>
+        `).join('');
+  }
 }
 
 function exportScoresCSV(eventIdFilter = null) {
@@ -8646,6 +8802,12 @@ function populateJudgmentFestDropdowns() {
   const assignSelect = document.getElementById('judge-form-fest');
   const filterSelect = document.getElementById('filter-judgment-fest');
   const consensusSelect = document.getElementById('consensus-fest-select');
+  const cfgEventSelect = document.getElementById('cfg-prog-event');
+  const evalFilterEvent = document.getElementById('eval-filter-event');
+  const evalFilterCat = document.getElementById('eval-filter-category');
+  const evalFilterJudge = document.getElementById('eval-filter-judge');
+  const evalFilterTeam = document.getElementById('eval-filter-team');
+
   const events = [...(cachedEvents || [])].sort((a, b) => (a.title || '').localeCompare(b.title || ''));
 
   if (assignSelect) {
@@ -8685,6 +8847,57 @@ function populateJudgmentFestDropdowns() {
     }).join('');
     if (preferredFest) consensusSelect.value = preferredFest;
   }
+
+  if (cfgEventSelect) {
+    const prev = cfgEventSelect.value;
+    cfgEventSelect.innerHTML = '<option value="">Select Programme...</option>' + events.map((ev) => {
+      return `<option value="${escapeHtml(ev.id)}">${escapeHtml(ev.title || 'Untitled')} (${escapeHtml(ev.category || 'General')})</option>`;
+    }).join('');
+    if (prev && events.some((e) => e.id === prev)) {
+      cfgEventSelect.value = prev;
+    } else if (events[0]) {
+      cfgEventSelect.value = events[0].id;
+    }
+  }
+
+  if (evalFilterEvent) {
+    const prev = evalFilterEvent.value;
+    evalFilterEvent.innerHTML = '<option value="">All Programmes</option>' + events.map((ev) => {
+      return `<option value="${escapeHtml(ev.id)}">${escapeHtml(ev.title || 'Untitled')} (${escapeHtml(ev.category || 'General')})</option>`;
+    }).join('');
+    if (prev && events.some((e) => e.id === prev)) evalFilterEvent.value = prev;
+  }
+
+  if (evalFilterCat) {
+    const prev = evalFilterCat.value;
+    const cats = Array.from(new Set([
+      ...(cachedCategories || []).map((c) => c.name || c),
+      ...events.map((e) => e.category || 'General'),
+      'General',
+    ].filter(Boolean)));
+    evalFilterCat.innerHTML = '<option value="">All Categories</option>' + cats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+    if (prev && cats.includes(prev)) evalFilterCat.value = prev;
+  }
+
+  if (evalFilterJudge) {
+    const prev = evalFilterJudge.value;
+    const judgeNames = Array.from(new Set([
+      ...(cachedJudgeTokens || []).map((t) => t.judge_name),
+      ...(cachedNormalizedEvaluations || []).map((e) => e.judge_name),
+    ].filter(Boolean))).sort();
+    evalFilterJudge.innerHTML = '<option value="">All Judges</option>' + judgeNames.map((j) => `<option value="${escapeHtml(j)}">${escapeHtml(j)}</option>`).join('');
+    if (prev && judgeNames.includes(prev)) evalFilterJudge.value = prev;
+  }
+
+  if (evalFilterTeam) {
+    const prev = evalFilterTeam.value;
+    const insts = Array.from(new Set([
+      ...(cachedRegistrations || []).map((r) => r.college_name || r.institution),
+      ...(cachedNormalizedEvaluations || []).map((e) => e.team_or_institution),
+    ].filter(Boolean))).sort();
+    evalFilterTeam.innerHTML = '<option value="">All Teams / Colleges</option>' + insts.map((i) => `<option value="${escapeHtml(i)}">${escapeHtml(i)}</option>`).join('');
+    if (prev && insts.includes(prev)) evalFilterTeam.value = prev;
+  }
 }
 
 function scheduleJudgmentsRealtimeRefresh(delayMs = 250) {
@@ -8707,16 +8920,27 @@ async function refreshJudgmentsDataOnly() {
       judgmentsRefreshQueued = false;
       const refreshGeneration = ++judgmentRefreshGeneration;
       try {
-        const [tokens, entries] = await Promise.all([
+        const [tokens, entries, progConfigs, criteria, evals, approvals, hasCloudSession] = await Promise.all([
           db.getJudgeTokens ? db.getJudgeTokens() : [],
           db.getJudgmentEntries ? db.getJudgmentEntries() : [],
+          db.getProgrammeScoringConfig ? db.getProgrammeScoringConfig() : [],
+          db.getScoringCriteria ? db.getScoringCriteria() : [],
+          db.getAllEvaluations ? db.getAllEvaluations() : [],
+          db.getResultApprovals ? db.getResultApprovals() : [],
+          db.hasAuthenticatedCloudSession ? db.hasAuthenticatedCloudSession() : false,
         ]);
         // Keep an older read from replacing a newer authoritative mutation result.
         if (refreshGeneration !== judgmentRefreshGeneration) continue;
 
         cachedJudgeTokens = tokens || [];
         cachedJudgmentEntries = entries || [];
+        cachedProgrammeConfigs = (progConfigs && typeof progConfigs === 'object' && !Array.isArray(progConfigs)) ? progConfigs : {};
+        cachedScoringCriteria = criteria || [];
+        cachedNormalizedEvaluations = evals || [];
+        cachedResultApprovals = approvals || [];
+        cachedHasCloudAdminSession = Boolean(hasCloudSession);
         renderJudgmentsTab();
+        if (currentTab === 'analytics') renderAnalyticsTab();
         updateJudgePortalImportBanner(document.getElementById('scoring-event-select')?.value || '');
         if (activePreviewEntryId) {
           const updated = cachedJudgmentEntries.find((e) => e.id === activePreviewEntryId);
@@ -8739,7 +8963,14 @@ function initJudgmentsRealtimeSync() {
 
   // Cross-tab instant sync for localStorage mode / multi-window previews
   window.addEventListener('storage', (e) => {
-    if (e.key === 'almurafaqa_judge_tokens' || e.key === 'almurafaqa_judgment_entries') {
+    if ([
+      'almurafaqa_judge_tokens',
+      'almurafaqa_judgment_entries',
+      'almurafaqa_evaluations',
+      'almurafaqa_scoring_criteria',
+      'almurafaqa_programme_scoring_config',
+      'almurafaqa_result_approvals',
+    ].includes(e.key)) {
       scheduleJudgmentsRealtimeRefresh(150);
     }
   });
@@ -8747,15 +8978,24 @@ function initJudgmentsRealtimeSync() {
   // Supabase Realtime channel for instant judge -> admin updates
   getSupabaseClient().then((client) => {
     if (!client || judgmentsRealtimeChannel) return;
-    judgmentsRealtimeChannel = client
+    let ch = client
       .channel('admin:judgment_system_live')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'judgment_entries' }, () => {
         scheduleJudgmentsRealtimeRefresh(250);
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'judge_tokens' }, () => {
         scheduleJudgmentsRealtimeRefresh(250);
-      })
-      .subscribe();
+      });
+    if (db._normalizedSchemaReady === true) {
+      ch = ch
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'evaluations' }, () => {
+          scheduleJudgmentsRealtimeRefresh(250);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'result_approvals' }, () => {
+          scheduleJudgmentsRealtimeRefresh(250);
+        });
+    }
+    judgmentsRealtimeChannel = ch.subscribe();
   }).catch(() => {});
 
   // Lightweight polling fallback while tab-judgments is visible
@@ -8768,6 +9008,12 @@ function initJudgmentsRealtimeSync() {
 
 function renderJudgmentsTab() {
   populateJudgmentFestDropdowns();
+
+  const authWarnBox = document.getElementById('admin-cloud-auth-warning');
+  if (authWarnBox) {
+    const showAuthWarn = db.isLive() && !db.isOfflineTestMode() && !cachedHasCloudAdminSession;
+    authWarnBox.classList.toggle('hidden', !showAuthWarn);
+  }
 
   const cloudState = db._judgeCloudSyncState || 'unknown';
   const alertBox = document.getElementById('judge-cloud-migration-alert');
@@ -8805,16 +9051,49 @@ function renderJudgmentsTab() {
   if (statActive) statActive.textContent = activeTokensCount;
   if (statSub) statSub.textContent = submittedEntries.length;
   if (statPub) statPub.textContent = publishedEntries.length;
+
+  const analytics = computeScoringAnalytics({
+    events: cachedEvents,
+    registrations: cachedRegistrations,
+    teamAssignments: cachedTeamAssignments,
+    evaluations: cachedNormalizedEvaluations,
+    judgeTokens: cachedJudgeTokens,
+    judgeAssignments: cachedJudgeTokens,
+    approvals: cachedResultApprovals,
+  });
+  const s = analytics.summary;
+  const kMap = {
+    'sc-kpi-programmes': s.totalProgrammes,
+    'sc-kpi-contenders': s.totalContenders,
+    'sc-kpi-judges': s.totalAssignedJudges,
+    'sc-kpi-pending': s.pendingEvaluations,
+    'sc-kpi-drafts': s.draftsInProgress,
+    'sc-kpi-submitted': s.submittedEvaluations,
+    'sc-kpi-approved': s.approvedResults,
+    'sc-kpi-published': s.publishedResults,
+  };
+  Object.entries(kMap).forEach(([id, val]) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = val;
+  });
+
   if (badgeNav) {
-    if (submittedEntries.length > 0) {
-      badgeNav.textContent = submittedEntries.length;
+    const attentionCount = submittedEntries.length + (s.submittedEvaluations || 0);
+    if (attentionCount > 0) {
+      badgeNav.textContent = attentionCount;
       badgeNav.style.display = 'inline-block';
     } else {
       badgeNav.style.display = 'none';
     }
   }
 
+  const cfgSel = document.getElementById('cfg-prog-event');
+  if (cfgSel && cfgSel.value && activeConfigCriteriaRows.length === 0) {
+    loadConfigPanelForEvent(cfgSel.value);
+  }
+
   renderJudgeTokensTable();
+  renderNormalizedEvaluationsWorkflow();
   renderJudgmentsReviewPanel();
   renderJudgmentsConsensusPanel();
 }
@@ -8964,6 +9243,12 @@ function renderJudgeTokensTable() {
           <div class="text-[11px] text-slate-500">${escapeHtml(fest?.category || 'Programme')}${fest?.code ? ` • ${escapeHtml(fest.code)}` : ''}</div>
         </td>
         <td class="py-3 px-4">
+          <button type="button" class="btn-edit-judge-weight inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-800 hover:text-indigo-800 border border-slate-200 font-mono font-bold text-xs cursor-pointer" data-id="${escapeHtml(tok.id)}" data-weight="${Number(tok.weight ?? 1)}" data-notes="${escapeHtml(tok.programme_instructions || '')}" title="Edit Judge Weightage &amp; Instructions">
+            <span>${Number(tok.weight ?? 1).toFixed(1)}x</span>
+            <span class="material-symbols-outlined text-[13px]">edit</span>
+          </button>
+        </td>
+        <td class="py-3 px-4">
           <div class="flex items-center gap-1.5">
             <button type="button" class="btn-copy-judge-token px-2.5 py-1 rounded-md bg-indigo-50 text-indigo-900 border border-indigo-200 font-mono font-bold text-xs hover:bg-indigo-100 cursor-pointer" data-token="${escapeHtml(tok.token)}" title="Copy Token">
               ${escapeHtml(tok.token)}
@@ -9002,6 +9287,29 @@ function renderJudgeTokensTable() {
       </tr>
     `;
   }).join('');
+
+  tbody.querySelectorAll('.btn-edit-judge-weight').forEach((btn) => {
+    btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-id');
+      const curW = btn.getAttribute('data-weight') || '1';
+      const curNotes = btn.getAttribute('data-notes') || '';
+      const rawW = prompt('Enter Judge Weightage (e.g. 1.0, 1.5, 2.0):', curW);
+      if (rawW === null) return;
+      const nextW = Number(rawW);
+      if (!Number.isFinite(nextW) || nextW <= 0 || nextW > 10) {
+        showToast('Weightage must be between 0.1 and 10.0.', 'warning');
+        return;
+      }
+      const nextNotes = prompt('Optional Programme Instructions for this Judge:', curNotes);
+      try {
+        await db.updateJudgeAssignmentWeight(id, nextW, nextNotes === null ? curNotes : nextNotes);
+        showToast(`Judge weightage updated to ${nextW.toFixed(1)}x.`, 'success');
+        await refreshJudgmentsDataOnly();
+      } catch (err) {
+        showToast('Failed to update weightage: ' + err.message, 'error');
+      }
+    });
+  });
 
   tbody.querySelectorAll('.btn-copy-judge-token').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -9380,6 +9688,550 @@ async function handleToggleJudgmentPublish(entryId, publishNext) {
   }
 }
 
+function getDefaultCriteriaRowsForEvent(event) {
+  const presetKey = event ? inferRubricPresetForEvent(event) : 'standard';
+  const preset = SCORING_RUBRIC_PRESETS[presetKey] || SCORING_RUBRIC_PRESETS.standard;
+  return (preset.criteria || []).map((c, idx) => ({
+    id: undefined,
+    criterion_key: c.id || `crit_${idx + 1}`,
+    title: c.label || `Criterion ${idx + 1}`,
+    description: c.description || c.desc || '',
+    max_marks: Number(c.max || 25),
+    is_tie_breaker: idx < 2,
+    tie_breaker_priority: idx + 1,
+  }));
+}
+
+function loadConfigPanelForEvent(eventId) {
+  if (!eventId) {
+    activeConfigCriteriaRows = [];
+    renderConfigCriteriaRows();
+    return;
+  }
+  const event = (cachedEvents || []).find((e) => String(e.id) === String(eventId));
+  const cfg = (cachedProgrammeConfigs && !Array.isArray(cachedProgrammeConfigs) ? cachedProgrammeConfigs[eventId] : null) || {};
+  const existingCrit = (cachedScoringCriteria || [])
+    .filter((c) => String(c.event_id) === String(eventId))
+    .sort((a, b) => (a.display_order ?? a.sort_order ?? 0) - (b.display_order ?? b.sort_order ?? 0));
+
+  const compSel = document.getElementById('cfg-prog-comp-type');
+  const aggSel = document.getElementById('cfg-prog-aggregation');
+  const tb1 = document.getElementById('cfg-tiebreak-1');
+  const tb2 = document.getElementById('cfg-tiebreak-2');
+  const tb3 = document.getElementById('cfg-tiebreak-3');
+  const decChk = document.getElementById('cfg-prog-allow-decimals');
+  const pubMarksChk = document.getElementById('cfg-show-marks-public');
+
+  if (compSel) compSel.value = cfg.competition_mode || (event?.participation_type === 'team' ? 'team' : 'individual');
+  if (aggSel) aggSel.value = cfg.aggregation_method || 'average';
+  const rules = Array.isArray(cfg.tie_breaker_rules) && cfg.tie_breaker_rules.length > 0
+    ? cfg.tie_breaker_rules
+    : ['highest_total', 'primary_criterion', 'secondary_criterion', 'shared_rank'];
+  if (tb1) tb1.value = rules[0] || 'highest_total';
+  if (tb2) tb2.value = rules[1] || 'primary_criterion';
+  if (tb3) tb3.value = rules[2] || 'secondary_criterion';
+  if (decChk) decChk.checked = cfg.allow_decimals !== false;
+  if (pubMarksChk) pubMarksChk.checked = cfg.show_marks_publicly !== false;
+
+  activeConfigCriteriaRows = existingCrit.length > 0
+    ? existingCrit.map((c) => ({ ...c }))
+    : getDefaultCriteriaRowsForEvent(event);
+
+  renderConfigCriteriaRows();
+}
+
+function renderConfigCriteriaRows() {
+  const tbody = document.getElementById('cfg-criteria-list');
+  const maxTotalEl = document.getElementById('cfg-prog-max-total');
+  if (!tbody) return;
+
+  const total = activeConfigCriteriaRows.reduce((s, r) => s + (Number(r.max_marks) || 0), 0);
+  if (maxTotalEl) maxTotalEl.textContent = String(Math.round(total * 100) / 100);
+
+  if (activeConfigCriteriaRows.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-400">No criteria defined. Click + Add Criterion or Load Preset above.</td></tr>';
+    return;
+  }
+
+  tbody.innerHTML = activeConfigCriteriaRows.map((c, idx) => {
+    const tieRole = (c.is_tie_breaker && Number(c.tie_breaker_priority) === 1)
+      ? 'primary'
+      : (c.is_tie_breaker && Number(c.tie_breaker_priority) === 2)
+      ? 'secondary'
+      : 'none';
+    return `
+      <tr>
+        <td class="py-2 px-3 whitespace-nowrap">
+          <div class="inline-flex items-center gap-1">
+            <button type="button" class="btn-cfg-crit-up p-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 disabled:opacity-30 cursor-pointer" data-idx="${idx}" ${idx === 0 ? 'disabled' : ''}>&uarr;</button>
+            <button type="button" class="btn-cfg-crit-down p-1 rounded bg-slate-100 hover:bg-slate-200 text-slate-700 disabled:opacity-30 cursor-pointer" data-idx="${idx}" ${idx === activeConfigCriteriaRows.length - 1 ? 'disabled' : ''}>&darr;</button>
+          </div>
+        </td>
+        <td class="py-2 px-3">
+          <input type="text" class="cfg-crit-title w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-bold text-slate-900" data-idx="${idx}" value="${escapeHtml(c.title || '')}"/>
+        </td>
+        <td class="py-2 px-3">
+          <input type="text" class="cfg-crit-desc w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700" data-idx="${idx}" value="${escapeHtml(c.description || '')}" placeholder="Evaluation guidance..."/>
+        </td>
+        <td class="py-2 px-3">
+          <input type="number" class="cfg-crit-max w-full h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg font-mono font-bold text-xs text-slate-900 text-right" data-idx="${idx}" min="1" max="1000" step="0.5" value="${Number(c.max_marks || 25)}"/>
+        </td>
+        <td class="py-2 px-3">
+          <select class="cfg-crit-tie w-full h-8 px-2 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700" data-idx="${idx}">
+            <option value="none" ${tieRole === 'none' ? 'selected' : ''}>Standard Criterion</option>
+            <option value="primary" ${tieRole === 'primary' ? 'selected' : ''}>Primary Tie-Breaker</option>
+            <option value="secondary" ${tieRole === 'secondary' ? 'selected' : ''}>Secondary Tie-Breaker</option>
+          </select>
+        </td>
+        <td class="py-2 px-3 text-right">
+          <button type="button" class="btn-cfg-crit-del p-1.5 rounded-lg text-slate-400 hover:text-red-700 hover:bg-red-50 cursor-pointer" data-idx="${idx}">
+            <span class="material-symbols-outlined text-[16px]">delete</span>
+          </button>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  tbody.querySelectorAll('.cfg-crit-title').forEach((inp) => {
+    inp.addEventListener('input', (e) => {
+      const idx = Number(e.target.getAttribute('data-idx'));
+      activeConfigCriteriaRows[idx].title = e.target.value;
+    });
+  });
+  tbody.querySelectorAll('.cfg-crit-desc').forEach((inp) => {
+    inp.addEventListener('input', (e) => {
+      const idx = Number(e.target.getAttribute('data-idx'));
+      activeConfigCriteriaRows[idx].description = e.target.value;
+    });
+  });
+  tbody.querySelectorAll('.cfg-crit-max').forEach((inp) => {
+    inp.addEventListener('input', (e) => {
+      const idx = Number(e.target.getAttribute('data-idx'));
+      activeConfigCriteriaRows[idx].max_marks = Math.max(1, Number(e.target.value) || 0);
+      const sum = activeConfigCriteriaRows.reduce((s, r) => s + (Number(r.max_marks) || 0), 0);
+      if (maxTotalEl) maxTotalEl.textContent = String(Math.round(sum * 100) / 100);
+    });
+  });
+  tbody.querySelectorAll('.cfg-crit-tie').forEach((sel) => {
+    sel.addEventListener('change', (e) => {
+      const idx = Number(e.target.getAttribute('data-idx'));
+      const val = e.target.value;
+      if (val === 'primary') {
+        activeConfigCriteriaRows.forEach((r, i) => {
+          if (i === idx) {
+            r.is_tie_breaker = true;
+            r.tie_breaker_priority = 1;
+          } else if (r.is_tie_breaker && Number(r.tie_breaker_priority) === 1) {
+            r.is_tie_breaker = false;
+            r.tie_breaker_priority = i + 10;
+          }
+        });
+      } else if (val === 'secondary') {
+        activeConfigCriteriaRows.forEach((r, i) => {
+          if (i === idx) {
+            r.is_tie_breaker = true;
+            r.tie_breaker_priority = 2;
+          } else if (r.is_tie_breaker && Number(r.tie_breaker_priority) === 2) {
+            r.is_tie_breaker = false;
+            r.tie_breaker_priority = i + 10;
+          }
+        });
+      } else {
+        activeConfigCriteriaRows[idx].is_tie_breaker = false;
+        activeConfigCriteriaRows[idx].tie_breaker_priority = idx + 10;
+      }
+      renderConfigCriteriaRows();
+    });
+  });
+  tbody.querySelectorAll('.btn-cfg-crit-up').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.getAttribute('data-idx'));
+      if (idx > 0) {
+        const tmp = activeConfigCriteriaRows[idx - 1];
+        activeConfigCriteriaRows[idx - 1] = activeConfigCriteriaRows[idx];
+        activeConfigCriteriaRows[idx] = tmp;
+        renderConfigCriteriaRows();
+      }
+    });
+  });
+  tbody.querySelectorAll('.btn-cfg-crit-down').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.getAttribute('data-idx'));
+      if (idx < activeConfigCriteriaRows.length - 1) {
+        const tmp = activeConfigCriteriaRows[idx + 1];
+        activeConfigCriteriaRows[idx + 1] = activeConfigCriteriaRows[idx];
+        activeConfigCriteriaRows[idx] = tmp;
+        renderConfigCriteriaRows();
+      }
+    });
+  });
+  tbody.querySelectorAll('.btn-cfg-crit-del').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (activeConfigCriteriaRows.length <= 1) {
+        showToast('At least one scoring criterion is required.', 'warning');
+        return;
+      }
+      const idx = Number(btn.getAttribute('data-idx'));
+      activeConfigCriteriaRows.splice(idx, 1);
+      renderConfigCriteriaRows();
+    });
+  });
+}
+
+async function saveProgrammeScoringConfigFromUI() {
+  const eventId = document.getElementById('cfg-prog-event')?.value;
+  if (!eventId) {
+    showToast('Select a Programme first.', 'warning');
+    return;
+  }
+  if (activeConfigCriteriaRows.length === 0) {
+    showToast('Add at least one scoring criterion.', 'warning');
+    return;
+  }
+  const eventObj = (cachedEvents || []).find((e) => String(e.id) === String(eventId));
+  const cleanCriteria = activeConfigCriteriaRows.map((c, idx) => ({
+    ...c,
+    criterion_key: (c.criterion_key || c.title || `crit_${idx + 1}`).toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || `crit_${idx + 1}`,
+    title: (c.title || `Criterion ${idx + 1}`).trim(),
+    max_marks: Math.max(1, Number(c.max_marks) || 25),
+    display_order: idx + 1,
+    is_tie_breaker: Boolean(c.is_tie_breaker),
+    tie_breaker_priority: c.is_tie_breaker ? Number(c.tie_breaker_priority || (idx + 1)) : idx + 10,
+  }));
+  const maxTotal = cleanCriteria.reduce((s, r) => s + r.max_marks, 0);
+  const compMode = document.getElementById('cfg-prog-comp-type')?.value || 'individual';
+  const aggregationMethod = document.getElementById('cfg-prog-aggregation')?.value || 'average';
+  const allowDecimals = document.getElementById('cfg-prog-allow-decimals')?.checked !== false;
+  const showMarksPublic = document.getElementById('cfg-show-marks-public')?.checked !== false;
+  const tbRules = [
+    document.getElementById('cfg-tiebreak-1')?.value || 'highest_total',
+    document.getElementById('cfg-tiebreak-2')?.value || 'primary_criterion',
+    document.getElementById('cfg-tiebreak-3')?.value || 'secondary_criterion',
+    'shared_rank',
+  ];
+
+  const btnSave = document.getElementById('btn-cfg-save-config');
+  if (btnSave) btnSave.disabled = true;
+  try {
+    await db.saveScoringCriteria(eventId, cleanCriteria);
+    await db.saveProgrammeScoringConfig(eventId, {
+      competition_mode: compMode,
+      category_type: eventObj?.category || 'General',
+      aggregation_method: aggregationMethod,
+      allow_decimals: allowDecimals,
+      max_total_marks: maxTotal,
+      tie_breaker_rules: tbRules,
+      show_marks_publicly: showMarksPublic,
+    });
+    logAudit('SCORING_CONFIG_UPDATED', `Updated scoring criteria & rules for programme ${eventId} (Max ${maxTotal}, ${aggregationMethod})`);
+    showToast('Programme criteria, aggregation & tie-breakers saved!', 'success');
+    await refreshJudgmentsDataOnly();
+    loadConfigPanelForEvent(eventId);
+  } catch (err) {
+    showToast('Failed to save scoring rules: ' + err.message, 'error');
+  } finally {
+    if (btnSave) btnSave.disabled = false;
+  }
+}
+
+function renderNormalizedEvaluationsWorkflow() {
+  const tbody = document.getElementById('evaluations-workflow-table-body');
+  const emptyEl = document.getElementById('evaluations-workflow-empty');
+  const rankBox = document.getElementById('programme-deterministic-rankings-box');
+  const statusPill = document.getElementById('workflow-prog-status-pill');
+  const btnApprove = document.getElementById('btn-workflow-approve-prog');
+  const btnPublish = document.getElementById('btn-workflow-publish-prog');
+  const btnUnpublish = document.getElementById('btn-workflow-unpublish-prog');
+  if (!tbody) return;
+
+  const filterCat = document.getElementById('eval-filter-category')?.value || '';
+  const filterEvt = document.getElementById('eval-filter-event')?.value || '';
+  const filterJudge = document.getElementById('eval-filter-judge')?.value || '';
+  const filterTeam = document.getElementById('eval-filter-team')?.value || '';
+  const filterParticipant = (document.getElementById('eval-filter-participant')?.value || '').trim().toLowerCase();
+  const filterStatus = document.getElementById('eval-filter-status')?.value || '';
+
+  const eventsById = new Map((cachedEvents || []).map((e) => [String(e.id), e]));
+  const evals = (cachedNormalizedEvaluations || []).filter((ev) => {
+    const evt = eventsById.get(String(ev.event_id));
+    const cat = evt?.category || 'General';
+    const wfState = ev.workflow_status || 'DRAFT';
+    if (filterCat && cat !== filterCat) return false;
+    if (filterEvt && String(ev.event_id) !== String(filterEvt)) return false;
+    if (filterJudge && (ev.judge_name || '') !== filterJudge) return false;
+    if (filterTeam && (ev.team_or_institution || '') !== filterTeam) return false;
+    if (filterParticipant) {
+      const hay = `${ev.participant_name || ''} ${ev.chest_number || ''} ${ev.team_or_institution || ''}`.toLowerCase();
+      if (!hay.includes(filterParticipant)) return false;
+    }
+    if (filterStatus && wfState !== filterStatus) return false;
+    return true;
+  });
+
+  if (statusPill && btnApprove && btnPublish && btnUnpublish) {
+    if (!filterEvt) {
+      statusPill.textContent = 'Select a Programme to Approve / Publish';
+      statusPill.className = 'px-3 py-1.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-xs font-bold';
+      btnApprove.disabled = true;
+      btnPublish.disabled = true;
+      btnUnpublish.disabled = true;
+    } else {
+      const approval = (cachedResultApprovals || []).find((a) => String(a.event_id) === String(filterEvt));
+      const progEvals = (cachedNormalizedEvaluations || []).filter((e) => String(e.event_id) === String(filterEvt));
+      const wfState = approval?.status
+        || (progEvals.some((e) => e.workflow_status === 'PUBLISHED') ? 'PUBLISHED'
+          : progEvals.some((e) => e.workflow_status === 'APPROVED') ? 'APPROVED'
+          : progEvals.some((e) => e.workflow_status === 'SUBMITTED') ? 'SUBMITTED'
+          : 'DRAFT');
+
+      statusPill.textContent = `Workflow: ${wfState}${approval?.is_locked ? ' (LOCKED)' : ''}`;
+      statusPill.className = wfState === 'PUBLISHED'
+        ? 'px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-900 border border-emerald-300 text-xs font-bold'
+        : wfState === 'APPROVED'
+        ? 'px-3 py-1.5 rounded-full bg-purple-100 text-purple-900 border border-purple-300 text-xs font-bold'
+        : wfState === 'SUBMITTED'
+        ? 'px-3 py-1.5 rounded-full bg-blue-100 text-blue-900 border border-blue-300 text-xs font-bold'
+        : 'px-3 py-1.5 rounded-full bg-amber-100 text-amber-900 border border-amber-300 text-xs font-bold';
+
+      const hasSub = progEvals.some((e) => ['SUBMITTED', 'APPROVED', 'PUBLISHED'].includes(e.workflow_status));
+      btnApprove.disabled = !hasSub || wfState === 'APPROVED' || wfState === 'PUBLISHED';
+      btnPublish.disabled = wfState !== 'APPROVED';
+      btnUnpublish.disabled = wfState !== 'PUBLISHED';
+    }
+  }
+
+  if (rankBox) {
+    if (!filterEvt) {
+      rankBox.innerHTML = '<div class="text-xs text-slate-500">Filter by a specific <strong>Programme</strong> above to inspect multi-judge score aggregation, deterministic tie-breakers, winning margins, and unlock Approve / Publish actions.</div>';
+    } else {
+      const cfg = (cachedProgrammeConfigs && !Array.isArray(cachedProgrammeConfigs) ? cachedProgrammeConfigs[filterEvt] : null)
+        || { aggregation_method: 'average', tie_breaker_rules: ['highest_total', 'primary_criterion', 'secondary_criterion', 'shared_rank'] };
+      const critList = (cachedScoringCriteria || []).filter((c) => String(c.event_id) === String(filterEvt));
+      const judgeWeightsMap = new Map((cachedJudgeTokens || []).filter((t) => String(t.fest_id) === String(filterEvt)).map((t) => [t.id, Number(t.weight ?? 1)]));
+      const progEvals = (cachedNormalizedEvaluations || []).filter((e) => String(e.event_id) === String(filterEvt) && ['SUBMITTED', 'APPROVED', 'PUBLISHED'].includes(e.workflow_status));
+      const grouped = new Map();
+      progEvals.forEach((ev) => {
+        const key = ev.subject_key || `${ev.subject_type}::${ev.participant_name}`;
+        if (!grouped.has(key)) {
+          grouped.set(key, {
+            subject_key: key,
+            participant_name: ev.participant_name,
+            subject_type: ev.subject_type || cfg.competition_mode || 'individual',
+            team_or_institution: ev.team_or_institution || '',
+            chest_number: ev.chest_number || '',
+            evaluations: [],
+          });
+        }
+        grouped.get(key).evaluations.push(ev);
+      });
+      const aggregated = Array.from(grouped.values()).map((g) => {
+        const agg = computeAggregatedMarks(
+          g.evaluations,
+          { ...cfg, max_total_marks: cfg.max_total_marks || critList.reduce((s, c) => s + Number(c.max_marks || 0), 0) || 100 },
+          judgeWeightsMap,
+          critList
+        );
+        return { ...g, ...agg };
+      });
+      const ranked = rankSubjectsDeterministically(aggregated, cfg);
+
+      rankBox.innerHTML = ranked.length === 0
+        ? '<div class="text-xs text-slate-400">No submitted evaluations for this programme yet.</div>'
+        : `
+          <div class="text-xs font-bold text-slate-800 mb-2 flex items-center justify-between flex-wrap gap-2">
+            <span>Deterministic Leaderboard Preview (${escapeHtml(cfg.aggregation_method || 'average')})</span>
+            <span class="text-[11px] font-normal text-slate-500">${ranked.length} evaluated contender(s)</span>
+          </div>
+          <div class="overflow-x-auto border border-slate-200 rounded-xl">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-50 text-slate-500 font-bold uppercase border-b border-slate-200">
+                <tr>
+                  <th class="py-2 px-3">Rank</th>
+                  <th class="py-2 px-3">Contender / Team</th>
+                  <th class="py-2 px-3">Judge Breakdown</th>
+                  <th class="py-2 px-3 text-right">Final Marks</th>
+                  <th class="py-2 px-3 text-right">Margin</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${ranked.map((r) => `
+                  <tr class="${r.rank <= 3 ? 'bg-amber-50/30' : ''}">
+                    <td class="py-2 px-3 font-mono font-bold">
+                      <span class="px-2 py-0.5 rounded bg-slate-900 text-white text-[10px]">#${escapeHtml(String(r.position ?? r.rank))}</span>
+                      ${r.is_tied ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold">TIED</span>' : ''}
+                    </td>
+                    <td class="py-2 px-3">
+                      <div class="font-bold text-slate-900">${escapeHtml(r.participant_name)}</div>
+                      <div class="text-[10px] text-slate-500">${escapeHtml(r.team_or_institution || 'Participant')} • P1:${r.avg_primary_criterion} P2:${r.avg_secondary_criterion}</div>
+                    </td>
+                    <td class="py-2 px-3 text-[11px] text-slate-600">
+                      ${(r.judge_breakdown || []).map((j) => `<span class="inline-block mr-1.5 px-1.5 py-0.5 rounded bg-slate-100">${escapeHtml(j.judge_name)} (${Number(j.weight || 1).toFixed(1)}x): <strong>${j.final_total_marks}</strong> <span class="text-[9px] uppercase text-slate-400">${escapeHtml(j.workflow_status)}</span></span>`).join('')}
+                    </td>
+                    <td class="py-2 px-3 text-right font-mono font-extrabold text-indigo-800">${r.average_marks} / ${r.max_possible_marks} (${r.percentage}%)</td>
+                    <td class="py-2 px-3 text-right font-mono text-[11px] text-slate-500">${r.winning_margin > 0 ? `+${r.winning_margin}` : '—'}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        `;
+    }
+  }
+
+  if (evals.length === 0) {
+    tbody.innerHTML = '';
+    emptyEl?.classList.remove('hidden');
+    return;
+  }
+
+  emptyEl?.classList.add('hidden');
+  tbody.innerHTML = evals.map((ev) => {
+    const evt = eventsById.get(String(ev.event_id));
+    const st = ev.workflow_status || 'DRAFT';
+    const badgeCls = st === 'PUBLISHED' ? 'bg-emerald-100 text-emerald-800'
+      : st === 'APPROVED' ? 'bg-purple-100 text-purple-800'
+      : st === 'SUBMITTED' ? 'bg-blue-100 text-blue-800'
+      : st === 'REOPENED' ? 'bg-amber-100 text-amber-900'
+      : 'bg-slate-100 text-slate-700';
+
+    return `
+      <tr class="hover:bg-slate-50">
+        <td class="py-3 px-4">
+          <div class="font-bold text-slate-900">${escapeHtml(evt?.title || ev.event_id)}</div>
+          <div class="text-[10px] text-slate-500">${escapeHtml(evt?.category || 'General')}</div>
+        </td>
+        <td class="py-3 px-4">
+          <div class="font-bold text-slate-900">${escapeHtml(ev.participant_name)}</div>
+          <div class="text-[10px] text-slate-500">${escapeHtml(ev.team_or_institution || ev.subject_type || 'Participant')}${ev.chest_number ? ` • ${escapeHtml(ev.chest_number)}` : ''}</div>
+        </td>
+        <td class="py-3 px-4 font-semibold text-slate-700">${escapeHtml(ev.judge_name || 'Assigned Judge')}</td>
+        <td class="py-3 px-3 text-center font-mono font-bold text-slate-900">${ev.final_total_marks ?? 0} / ${ev.max_possible_marks ?? 100}</td>
+        <td class="py-3 px-3 text-center">
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${badgeCls}">${escapeHtml(st)}</span>
+        </td>
+        <td class="py-3 px-4 text-[11px] text-slate-500">${ev.updated_at ? new Date(ev.updated_at).toLocaleString() : '—'}</td>
+        <td class="py-3 px-4 text-right whitespace-nowrap">
+          <div class="inline-flex items-center gap-1.5">
+            <button type="button" class="btn-inspect-norm-eval px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold text-[11px] cursor-pointer" data-eval-id="${escapeHtml(ev.id)}">
+              Inspect &amp; History
+            </button>
+            ${['SUBMITTED', 'APPROVED'].includes(st) ? `
+              <button type="button" class="btn-reopen-norm-eval px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[11px] cursor-pointer" data-eval-id="${escapeHtml(ev.id)}">
+                Reopen
+              </button>
+            ` : ''}
+          </div>
+        </td>
+      </tr>
+    `;
+  }).join('');
+
+  tbody.querySelectorAll('.btn-inspect-norm-eval').forEach((btn) => {
+    btn.addEventListener('click', () => openEvaluationInspectModal(btn.getAttribute('data-eval-id')));
+  });
+  tbody.querySelectorAll('.btn-reopen-norm-eval').forEach((btn) => {
+    btn.addEventListener('click', () => openReopenEvaluationModal(btn.getAttribute('data-eval-id')));
+  });
+}
+
+async function openEvaluationInspectModal(evalId) {
+  const ev = (cachedNormalizedEvaluations || []).find((e) => String(e.id) === String(evalId));
+  if (!ev) return;
+  const evt = (cachedEvents || []).find((x) => String(x.id) === String(ev.event_id));
+  const titleEl = document.getElementById('inspect-eval-title');
+  const metaEl = document.getElementById('inspect-eval-meta');
+  const bodyEl = document.getElementById('inspect-eval-body');
+  const reopenBtn = document.getElementById('btn-inspect-reopen-eval');
+  const wfSt = ev.workflow_status || 'DRAFT';
+
+  if (titleEl) titleEl.textContent = `${ev.participant_name} — ${evt?.title || 'Programme'}`;
+  if (metaEl) metaEl.textContent = `Judge: ${ev.judge_name || 'Assigned Judge'} • Status: ${wfSt} • Version #${ev.version || 1}`;
+  if (reopenBtn) {
+    reopenBtn.setAttribute('data-eval-id', ev.id);
+    reopenBtn.classList.toggle('hidden', !['SUBMITTED', 'APPROVED'].includes(wfSt));
+  }
+
+  let history = [];
+  try {
+    history = await db.getEvaluationHistory(ev.id);
+  } catch (_) {}
+
+  const marks = Array.isArray(ev.marks) ? ev.marks : [];
+  if (bodyEl) {
+    bodyEl.innerHTML = `
+      <div class="grid grid-cols-3 gap-3">
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="text-[10px] font-bold uppercase text-slate-400">Raw Total</div>
+          <div class="text-lg font-mono font-extrabold text-slate-900">${ev.raw_total_marks ?? 0}</div>
+        </div>
+        <div class="p-3 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="text-[10px] font-bold uppercase text-slate-400">Penalty</div>
+          <div class="text-lg font-mono font-extrabold text-rose-700">${ev.penalty_marks || 0}</div>
+        </div>
+        <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-200">
+          <div class="text-[10px] font-bold uppercase text-indigo-500">Final Total</div>
+          <div class="text-lg font-mono font-extrabold text-indigo-900">${ev.final_total_marks ?? 0} / ${ev.max_possible_marks ?? 100}</div>
+        </div>
+      </div>
+
+      <div class="border border-slate-200 rounded-xl overflow-hidden">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-slate-50 text-slate-500 font-bold uppercase border-b border-slate-200">
+            <tr>
+              <th class="py-2 px-3">Criterion</th>
+              <th class="py-2 px-3 text-right">Max Marks</th>
+              <th class="py-2 px-3 text-right">Marks Given</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${marks.length > 0 ? marks.map((m) => `
+              <tr>
+                <td class="py-2 px-3 font-semibold text-slate-900">${escapeHtml(m.criterion_title || m.criterion_label || 'Criterion')}</td>
+                <td class="py-2 px-3 text-right font-mono text-slate-500">${m.max_marks}</td>
+                <td class="py-2 px-3 text-right font-mono font-bold text-indigo-800">${m.marks_awarded ?? m.marks_obtained ?? 0}</td>
+              </tr>
+            `).join('') : '<tr><td colspan="3" class="py-4 text-center text-slate-400">No individual criterion rows.</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+
+      ${ev.remarks ? `<div class="p-3 rounded-xl bg-slate-50 border border-slate-200"><strong>Judge Remarks:</strong> ${escapeHtml(ev.remarks)}</div>` : ''}
+      ${ev.reopen_reason ? `<div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-950"><strong>Last Reopen Reason:</strong> ${escapeHtml(ev.reopen_reason)}</div>` : ''}
+
+      <div class="space-y-2">
+        <div class="font-bold uppercase tracking-wider text-slate-500 text-[11px]">Immutable Score Change History (${history.length})</div>
+        ${history.length > 0 ? history.map((h) => `
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
+            <div>
+              <span class="px-1.5 py-0.5 rounded bg-slate-200 text-slate-800 font-mono font-bold text-[10px]">${escapeHtml(h.new_status || h.action || 'EVENT')}</span>
+              <span class="font-semibold text-slate-800 ml-1">${escapeHtml(h.actor_name || h.actor_role || 'Actor')}</span>
+              ${h.reason ? `<div class="text-[11px] text-amber-800 mt-0.5">Reason: ${escapeHtml(h.reason)}</div>` : ''}
+            </div>
+            <div class="text-right font-mono text-[11px] text-slate-500">
+              <div>${h.previous_status || 'NEW'} &rarr; <strong>${h.new_status}</strong> (${h.new_total ?? 0} pts)</div>
+              <div class="text-[10px]">${h.created_at ? new Date(h.created_at).toLocaleString() : ''}</div>
+            </div>
+          </div>
+        `).join('') : '<div class="text-slate-400 italic">No history events recorded.</div>'}
+      </div>
+    `;
+  }
+
+  document.getElementById('modal-inspect-evaluation')?.classList.add('show');
+}
+
+function openReopenEvaluationModal(evalId) {
+  const ev = (cachedNormalizedEvaluations || []).find((e) => String(e.id) === String(evalId));
+  if (!ev) return;
+  const idInp = document.getElementById('reopen-eval-id');
+  const sumEl = document.getElementById('reopen-eval-summary');
+  const reasonEl = document.getElementById('reopen-eval-reason');
+  if (idInp) idInp.value = ev.id;
+  if (sumEl) sumEl.textContent = `${ev.participant_name} • Judge: ${ev.judge_name || 'Assigned Judge'} • Current Marks: ${ev.final_total_marks ?? 0}/${ev.max_possible_marks ?? 100} (${ev.workflow_status})`;
+  if (reasonEl) reasonEl.value = '';
+  document.getElementById('modal-reopen-evaluation')?.classList.add('show');
+}
+
 function setupJudgmentsControls() {
   const tokenInput = document.getElementById('judge-form-token');
   const btnRegen = document.getElementById('btn-judge-regen-preview-token');
@@ -9395,6 +10247,112 @@ function setupJudgmentsControls() {
   fillFreshJudgeToken();
 
   if (btnRegen) btnRegen.addEventListener('click', fillFreshJudgeToken);
+  document.getElementById('btn-open-criteria-config-from-scoring')?.addEventListener('click', () => {
+    const activeEventId = document.getElementById('scoring-event-select')?.value || '';
+    switchTab('judgments');
+    const cfgSel = document.getElementById('cfg-prog-event');
+    if (cfgSel && activeEventId) {
+      cfgSel.value = activeEventId;
+      loadConfigPanelForEvent(activeEventId);
+    }
+    const evalEvtSel = document.getElementById('eval-filter-event');
+    if (evalEvtSel && activeEventId) {
+      evalEvtSel.value = activeEventId;
+      renderNormalizedEvaluationsWorkflow();
+    }
+    document.getElementById('programme-scoring-config-card')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  document.getElementById('cfg-prog-event')?.addEventListener('change', (e) => {
+    loadConfigPanelForEvent(e.target.value);
+  });
+  document.getElementById('btn-cfg-apply-preset')?.addEventListener('click', () => {
+    const presetKey = document.getElementById('cfg-load-preset-select')?.value || 'standard';
+    const presetMap = { elocution: 'oratory', qiraat: 'qiraath', nasheed: 'qiraath', calligraphy: 'arts' };
+    const mappedKey = presetMap[presetKey] || presetKey;
+    const preset = SCORING_RUBRIC_PRESETS[mappedKey] || SCORING_RUBRIC_PRESETS.standard;
+    activeConfigCriteriaRows = (preset.criteria || []).map((c, idx) => ({
+      criterion_key: c.id || `crit_${idx + 1}`,
+      title: c.label,
+      description: c.description || c.desc || '',
+      max_marks: Number(c.max || 25),
+      is_tie_breaker: idx < 2,
+      tie_breaker_priority: idx + 1,
+    }));
+    renderConfigCriteriaRows();
+    showToast(`Loaded "${preset.name}" criteria into builder.`, 'info');
+  });
+  document.getElementById('btn-cfg-add-criterion')?.addEventListener('click', () => {
+    activeConfigCriteriaRows.push({
+      criterion_key: `crit_${activeConfigCriteriaRows.length + 1}`,
+      title: `Criterion ${activeConfigCriteriaRows.length + 1}`,
+      description: '',
+      max_marks: 10,
+      is_primary_tie_breaker: activeConfigCriteriaRows.length === 0,
+      is_secondary_tie_breaker: false,
+    });
+    renderConfigCriteriaRows();
+  });
+  document.getElementById('btn-cfg-save-config')?.addEventListener('click', saveProgrammeScoringConfigFromUI);
+
+  ['eval-filter-category', 'eval-filter-event', 'eval-filter-judge', 'eval-filter-team', 'eval-filter-status'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('change', renderNormalizedEvaluationsWorkflow);
+  });
+  document.getElementById('eval-filter-participant')?.addEventListener('input', renderNormalizedEvaluationsWorkflow);
+
+  document.getElementById('btn-inspect-reopen-eval')?.addEventListener('click', (e) => {
+    const evalId = e.currentTarget.getAttribute('data-eval-id');
+    document.getElementById('modal-inspect-evaluation')?.classList.remove('show');
+    if (evalId) openReopenEvaluationModal(evalId);
+  });
+
+  document.getElementById('form-reopen-evaluation')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const evalId = document.getElementById('reopen-eval-id')?.value;
+    const reason = (document.getElementById('reopen-eval-reason')?.value || '').trim();
+    if (!evalId || reason.length < 3) {
+      showToast('Please provide an official audit reason (at least 3 characters).', 'warning');
+      return;
+    }
+    const btn = document.getElementById('btn-confirm-reopen-eval');
+    if (btn) btn.disabled = true;
+    try {
+      await db.adminReopenEvaluation(evalId, reason);
+      document.getElementById('modal-reopen-evaluation')?.classList.remove('show');
+      logAudit('EVALUATION_REOPENED', `Reopened evaluation ${evalId}: ${reason}`);
+      showToast('Evaluation reopened for judge revision.', 'warning');
+      await refreshJudgmentsDataOnly();
+    } catch (err) {
+      showToast('Failed to reopen evaluation: ' + err.message, 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  const runProgrammeTransition = async (action, label) => {
+    const eventId = document.getElementById('eval-filter-event')?.value;
+    if (!eventId) {
+      showToast('Filter by a specific Programme first.', 'warning');
+      return;
+    }
+    const showMarks = document.getElementById('cfg-show-marks-public')?.checked !== false;
+    try {
+      await db.adminTransitionProgrammeWorkflow(eventId, action, { showMarks });
+      cachedWinners = await db.getWinners();
+      renderWinnersTab();
+      renderAnalyticsTab();
+      logAudit(`PROGRAMME_${action.toUpperCase()}`, `${label} for programme ${eventId}`);
+      showToast(`${label} completed!`, 'success');
+      await refreshJudgmentsDataOnly();
+    } catch (err) {
+      showToast(`Failed to ${action}: ` + err.message, 'error');
+    }
+  };
+
+  document.getElementById('btn-workflow-approve-prog')?.addEventListener('click', () => runProgrammeTransition('approve', 'Approved & locked programme results'));
+  document.getElementById('btn-workflow-publish-prog')?.addEventListener('click', () => runProgrammeTransition('publish', 'Published verified results publicly'));
+  document.getElementById('btn-workflow-unpublish-prog')?.addEventListener('click', () => runProgrammeTransition('unpublish', 'Unpublished results to Approved state'));
+
   document.getElementById('btn-verify-judge-cloud')?.addEventListener('click', async () => {
     const syncBtn = document.getElementById('btn-verify-judge-cloud');
     if (syncBtn) syncBtn.disabled = true;
@@ -9410,7 +10368,7 @@ function setupJudgmentsControls() {
       } else {
         db._judgeCloudSyncState = 'missing_tables';
         renderJudgmentsTab();
-        showToast('Cloud tables still missing (PGRST205). Run migrations/20261128_add_judge_judgment_system.sql in Supabase SQL Editor.', 'warning');
+        showToast('Cloud tables still missing (PGRST205). Run migrations/20261128_add_judge_judgment_system.sql and 20261202_premium_scoring_system.sql in Supabase SQL Editor.', 'warning');
       }
     } catch (err) {
       showToast('Cloud verification failed: ' + err.message, 'error');
@@ -9490,6 +10448,8 @@ function setupJudgmentsControls() {
       const judgeName = document.getElementById('judge-form-name')?.value?.trim() || '';
       const judgeEmail = document.getElementById('judge-form-email')?.value?.trim() || '';
       const expiresAt = document.getElementById('judge-form-expires')?.value || '';
+      const weightVal = Math.max(0.1, Number(document.getElementById('judge-form-weight')?.value || 1) || 1);
+      const instrVal = document.getElementById('judge-form-instructions')?.value?.trim() || '';
       const tokenVal = (document.getElementById('judge-form-token')?.value || '').trim().toUpperCase();
       const submitBtn = document.getElementById('btn-generate-judge-token');
 
@@ -9509,6 +10469,8 @@ function setupJudgmentsControls() {
           judge_name: judgeName,
           judge_email: judgeEmail,
           expires_at: expiresAt || null,
+          weight: weightVal,
+          programme_instructions: instrVal,
           token: tokenVal || generateJudgeToken(),
         });
 

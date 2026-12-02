@@ -544,4 +544,15 @@ CREATE POLICY "Allow all for judgment_entries"
 GRANT ALL ON public.judge_tokens TO anon, authenticated, service_role;
 GRANT ALL ON public.judgment_entries TO anon, authenticated, service_role;
 
+-- ==============================================================================
+-- IMPORTANT: PREMIUM COMPETITION SCORING & HARDENED RLS UPGRADE
+-- ==============================================================================
+-- Apply migrations/20261202_premium_scoring_system.sql in Supabase SQL Editor
+-- after running this base schema to provision normalized scoring tables
+-- (fests, scoring_categories, programme_scoring_config, scoring_criteria,
+-- judge_assignments, evaluations, evaluation_marks, evaluation_history,
+-- result_calculations, result_approvals, published_results), strict RLS,
+-- immutable audit triggers, and atomic evaluation/publication RPCs.
+
+
 

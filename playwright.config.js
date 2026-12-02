@@ -20,7 +20,7 @@ export default defineConfig({
   webServer: {
     command: 'node tests/static-server.mjs',
     url: 'http://127.0.0.1:4177/welcome.html',
-    reuseExistingServer: false,
+    reuseExistingServer: !process.env.CI,
     timeout: 20_000,
   },
 });

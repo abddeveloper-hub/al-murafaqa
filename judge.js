@@ -10,15 +10,27 @@ import {
   SCORING_RUBRIC_PRESETS,
   inferRubricPresetForEvent,
   evaluateScoreGrade,
+  validateCriteriaMarks,
+  generateUuid,
 } from './supabase-config.js';
 
 const SESSION_KEY = 'almurafaqa_judge_session_token';
 const DRAFT_KEY_PREFIX = 'almurafaqa_judge_draft_';
+const SC_DRAFT_KEY_PREFIX = 'almurafaqa_judge_eval_draft_';
 
 let activeToken = '';
 let activeTokenRecord = null;
 let activeFest = null;
 let activeEntry = null;
+let workspaceConfig = null;
+let workspaceAssignment = null;
+let workspaceApproval = null;
+let workspaceCriteria = [];
+let workspaceCompetitors = [];
+let workspaceEvaluations = [];
+let selectedSubjectKey = '';
+let pendingSubmitClientSubId = '';
+let lastFailedSaveArgs = null;
 let rulesState = [];
 let remarksState = [];
 let realtimeChannel = null;
@@ -205,9 +217,26 @@ function computeRowTotal(row, scoredRules = getScoredCriterionRules()) {
 
 function populateWorkspace(verified) {
   activeTokenRecord = verified.tokenRecord;
-  activeFest = verified.fest;
-  activeEntry = verified.entry || null;
+  activeFest = verified.programme || verified.fest;
+  activeEntry = verified.legacyEntry || verified.entry || null;
   activeToken = activeTokenRecord.token;
+
+  workspaceConfig = verified.config || {
+    event_id: activeFest.id,
+    competition_mode: activeFest.participation_type === 'team' ? 'team' : 'individual',
+    category_type: activeFest.category || 'General',
+    allow_decimals: true,
+    aggregation_method: 'average',
+    max_total_marks: 100,
+  };
+  workspaceAssignment = verified.assignment || {
+    weight: activeTokenRecord.weight || 1,
+    instructions: activeTokenRecord.instructions || '',
+  };
+  workspaceApproval = verified.approval || null;
+  workspaceCriteria = Array.isArray(verified.criteria) ? verified.criteria : [];
+  workspaceCompetitors = Array.isArray(verified.competitors) ? verified.competitors : [];
+  workspaceEvaluations = Array.isArray(verified.evaluations) ? verified.evaluations : [];
 
   try { sessionStorage.setItem(SESSION_KEY, activeToken); } catch (_) {}
 
@@ -223,8 +252,31 @@ function populateWorkspace(verified) {
   document.getElementById('badge-judge-token-chip').textContent = activeToken;
 
   document.getElementById('fest-banner-title').textContent = activeFest.title || 'Assigned Fest';
-  document.getElementById('fest-banner-details').textContent = `${codePart}${activeFest.category || 'Programme'} • Day ${activeFest.day_number || 1} (${activeFest.time_slot || 'TBA'}) • ${activeFest.venue || 'Main Stage'}${activeFest.rules ? ` — Fest Note: ${activeFest.rules}` : ''}`;
+  const customInstr = workspaceAssignment?.instructions || activeFest.rules || '';
+  document.getElementById('fest-banner-details').textContent = `${codePart}${activeFest.category || 'Programme'} • ${workspaceConfig.competition_mode === 'team' ? 'Team Event' : 'Individual Event'} • Day ${activeFest.day_number || 1} (${activeFest.time_slot || 'TBA'}) • ${activeFest.venue || 'Main Stage'}${customInstr ? ` — Instructions: ${customInstr}` : ''}`;
   document.getElementById('fest-banner-judge').textContent = `${activeTokenRecord.judge_name}${activeTokenRecord.judge_email ? ` (${activeTokenRecord.judge_email})` : ''}`;
+
+  const decBadge = document.getElementById('judge-config-decimals-badge');
+  if (decBadge) {
+    decBadge.textContent = workspaceConfig.allow_decimals !== false ? 'Decimals: Allowed' : 'Whole Marks Only';
+  }
+  const weightBadge = document.getElementById('judge-config-weight-badge');
+  if (weightBadge) {
+    weightBadge.textContent = `Weight: ${Number(workspaceAssignment?.weight || 1).toFixed(2).replace(/\.?0+$/, '')}x`;
+  }
+  const progLockBadge = document.getElementById('judge-sc-programme-lock-badge');
+  if (progLockBadge) {
+    if (workspaceApproval?.status === 'PUBLISHED') {
+      progLockBadge.className = 'px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 text-[10px] font-bold uppercase tracking-wider';
+      progLockBadge.textContent = 'Published & Locked';
+    } else if (workspaceApproval?.is_locked || workspaceApproval?.status === 'APPROVED') {
+      progLockBadge.className = 'px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold uppercase tracking-wider';
+      progLockBadge.textContent = 'Approved & Locked';
+    } else {
+      progLockBadge.className = 'px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold uppercase tracking-wider';
+      progLockBadge.textContent = 'Accepting Evaluations';
+    }
+  }
 
   const summaryEl = document.getElementById('judge-rules-summary');
   if (summaryEl) {
@@ -253,14 +305,23 @@ function populateWorkspace(verified) {
     summaryEl.value = restoredDraft.rules_summary;
   }
 
-  rulesState = Array.isArray(sourceRules) && sourceRules.length > 0
-    ? sourceRules.map((r, i) => ({
-        id: r.id || `rule_${Date.now()}_${i}`,
-        title: r.title || '',
-        description: r.description || '',
-        max_points: r.max_points ?? '',
-      }))
-    : [{ id: `rule_${Date.now()}_0`, title: '', description: '', max_points: '' }];
+  if (Array.isArray(sourceRules) && sourceRules.length > 0) {
+    rulesState = sourceRules.map((r, i) => ({
+      id: r.id || `rule_${Date.now()}_${i}`,
+      title: r.title || '',
+      description: r.description || '',
+      max_points: r.max_points ?? '',
+    }));
+  } else if (workspaceCriteria.some((c) => c && !String(c.id || '').startsWith('preset_'))) {
+    rulesState = workspaceCriteria.map((c) => ({
+      id: c.id,
+      title: c.title,
+      description: c.description || '',
+      max_points: c.max_marks,
+    }));
+  } else {
+    rulesState = [{ id: `rule_${Date.now()}_0`, title: '', description: '', max_points: '' }];
+  }
 
   remarksState = Array.isArray(sourceRemarks)
     ? sourceRemarks.map((m, i) => ({
@@ -280,6 +341,14 @@ function populateWorkspace(verified) {
 
   renderRulesList();
   renderScoringGrid();
+  renderScorecardCompetitorsList();
+  if (!selectedSubjectKey || !workspaceCompetitors.some((c) => c.subject_key === selectedSubjectKey)) {
+    const firstKey = workspaceCompetitors[0]?.subject_key || workspaceEvaluations[0]?.subject_key || '';
+    if (firstKey) selectScorecardSubject(firstKey);
+    else renderScorecardForm();
+  } else {
+    selectScorecardSubject(selectedSubjectKey);
+  }
   updatePublicationStatusPill(activeEntry);
   if (restoredDraft) {
     isDirty = true;
@@ -739,13 +808,28 @@ function renderScoringGrid() {
   recomputeJudgeGridRanks();
 }
 
-async function validateActiveSessionStillValid() {
-  if (!activeToken) return;
+let _validatingSession = false;
+let _lastValidatedAt = 0;
+let _storageWatchBound = false;
+
+async function validateActiveSessionStillValid(force = false) {
+  if (!activeToken || _validatingSession) return;
+  const now = Date.now();
+  if (!force && now - _lastValidatedAt < 4000) return;
+  _validatingSession = true;
+  _lastValidatedAt = now;
   try {
-    const res = await db.verifyJudgeToken(activeToken);
-    if (res?.entry) {
-      activeEntry = res.entry;
+    const ws = await db.loadJudgeWorkspace(activeToken, { touchActivity: false });
+    if (ws?.legacyEntry || ws?.entry) {
+      activeEntry = ws.legacyEntry || ws.entry;
       updatePublicationStatusPill(activeEntry);
+    }
+    if (Array.isArray(ws?.evaluations)) {
+      workspaceEvaluations = ws.evaluations;
+      workspaceApproval = ws.approval || workspaceApproval;
+      workspaceCriteria = Array.isArray(ws.criteria) && ws.criteria.length > 0 ? ws.criteria : workspaceCriteria;
+      renderScorecardCompetitorsList();
+      if (selectedSubjectKey && !isDirty) renderScorecardForm();
     }
   } catch (err) {
     const msg = err?.message || '';
@@ -753,6 +837,8 @@ async function validateActiveSessionStillValid() {
       showAuthGate(msg || 'This token is invalid or has been revoked by the admin');
       showToast('Session ended: your token was revoked or expired.', 'error');
     }
+  } finally {
+    _validatingSession = false;
   }
 }
 
@@ -760,28 +846,44 @@ function startSessionSecurityWatch() {
   if (heartbeatTimer) clearInterval(heartbeatTimer);
   heartbeatTimer = setInterval(() => {
     if (!document.hidden && activeToken) {
-      validateActiveSessionStillValid();
+      validateActiveSessionStillValid(true);
     }
   }, 15000);
 
-  window.addEventListener('storage', (e) => {
-    if ((e.key === 'almurafaqa_judge_tokens' || e.key === 'almurafaqa_judgment_entries') && activeToken) {
-      validateActiveSessionStillValid();
-    }
-  });
+  if (!_storageWatchBound) {
+    _storageWatchBound = true;
+    window.addEventListener('storage', (e) => {
+      if ((e.key === 'almurafaqa_judge_tokens' || e.key === 'almurafaqa_judgment_entries') && activeToken) {
+        validateActiveSessionStillValid(false);
+      }
+    });
+  }
 
   if (!realtimeChannel) {
     getSupabaseClient().then((client) => {
       if (!client || realtimeChannel) return;
-      realtimeChannel = client
+      const ch = client
         .channel(`judge:token_${activeTokenRecord?.id || 'portal'}`)
-        .on('postgres_changes', { event: '*', schema: 'public', table: 'judge_tokens' }, () => {
-          if (activeToken) validateActiveSessionStillValid();
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'judge_tokens' }, (payload) => {
+          if (!activeToken) return;
+          const nextRow = payload?.new;
+          if (
+            payload?.eventType === 'UPDATE' &&
+            nextRow &&
+            nextRow.id === activeTokenRecord?.id &&
+            nextRow.is_active === activeTokenRecord?.is_active &&
+            nextRow.expires_at === activeTokenRecord?.expires_at &&
+            nextRow.fest_id === activeTokenRecord?.fest_id &&
+            nextRow.token === activeTokenRecord?.token
+          ) {
+            return;
+          }
+          validateActiveSessionStillValid(false);
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'judgment_entries' }, () => {
-          if (activeToken) validateActiveSessionStillValid();
-        })
-        .subscribe();
+          if (activeToken) validateActiveSessionStillValid(false);
+        });
+      realtimeChannel = ch.subscribe();
     }).catch(() => {});
   }
 }
@@ -795,9 +897,9 @@ async function authenticateWithToken(rawToken) {
   setAuthError('');
 
   try {
-    const verified = await db.verifyJudgeToken(rawToken);
+    const verified = await db.loadJudgeWorkspace(rawToken);
     populateWorkspace(verified);
-    showToast(`Authenticated for Fest: ${verified.fest.title}`, 'success');
+    showToast(`Authenticated for Programme: ${(verified.programme || verified.fest).title}`, 'success');
   } catch (err) {
     showAuthGate(err?.message || 'This token is invalid or has been revoked by the admin');
   } finally {
@@ -1027,6 +1129,7 @@ function bindEvents() {
 
 document.addEventListener('DOMContentLoaded', async () => {
   bindEvents();
+  bindScorecardEvents();
   const params = new URLSearchParams(window.location.search);
   const urlToken = (params.get('token') || '').trim();
   const savedSessionToken = (() => {
@@ -1042,3 +1145,577 @@ document.addEventListener('DOMContentLoaded', async () => {
     showAuthGate('');
   }
 });
+
+// ==============================================================================
+// FOCUSED CRITERION SCORECARD & DRAFT -> SUBMIT WORKFLOW ENGINE
+// ==============================================================================
+
+function getEffectiveScorecardCriteria() {
+  if (Array.isArray(workspaceCriteria) && workspaceCriteria.length > 0) {
+    return workspaceCriteria;
+  }
+  const scoredFromRules = getScoredCriterionRules();
+  if (scoredFromRules.length > 0) {
+    return scoredFromRules.map((r, idx) => ({
+      id: r.id,
+      title: r.title || `Criterion ${idx + 1}`,
+      description: r.description || '',
+      max_marks: Number(r.max_points || 100),
+      display_order: idx + 1,
+    }));
+  }
+  const presetKey = inferRubricPresetForEvent(activeFest);
+  const preset = SCORING_RUBRIC_PRESETS[presetKey] || SCORING_RUBRIC_PRESETS.standard;
+  return preset.criteria.map((c, idx) => ({
+    id: null,
+    title: c.label,
+    description: c.description,
+    max_marks: c.max,
+    display_order: idx + 1,
+  }));
+}
+
+function getScorecardDraftStorageKey(subjectKey) {
+  if (!activeToken || !activeFest?.id || !subjectKey) return '';
+  return `${SC_DRAFT_KEY_PREFIX}${activeToken}_${activeFest.id}_${subjectKey}`;
+}
+
+function setScorecardSaveState(label, tone = 'neutral', showRetry = false) {
+  const pill = document.getElementById('judge-sc-save-state');
+  const retryBtn = document.getElementById('btn-judge-sc-retry-sync');
+  const tones = {
+    neutral: { cls: 'bg-slate-100 text-slate-600 border-slate-200', dot: 'bg-slate-400' },
+    saving: { cls: 'bg-blue-50 text-blue-800 border-blue-200', dot: 'bg-blue-500 animate-pulse' },
+    draft: { cls: 'bg-amber-50 text-amber-900 border-amber-200', dot: 'bg-amber-500' },
+    saved: { cls: 'bg-emerald-50 text-emerald-800 border-emerald-200', dot: 'bg-emerald-600' },
+    error: { cls: 'bg-rose-50 text-rose-800 border-rose-300', dot: 'bg-rose-600' },
+  };
+  const cfg = tones[tone] || tones.neutral;
+  if (pill) {
+    pill.className = `inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-bold ${cfg.cls}`;
+    pill.innerHTML = `<span class="w-2 h-2 rounded-full ${cfg.dot}"></span><span>${escapeHtml(label)}</span>`;
+  }
+  if (retryBtn) {
+    retryBtn.classList.toggle('hidden', !showRetry);
+  }
+}
+
+function renderScorecardCompetitorsList() {
+  const box = document.getElementById('judge-sc-competitors-list');
+  if (!box) return;
+  const query = (document.getElementById('judge-sc-search')?.value || '').trim().toLowerCase();
+
+  const evalByKey = new Map((workspaceEvaluations || []).map((e) => [e.subject_key, e]));
+  const combined = [...(workspaceCompetitors || [])];
+  (workspaceEvaluations || []).forEach((ev) => {
+    if (!combined.some((c) => c.subject_key === ev.subject_key)) {
+      combined.push({
+        subject_key: ev.subject_key,
+        subject_type: ev.subject_type || 'individual',
+        registration_id: ev.registration_id || null,
+        team_student_id: ev.team_student_id || null,
+        team_group_id: ev.team_group_id || null,
+        participant_name: ev.participant_name,
+        team_or_institution: ev.team_or_institution || '',
+        chest_number: ev.chest_number || '',
+      });
+    }
+  });
+
+  const filtered = combined.filter((c) => {
+    if (!query) return true;
+    return (c.participant_name || '').toLowerCase().includes(query) ||
+      (c.team_or_institution || '').toLowerCase().includes(query) ||
+      (c.chest_number || '').toLowerCase().includes(query);
+  });
+
+  if (filtered.length === 0) {
+    box.innerHTML = '<div class="p-4 text-center text-xs text-slate-400 bg-white border border-dashed border-slate-200 rounded-xl">No participants/teams yet. Click "+ Add Contender" above to evaluate a contender.</div>';
+    return;
+  }
+
+  box.innerHTML = filtered.map((c) => {
+    const ev = evalByKey.get(c.subject_key);
+    const status = ev?.workflow_status || 'PENDING';
+    const isSelected = c.subject_key === selectedSubjectKey;
+    const badgeMap = {
+      DRAFT: 'bg-amber-100 text-amber-900',
+      REOPENED: 'bg-orange-100 text-orange-900',
+      SUBMITTED: 'bg-blue-100 text-blue-900',
+      APPROVED: 'bg-emerald-100 text-emerald-900',
+      PUBLISHED: 'bg-purple-100 text-purple-900',
+      PENDING: 'bg-slate-100 text-slate-500',
+    };
+    const instDisp = judgeBlindMode ? 'Masked (Blind Mode)' : (c.team_or_institution || 'Participant');
+    return `
+      <button type="button" class="btn-sc-select-subject w-full text-left p-3 rounded-xl border transition-all cursor-pointer ${
+        isSelected ? 'bg-indigo-50 border-indigo-500 shadow-xs' : 'bg-white border-slate-200 hover:border-slate-300'
+      }" data-subject-key="${escapeHtml(c.subject_key)}">
+        <div class="flex items-center justify-between gap-2">
+          <span class="font-bold text-xs text-slate-900 truncate">${escapeHtml(c.participant_name)}</span>
+          <span class="px-1.5 py-0.5 rounded font-extrabold text-[9px] uppercase shrink-0 ${badgeMap[status] || badgeMap.PENDING}">${escapeHtml(status)}</span>
+        </div>
+        <div class="flex items-center justify-between gap-2 mt-1 text-[10px] text-slate-500">
+          <span class="truncate">${c.chest_number ? `<span class="font-mono font-bold text-slate-700 mr-1">${escapeHtml(c.chest_number)}</span>` : ''}${escapeHtml(instDisp)}</span>
+          ${ev && ev.workflow_status !== 'PENDING' ? `<span class="font-mono font-bold text-indigo-800 shrink-0">${escapeHtml(String(ev.final_total_marks))}/${escapeHtml(String(ev.max_possible_marks || 100))}</span>` : ''}
+        </div>
+      </button>
+    `;
+  }).join('');
+
+  box.querySelectorAll('.btn-sc-select-subject').forEach((btn) => {
+    btn.addEventListener('click', () => selectScorecardSubject(btn.getAttribute('data-subject-key') || ''));
+  });
+}
+
+function getActiveSubjectObject() {
+  const fromComp = (workspaceCompetitors || []).find((c) => c.subject_key === selectedSubjectKey);
+  if (fromComp) return fromComp;
+  const fromEval = (workspaceEvaluations || []).find((e) => e.subject_key === selectedSubjectKey);
+  if (fromEval) {
+    return {
+      subject_key: fromEval.subject_key,
+      subject_type: fromEval.subject_type || 'individual',
+      registration_id: fromEval.registration_id || null,
+      team_student_id: fromEval.team_student_id || null,
+      team_group_id: fromEval.team_group_id || null,
+      participant_name: fromEval.participant_name,
+      team_or_institution: fromEval.team_or_institution || '',
+      chest_number: fromEval.chest_number || '',
+    };
+  }
+  return null;
+}
+
+function selectScorecardSubject(subjectKey) {
+  selectedSubjectKey = subjectKey || '';
+  renderScorecardCompetitorsList();
+  renderScorecardForm();
+}
+
+function saveScorecardRecoveryDraft() {
+  if (!selectedSubjectKey) return;
+  const key = getScorecardDraftStorageKey(selectedSubjectKey);
+  if (!key) return;
+  try {
+    const marks = collectScorecardMarksInput();
+    localStorage.setItem(key, JSON.stringify({
+      saved_at: Date.now(),
+      entry_status: document.getElementById('judge-sc-entry-status')?.value || 'scored',
+      penalty_marks: Number(document.getElementById('judge-sc-penalty')?.value || 0),
+      penalty_reason: document.getElementById('judge-sc-penalty-reason')?.value || '',
+      remarks: document.getElementById('judge-sc-remarks')?.value || '',
+      marks,
+    }));
+    isDirty = true;
+    setScorecardSaveState('Unsaved local changes', 'draft');
+  } catch (_) {}
+}
+
+function clearScorecardRecoveryDraft(subjectKey) {
+  const key = getScorecardDraftStorageKey(subjectKey);
+  if (key) {
+    try { localStorage.removeItem(key); } catch (_) {}
+  }
+}
+
+function renderScorecardForm() {
+  const emptyEl = document.getElementById('judge-sc-empty-state');
+  const formEl = document.getElementById('judge-sc-active-form');
+  const subject = getActiveSubjectObject();
+  if (!subject) {
+    emptyEl?.classList.remove('hidden');
+    formEl?.classList.add('hidden');
+    return;
+  }
+
+  emptyEl?.classList.add('hidden');
+  formEl?.classList.remove('hidden');
+
+  const existingEval = (workspaceEvaluations || []).find((e) => e.subject_key === subject.subject_key) || null;
+  const workflowStatus = existingEval?.workflow_status || 'PENDING';
+  const programmeLocked = Boolean(workspaceApproval?.is_locked || ['APPROVED', 'PUBLISHED'].includes(workspaceApproval?.status));
+  const isLocked = programmeLocked || ['SUBMITTED', 'APPROVED', 'PUBLISHED'].includes(workflowStatus);
+
+  // Check unsaved draft newer than server evaluation
+  let recoveryDraft = null;
+  if (!isLocked) {
+    try {
+      const raw = localStorage.getItem(getScorecardDraftStorageKey(subject.subject_key));
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        const serverTs = existingEval?.updated_at ? new Date(existingEval.updated_at).getTime() : 0;
+        if (parsed && Number(parsed.saved_at || 0) >= serverTs) recoveryDraft = parsed;
+      }
+    } catch (_) {}
+  }
+
+  document.getElementById('judge-sc-chest-pill').textContent = subject.chest_number || 'CONTENDER';
+  document.getElementById('judge-sc-type-pill').textContent = subject.subject_type === 'team' ? 'Team' : 'Individual';
+  document.getElementById('judge-sc-workflow-pill').textContent = workflowStatus;
+  document.getElementById('judge-sc-version-pill').textContent = `v${existingEval?.version || 1}`;
+  document.getElementById('judge-sc-active-name').textContent = subject.participant_name;
+  document.getElementById('judge-sc-active-inst').textContent = judgeBlindMode
+    ? 'Institution Masked (Blind Mode)'
+    : (subject.team_or_institution || 'Festival Contender');
+
+  const reopenBanner = document.getElementById('judge-sc-reopen-banner');
+  const reopenText = document.getElementById('judge-sc-reopen-reason');
+  if (workflowStatus === 'REOPENED' && existingEval?.reopen_reason) {
+    reopenBanner?.classList.remove('hidden');
+    if (reopenText) reopenText.textContent = existingEval.reopen_reason;
+  } else {
+    reopenBanner?.classList.add('hidden');
+  }
+
+  const lockedBanner = document.getElementById('judge-sc-locked-banner');
+  if (lockedBanner) lockedBanner.classList.toggle('hidden', !isLocked);
+
+  const statusSel = document.getElementById('judge-sc-entry-status');
+  const penaltyEl = document.getElementById('judge-sc-penalty');
+  const penaltyReasonEl = document.getElementById('judge-sc-penalty-reason');
+  const remarksEl = document.getElementById('judge-sc-remarks');
+
+  if (statusSel) {
+    statusSel.value = recoveryDraft?.entry_status || existingEval?.entry_status || 'scored';
+    statusSel.disabled = isLocked;
+  }
+  if (penaltyEl) {
+    penaltyEl.value = String(recoveryDraft?.penalty_marks ?? existingEval?.penalty_marks ?? 0);
+    penaltyEl.disabled = isLocked || statusSel?.value !== 'scored';
+  }
+  if (penaltyReasonEl) {
+    penaltyReasonEl.value = recoveryDraft?.penalty_reason ?? existingEval?.penalty_reason ?? '';
+    penaltyReasonEl.disabled = isLocked;
+  }
+  if (remarksEl) {
+    remarksEl.value = recoveryDraft?.remarks ?? existingEval?.remarks ?? '';
+    remarksEl.disabled = isLocked;
+  }
+
+  const criteria = getEffectiveScorecardCriteria();
+  const tbody = document.getElementById('judge-sc-criteria-tbody');
+  const savedMarksList = recoveryDraft?.marks || existingEval?.marks || [];
+  const allowDec = workspaceConfig?.allow_decimals !== false;
+  const isScored = (statusSel?.value || 'scored') === 'scored';
+
+  if (tbody) {
+    tbody.innerHTML = criteria.map((crit, idx) => {
+      const matched = savedMarksList.find(
+        (m) =>
+          (crit.id && m.criterion_id === crit.id) ||
+          String(m.criterion_title || '').trim().toLowerCase() === String(crit.title || '').trim().toLowerCase()
+      );
+      const val = matched?.marks_awarded ?? '';
+      return `
+        <tr class="hover:bg-slate-50/70">
+          <td class="py-3 px-4">
+            <div class="font-bold text-slate-900">${escapeHtml(crit.title)}</div>
+            ${crit.description ? `<div class="text-[11px] text-slate-500 mt-0.5">${escapeHtml(crit.description)}</div>` : ''}
+          </td>
+          <td class="py-3 px-4 text-right font-mono font-bold text-slate-600">${escapeHtml(String(crit.max_marks))}</td>
+          <td class="py-3 px-4 text-right">
+            <input
+              type="number"
+              min="0"
+              max="${escapeHtml(String(crit.max_marks))}"
+              step="${allowDec ? '0.5' : '1'}"
+              ${isLocked || !isScored ? 'disabled' : ''}
+              data-crit-idx="${idx}"
+              data-crit-id="${escapeHtml(crit.id || '')}"
+              data-crit-title="${escapeHtml(crit.title)}"
+              data-crit-order="${escapeHtml(String(crit.display_order || idx + 1))}"
+              data-crit-max="${escapeHtml(String(crit.max_marks))}"
+              value="${val !== '' && val !== null && val !== undefined ? escapeHtml(String(val)) : ''}"
+              placeholder="0 – ${escapeHtml(String(crit.max_marks))}"
+              class="input-sc-criterion w-28 h-9 px-2.5 bg-slate-50 border border-slate-300 focus:bg-white focus:border-indigo-600 rounded-lg font-mono text-sm font-bold text-right text-slate-900 focus:outline-none disabled:bg-slate-100 disabled:text-slate-500"
+            />
+          </td>
+        </tr>
+      `;
+    }).join('');
+
+    tbody.querySelectorAll('.input-sc-criterion').forEach((inp) => {
+      inp.addEventListener('input', () => {
+        recomputeScorecardSummary();
+        saveScorecardRecoveryDraft();
+      });
+    });
+  }
+
+  document.getElementById('btn-judge-save-draft')?.toggleAttribute('disabled', isLocked);
+  document.getElementById('btn-judge-submit-eval')?.toggleAttribute('disabled', isLocked);
+
+  if (recoveryDraft) {
+    setScorecardSaveState('Recovered local draft (unsynced)', 'draft');
+  } else if (workflowStatus === 'SUBMITTED' || workflowStatus === 'APPROVED' || workflowStatus === 'PUBLISHED') {
+    setScorecardSaveState(`${workflowStatus} (Locked ✓)`, 'saved');
+  } else if (workflowStatus === 'DRAFT') {
+    setScorecardSaveState('Draft Saved ✓', 'saved');
+  } else if (workflowStatus === 'REOPENED') {
+    setScorecardSaveState('Reopened — Edit & Resubmit', 'draft');
+  } else {
+    setScorecardSaveState('Not Saved Yet', 'neutral');
+  }
+
+  recomputeScorecardSummary();
+}
+
+function collectScorecardMarksInput() {
+  return Array.from(document.querySelectorAll('#judge-sc-criteria-tbody .input-sc-criterion')).map((inp) => {
+    const raw = inp.value.trim();
+    return {
+      criterion_id: inp.getAttribute('data-crit-id') || null,
+      criterion_title: inp.getAttribute('data-crit-title') || 'Criterion',
+      criterion_order: Number(inp.getAttribute('data-crit-order') || 1),
+      max_marks: Number(inp.getAttribute('data-crit-max') || 100),
+      marks_awarded: raw === '' ? 0 : Number(raw),
+      _isBlank: raw === '',
+    };
+  });
+}
+
+function recomputeScorecardSummary() {
+  const criteria = getEffectiveScorecardCriteria();
+  const marks = collectScorecardMarksInput();
+  const entryStatus = document.getElementById('judge-sc-entry-status')?.value || 'scored';
+  const penalty = Number(document.getElementById('judge-sc-penalty')?.value || 0);
+  const allowDecimals = workspaceConfig?.allow_decimals !== false;
+
+  const val = validateCriteriaMarks(marks, criteria, { allowDecimals, penaltyMarks: penalty });
+  const errBox = document.getElementById('judge-sc-validation-errors');
+  const submitBtn = document.getElementById('btn-judge-submit-eval');
+  const draftBtn = document.getElementById('btn-judge-save-draft');
+
+  if (entryStatus === 'scored' && !val.valid) {
+    if (errBox) {
+      errBox.textContent = val.errors.join(' ');
+      errBox.classList.remove('hidden');
+    }
+    submitBtn?.setAttribute('disabled', 'true');
+    draftBtn?.setAttribute('disabled', 'true');
+  } else {
+    errBox?.classList.add('hidden');
+    const existingEval = (workspaceEvaluations || []).find((e) => e.subject_key === selectedSubjectKey);
+    const programmeLocked = Boolean(workspaceApproval?.is_locked || ['APPROVED', 'PUBLISHED'].includes(workspaceApproval?.status));
+    const isLocked = programmeLocked || ['SUBMITTED', 'APPROVED', 'PUBLISHED'].includes(existingEval?.workflow_status);
+    if (!isLocked) {
+      submitBtn?.removeAttribute('disabled');
+      draftBtn?.removeAttribute('disabled');
+    }
+  }
+
+  const maxEl = document.getElementById('judge-sc-max-total');
+  const rawEl = document.getElementById('judge-sc-awarded-total');
+  const remEl = document.getElementById('judge-sc-remaining-marks');
+  const netEl = document.getElementById('judge-sc-net-final');
+  const gradeEl = document.getElementById('judge-sc-grade-pill');
+
+  if (maxEl) maxEl.textContent = String(val.maxPossible || 100);
+  if (rawEl) rawEl.textContent = entryStatus === 'absent' ? 'AB' : entryStatus === 'dq' ? 'DQ' : String(val.rawTotal);
+  if (remEl) remEl.textContent = entryStatus === 'scored' ? `${val.remainingMarks} pts left` : '—';
+  if (netEl) netEl.textContent = entryStatus === 'absent' ? 'AB' : entryStatus === 'dq' ? 'DQ' : `${val.finalTotal} / ${val.maxPossible || 100}`;
+  if (gradeEl) {
+    const g = evaluateScoreGrade(val.finalTotal, val.maxPossible || 100, entryStatus);
+    gradeEl.textContent = g.grade;
+    gradeEl.className = `ml-1.5 inline-flex px-2 py-0.5 rounded border font-mono text-[10px] font-bold ${g.pillClass}`;
+  }
+  return val;
+}
+
+async function persistScorecardEvaluation(action, clientSubId = '') {
+  const subject = getActiveSubjectObject();
+  if (!subject || !activeToken || !activeFest?.id) return;
+
+  const entryStatus = document.getElementById('judge-sc-entry-status')?.value || 'scored';
+  const penaltyMarks = Number(document.getElementById('judge-sc-penalty')?.value || 0);
+  const penaltyReason = document.getElementById('judge-sc-penalty-reason')?.value || '';
+  const remarks = document.getElementById('judge-sc-remarks')?.value || '';
+  const marksRaw = collectScorecardMarksInput().map(({ _isBlank, ...rest }) => rest);
+  const criteria = getEffectiveScorecardCriteria();
+  const validation = validateCriteriaMarks(marksRaw, criteria, {
+    allowDecimals: workspaceConfig?.allow_decimals !== false,
+    penaltyMarks,
+  });
+
+  if (entryStatus === 'scored' && !validation.valid) {
+    showToast(validation.errors[0], 'error');
+    return;
+  }
+
+  const existingEval = (workspaceEvaluations || []).find((e) => e.subject_key === subject.subject_key);
+  const payload = {
+    event_id: activeFest.id,
+    subject_key: subject.subject_key,
+    subject_type: subject.subject_type,
+    registration_id: subject.registration_id,
+    team_student_id: subject.team_student_id,
+    team_group_id: subject.team_group_id,
+    participant_name: subject.participant_name,
+    team_or_institution: subject.team_or_institution,
+    chest_number: subject.chest_number,
+    entry_status: entryStatus,
+    marks: validation.marks,
+    penalty_marks: penaltyMarks,
+    penalty_reason: penaltyReason,
+    remarks,
+    action,
+    expected_version: existingEval?.version ?? null,
+    client_submission_id: clientSubId || '',
+  };
+
+  setScorecardSaveState(action === 'submit' ? 'Submitting to database...' : 'Saving draft...', 'saving', false);
+  const draftBtn = document.getElementById('btn-judge-save-draft');
+  const submitBtn = document.getElementById('btn-judge-submit-eval');
+  if (draftBtn) draftBtn.disabled = true;
+  if (submitBtn) submitBtn.disabled = true;
+
+  try {
+    const saved = await db.saveJudgeEvaluation(activeToken, payload);
+    lastFailedSaveArgs = null;
+    isDirty = false;
+    clearScorecardRecoveryDraft(subject.subject_key);
+
+    const idx = workspaceEvaluations.findIndex((e) => e.subject_key === saved.subject_key);
+    if (idx >= 0) workspaceEvaluations[idx] = saved;
+    else workspaceEvaluations.unshift(saved);
+
+    renderScorecardCompetitorsList();
+    renderScorecardForm();
+    setScorecardSaveState(
+      action === 'submit' ? 'Submitted ✓' : 'Draft Saved ✓',
+      'saved',
+      false
+    );
+    showToast(
+      action === 'submit'
+        ? `Evaluation submitted for "${subject.participant_name}"!`
+        : `Draft saved for "${subject.participant_name}".`,
+      'success'
+    );
+  } catch (err) {
+    lastFailedSaveArgs = { action, clientSubId };
+    saveScorecardRecoveryDraft();
+    setScorecardSaveState(`Save Failed — Local Backup Kept`, 'error', true);
+    showToast(err?.message || 'Database save failed. Your marks are preserved locally — click Retry Save.', 'error');
+  } finally {
+    const postEval = (workspaceEvaluations || []).find((e) => e.subject_key === subject.subject_key);
+    const isLocked = ['SUBMITTED', 'APPROVED', 'PUBLISHED'].includes(postEval?.workflow_status);
+    if (draftBtn) draftBtn.disabled = isLocked;
+    if (submitBtn) submitBtn.disabled = isLocked;
+  }
+}
+
+function bindScorecardEvents() {
+  document.getElementById('judge-sc-search')?.addEventListener('input', renderScorecardCompetitorsList);
+
+  document.getElementById('btn-judge-sc-add-manual')?.addEventListener('click', () => {
+    document.getElementById('judge-sc-manual-box')?.classList.toggle('hidden');
+  });
+
+  document.getElementById('btn-judge-sc-confirm-manual')?.addEventListener('click', () => {
+    const nameEl = document.getElementById('judge-sc-manual-name');
+    const instEl = document.getElementById('judge-sc-manual-inst');
+    const chestEl = document.getElementById('judge-sc-manual-chest');
+    const name = sanitizePlainText(nameEl?.value || '', 200);
+    if (!name) {
+      showToast('Enter Participant or Team Name.', 'warning');
+      return;
+    }
+    const subject_key = `manual:${name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
+    if (!workspaceCompetitors.some((c) => c.subject_key === subject_key)) {
+      workspaceCompetitors.unshift({
+        subject_key,
+        subject_type: workspaceConfig?.competition_mode === 'team' ? 'team' : 'individual',
+        registration_id: null,
+        team_student_id: null,
+        team_group_id: null,
+        participant_name: name,
+        team_or_institution: sanitizePlainText(instEl?.value || '', 200),
+        chest_number: sanitizePlainText(chestEl?.value || '', 40),
+      });
+    }
+    if (nameEl) nameEl.value = '';
+    if (instEl) instEl.value = '';
+    if (chestEl) chestEl.value = '';
+    document.getElementById('judge-sc-manual-box')?.classList.add('hidden');
+    selectScorecardSubject(subject_key);
+  });
+
+  document.getElementById('judge-sc-entry-status')?.addEventListener('change', () => {
+    const isScored = document.getElementById('judge-sc-entry-status')?.value === 'scored';
+    document.querySelectorAll('#judge-sc-criteria-tbody .input-sc-criterion').forEach((inp) => {
+      inp.disabled = !isScored;
+    });
+    const penEl = document.getElementById('judge-sc-penalty');
+    if (penEl) penEl.disabled = !isScored;
+    recomputeScorecardSummary();
+    saveScorecardRecoveryDraft();
+  });
+
+  ['judge-sc-penalty', 'judge-sc-penalty-reason', 'judge-sc-remarks'].forEach((id) => {
+    document.getElementById(id)?.addEventListener('input', () => {
+      recomputeScorecardSummary();
+      saveScorecardRecoveryDraft();
+    });
+  });
+
+  document.getElementById('btn-judge-save-draft')?.addEventListener('click', () => persistScorecardEvaluation('draft'));
+
+  document.getElementById('btn-judge-sc-retry-sync')?.addEventListener('click', () => {
+    if (lastFailedSaveArgs) {
+      persistScorecardEvaluation(lastFailedSaveArgs.action, lastFailedSaveArgs.clientSubId);
+    } else {
+      persistScorecardEvaluation('draft');
+    }
+  });
+
+  document.getElementById('btn-judge-submit-eval')?.addEventListener('click', () => {
+    const val = recomputeScorecardSummary();
+    const entryStatus = document.getElementById('judge-sc-entry-status')?.value || 'scored';
+    if (entryStatus === 'scored' && !val.valid) {
+      showToast(val.errors[0], 'error');
+      return;
+    }
+    const subject = getActiveSubjectObject();
+    if (!subject) return;
+    pendingSubmitClientSubId = generateUuid();
+    const summaryEl = document.getElementById('confirm-submit-summary');
+    if (summaryEl) {
+      summaryEl.innerHTML = `
+        <div class="font-bold text-slate-900">${escapeHtml(subject.participant_name)} <span class="text-slate-500 font-normal">(${escapeHtml(subject.team_or_institution || 'Contender')})</span></div>
+        <div class="divide-y divide-slate-200 border border-slate-200 rounded-lg bg-white px-2.5">
+          ${val.marks.map((m) => `
+            <div class="py-1.5 flex items-center justify-between">
+              <span>${escapeHtml(m.criterion_title)}</span>
+              <span class="font-mono font-bold">${m.marks_awarded} / ${m.max_marks}</span>
+            </div>
+          `).join('')}
+        </div>
+        <div class="flex items-center justify-between pt-1 font-bold text-sm text-[#7F011F]">
+          <span>Final Net Score</span>
+          <span class="font-mono">${entryStatus === 'scored' ? `${val.finalTotal} / ${val.maxPossible}` : entryStatus.toUpperCase()}</span>
+        </div>
+      `;
+    }
+    const modal = document.getElementById('modal-confirm-judge-submit');
+    if (modal) {
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+  });
+
+  const closeConfirm = () => {
+    const modal = document.getElementById('modal-confirm-judge-submit');
+    if (modal) {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+  };
+  document.getElementById('btn-close-confirm-submit')?.addEventListener('click', closeConfirm);
+  document.getElementById('btn-cancel-confirm-submit')?.addEventListener('click', closeConfirm);
+  document.getElementById('btn-confirm-final-submit')?.addEventListener('click', async () => {
+    closeConfirm();
+    await persistScorecardEvaluation('submit', pendingSubmitClientSubId);
+  });
+}

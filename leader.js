@@ -21,6 +21,7 @@ let cachedAssignments = [];
 let cachedTeams = [];
 let cachedCategories = [];
 let cachedWinners = [];
+let cachedPublishedTeamScores = [];
 let cachedSettings = null;
 let cachedRestrictions = null;
 let currentTab = 'students';
@@ -133,7 +134,7 @@ async function loadDelegationData() {
       await db.syncAllDelegationData().catch(() => {});
     }
 
-    const [students, events, assignments, teams, categories, winners, settings, restrictions] = await Promise.all([
+    const [students, events, assignments, teams, categories, winners, settings, restrictions, pubScores] = await Promise.all([
       db.getTeamStudents(activeLeader.id),
       db.getEvents(),
       db.getTeamAssignments(activeLeader.id),
@@ -142,6 +143,7 @@ async function loadDelegationData() {
       db.getWinners ? db.getWinners() : [],
       db.getSettings ? db.getSettings() : null,
       db.getRestrictions ? db.getRestrictions() : null,
+      db.getAuthorizedLeaderResults ? db.getAuthorizedLeaderResults(activeLeader.token) : [],
     ]);
 
     cachedStudents = students || [];
@@ -150,6 +152,7 @@ async function loadDelegationData() {
     cachedTeams = teams || [];
     cachedCategories = categories || [];
     cachedWinners = winners || [];
+    cachedPublishedTeamScores = Array.isArray(pubScores) ? pubScores : [];
     cachedSettings = settings;
     cachedRestrictions = restrictions;
 
@@ -1497,6 +1500,30 @@ function renderResultsAndCheckinTab() {
   }
 
   const checkinEl = document.getElementById('leader-checkin-status-list');
+  const pubScoresEl = document.getElementById('leader-published-scores-list');
+  if (pubScoresEl) {
+    if (!Array.isArray(cachedPublishedTeamScores) || cachedPublishedTeamScores.length === 0) {
+      pubScoresEl.innerHTML = `<div class="py-4 text-center text-slate-400">No published programme scores available for ${escapeHtml(activeLeader.institution_name)} yet.</div>`;
+    } else {
+      pubScoresEl.innerHTML = cachedPublishedTeamScores.map((r) => {
+        const subjName = r.participant_name || r.subject_name || 'Contender';
+        const scoreVal = r.final_marks ?? r.final_score;
+        const maxVal = r.max_marks ?? r.max_possible;
+        return `
+        <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200">
+          <div>
+            <div class="font-bold text-slate-900">${escapeHtml(subjName)} — ${escapeHtml(r.event_title || r.event_id)}</div>
+            <div class="text-[11px] text-slate-500">${escapeHtml(r.category || 'General')} • Rank #${r.rank} (${escapeHtml(String(r.position || r.rank))})</div>
+          </div>
+          <div class="text-right font-mono font-bold text-indigo-800">
+            ${scoreVal !== null && scoreVal !== undefined ? `${scoreVal}${maxVal ? ` / ${maxVal}` : ''}` : 'Published'}
+            ${r.percentage !== null && r.percentage !== undefined ? `<div class="text-[10px] text-slate-500">${r.percentage}%</div>` : ''}
+          </div>
+        </div>
+      `;
+      }).join('');
+    }
+  }
   if (checkinEl) {
     if (cachedStudents.length === 0) {
       checkinEl.innerHTML = `<div class="py-4 text-center text-slate-400">No enrolled students yet.</div>`;
