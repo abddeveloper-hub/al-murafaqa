@@ -51,6 +51,7 @@ let cachedAuditLogs = [];
 let cachedRestrictions = null;
 let cachedTeamLeaders = [];
 let cachedTeamStudents = [];
+let cachedTeamGroups = [];
 let cachedTeamAssignments = [];
 let cachedJudgeTokens = [];
 let cachedJudgmentEntries = [];
@@ -422,8 +423,8 @@ function setScoringWorkspaceView(view = 'adjudication') {
   if (adjPane) adjPane.classList.toggle('hidden', scoringWorkspaceView !== 'adjudication');
   if (resPane) resPane.classList.toggle('hidden', scoringWorkspaceView !== 'results');
 
-  const activeCls = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#7F011F] text-[#FFFDF9] text-xs font-bold shadow-xs transition-all cursor-pointer';
-  const idleCls = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-transparent hover:bg-[#FFFDF9] text-[#573B44] text-xs font-semibold transition-all cursor-pointer';
+  const activeCls = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#7F011F] text-white text-xs font-bold shadow-xs transition-all cursor-pointer';
+  const idleCls = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-transparent hover:bg-white text-slate-600 text-xs font-semibold transition-all cursor-pointer';
   if (btnAdj) btnAdj.className = scoringWorkspaceView === 'adjudication' ? activeCls : idleCls;
   if (btnRes) btnRes.className = scoringWorkspaceView === 'results' ? activeCls : idleCls;
 
@@ -500,7 +501,7 @@ window.switchTab = switchTab;
 
 async function loadAllData() {
   try {
-    const [settings, events, registrations, announcements, winners, scores, stageOps, auditLogs, restrictions, teamLeaders, categories, teamStudents, teamAssignments, judgeTokens, judgmentEntries] = await Promise.all([
+    const [settings, events, registrations, announcements, winners, scores, stageOps, auditLogs, restrictions, teamLeaders, categories, teamStudents, teamGroups, teamAssignments, judgeTokens, judgmentEntries] = await Promise.all([
       db.getSettings(),
       db.getEvents(),
       db.getRegistrations(),
@@ -513,6 +514,7 @@ async function loadAllData() {
       db.getTeamLeaders ? db.getTeamLeaders() : [],
       db.getCategories ? db.getCategories() : [],
       db.getTeamStudents ? db.getTeamStudents() : [],
+      db.getTeamGroups ? db.getTeamGroups() : [],
       db.getTeamAssignments ? db.getTeamAssignments() : [],
       db.getJudgeTokens ? db.getJudgeTokens() : [],
       db.getJudgmentEntries ? db.getJudgmentEntries() : [],
@@ -530,6 +532,7 @@ async function loadAllData() {
     cachedTeamLeaders = teamLeaders || [];
     cachedCategories = categories || [];
     cachedTeamStudents = teamStudents || [];
+    cachedTeamGroups = teamGroups || [];
     cachedTeamAssignments = teamAssignments || [];
     cachedJudgeTokens = judgeTokens || [];
     cachedJudgmentEntries = judgmentEntries || [];
@@ -670,7 +673,7 @@ function renderOverviewTelemetry() {
 
   if (checkedInRegs.length === 0) {
     container.innerHTML = `
-      <div class="p-4 rounded-xl bg-[#FAF5EA] border border-[#E7DAC2] text-center text-xs text-[#71545D] font-medium h-full flex items-center justify-center">
+      <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500 font-medium h-full flex items-center justify-center">
         No attendees checked in yet today.
       </div>
     `;
@@ -687,18 +690,18 @@ function renderOverviewTelemetry() {
           .toUpperCase();
         const role = reg.team_name ? 'TEAM DELEGATE' : 'ATTENDEE';
         return `
-          <div class="p-2.5 rounded-xl bg-[#FAF5EA] border border-[#E7DAC2] flex items-center justify-between gap-2">
+          <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
               <div class="w-8 h-8 rounded-full bg-[#7F011F]/10 text-[#7F011F] border border-[#7F011F]/20 flex items-center justify-center font-bold text-[11px] flex-shrink-0">
                 ${escapeHtml(initials)}
               </div>
               <div class="flex flex-col min-w-0">
-                <span class="font-label-lg text-[13px] text-[#2D101A] truncate font-semibold">${escapeHtml(reg.leader_name || 'Attendee')}</span>
-                <span class="font-label-sm text-[11px] text-[#71545D] truncate">${escapeHtml(reg.ticket_code || '---')} • ${escapeHtml(reg.college_name || 'Accreditation Desk')}</span>
+                <span class="font-label-lg text-[13px] text-slate-900 truncate font-semibold">${escapeHtml(reg.leader_name || 'Attendee')}</span>
+                <span class="font-label-sm text-[11px] text-slate-500 truncate">${escapeHtml(reg.ticket_code || '---')} • ${escapeHtml(reg.college_name || 'Accreditation Desk')}</span>
               </div>
             </div>
             <div class="flex flex-col items-end flex-shrink-0">
-              <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-[#E5B869]/25 text-[#7A4D12] border border-[#C88A3C]/30">${role}</span>
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">${role}</span>
               <span class="font-label-sm text-[10px] text-emerald-700 font-semibold mt-0.5">Checked In</span>
             </div>
           </div>
@@ -715,7 +718,7 @@ function renderOverviewTelemetry() {
   }
   if (ingressBars) {
     if (cachedRegistrations.length === 0) {
-      ingressBars.innerHTML = '<div class="text-center text-xs text-[#8A6D75] py-4 font-medium">Awaiting delegate arrivals.</div>';
+      ingressBars.innerHTML = '<div class="text-center text-xs text-slate-400 py-4 font-medium">Awaiting delegate arrivals.</div>';
     } else {
       const colleges = {};
       cachedRegistrations.forEach((r) => {
@@ -732,10 +735,10 @@ function renderOverviewTelemetry() {
           return `
             <div class="pt-1">
               <div class="flex items-center justify-between text-xs mb-1">
-                <span class="text-[#573B44] font-medium truncate max-w-[180px]">${escapeHtml(colName)}</span>
-                <span class="text-[#2D101A] font-bold">${pct}% (${data.checked}/${data.total})</span>
+                <span class="text-slate-600 font-medium truncate max-w-[180px]">${escapeHtml(colName)}</span>
+                <span class="text-slate-900 font-bold">${pct}% (${data.checked}/${data.total})</span>
               </div>
-              <div class="w-full bg-[#EAE0CD] h-1.5 rounded-full overflow-hidden">
+              <div class="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
                 <div class="bg-[#7F011F] h-full transition-all duration-300" style="width: ${pct}%;"></div>
               </div>
             </div>
@@ -787,34 +790,34 @@ function renderOverviewProgrammes() {
       } else if (evt.status === 'full') {
         statusBadge = '<span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200 font-label-sm text-xs font-bold">Capacity Full</span>';
       } else {
-        statusBadge = '<span class="px-2.5 py-1 rounded-full bg-[#FAF5EA] text-[#71545D] border border-[#E2D4BC] font-label-sm text-xs font-semibold">Scheduled</span>';
+        statusBadge = '<span class="px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 border border-slate-200 font-label-sm text-xs font-semibold">Scheduled</span>';
       }
 
       return `
-      <tr class="hover:bg-[#FAF6EC] transition-colors">
+      <tr class="hover:bg-slate-50 transition-colors">
         <td class="py-3 px-3 whitespace-nowrap">
           <div class="flex flex-col">
             <span class="font-headline-sm text-xs font-bold text-[#7F011F]">${escapeHtml(evt.time_slot || '20:00 - 22:00')}</span>
-            <span class="text-[11px] text-[#71545D] font-medium">Day ${evt.day_number || 1} • ${escapeHtml(evt.category)}</span>
+            <span class="text-[11px] text-slate-500 font-medium">Day ${evt.day_number || 1} • ${escapeHtml(evt.category)}</span>
           </div>
         </td>
         <td class="py-3 px-3">
           <div class="flex items-center gap-2">
-            <div class="w-2 h-2 rounded-full shrink-0 ${evt.status === 'open' ? 'bg-[#7F011F] animate-pulse' : 'bg-[#D5C7B0]'}"></div>
+            <div class="w-2 h-2 rounded-full shrink-0 ${evt.status === 'open' ? 'bg-[#7F011F] animate-pulse' : 'bg-slate-300'}"></div>
             <div class="min-w-0">
-              <span class="font-label-lg text-[13px] font-bold text-[#2D101A] block leading-snug">${escapeHtml(evt.title)}</span>
-              <span class="text-[11px] text-[#71545D] truncate max-w-[180px] block">${escapeHtml(evt.rules || 'Official competition track')}</span>
+              <span class="font-label-lg text-[13px] font-bold text-slate-900 block leading-snug">${escapeHtml(evt.title)}</span>
+              <span class="text-[11px] text-slate-500 truncate max-w-[180px] block">${escapeHtml(evt.rules || 'Official competition track')}</span>
             </div>
           </div>
         </td>
         <td class="py-3 px-3 whitespace-nowrap">
-          <span class="inline-flex items-center gap-1 text-[11px] text-[#2D101A] font-medium">
+          <span class="inline-flex items-center gap-1 text-[11px] text-slate-800 font-medium">
             <span class="material-symbols-outlined text-[15px] text-[#7F011F]">theater_comedy</span>
             <span class="truncate max-w-[140px]">${escapeHtml(evt.venue || 'Gran Domo Andalusí')}</span>
           </span>
         </td>
         <td class="py-3 px-3 whitespace-nowrap">
-          <span class="text-[11px] text-[#573B44] font-medium">${escapeHtml(evt.category)} • Min ${evt.team_size_min || 1}</span>
+          <span class="text-[11px] text-slate-600 font-medium">${escapeHtml(evt.category)} • Min ${evt.team_size_min || 1}</span>
         </td>
         <td class="py-3 px-3 whitespace-nowrap">
           ${statusBadge}
@@ -822,20 +825,20 @@ function renderOverviewProgrammes() {
         <td class="py-3 px-3 whitespace-nowrap">
           <div class="flex flex-col gap-1 w-24">
             <div class="flex justify-between text-[11px] tabular-nums">
-              <span class="text-[#2D101A] font-semibold">${regCount}/${cap}</span>
+              <span class="text-slate-900 font-semibold">${regCount}/${cap}</span>
               <span class="text-[#7F011F] font-bold">${pct}%</span>
             </div>
-            <div class="w-full bg-[#EAE0CD] h-1.5 rounded-full overflow-hidden">
-              <div class="bg-gradient-to-r from-[#C88A3C] to-[#7F011F] h-full rounded-full" style="width: ${pct}%;"></div>
+            <div class="w-full bg-slate-200 h-1.5 rounded-full overflow-hidden">
+              <div class="bg-gradient-to-r from-[#A72A47] to-[#7F011F] h-full rounded-full" style="width: ${pct}%;"></div>
             </div>
           </div>
         </td>
         <td class="py-3 px-3 text-right whitespace-nowrap">
           <div class="inline-flex items-center gap-1">
-            <button class="w-7 h-7 rounded-lg bg-[#FFFDF9] border border-[#E2D4BC] hover:bg-[#FAF5EA] text-[#3B0B1E] flex items-center justify-center transition-colors cursor-pointer" title="Edit Programme" onclick="window.openEditEventModal('${evt.id}')">
+            <button class="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 flex items-center justify-center transition-colors cursor-pointer" title="Edit Programme" onclick="window.openEditEventModal('${evt.id}')">
               <span class="material-symbols-outlined text-[16px]">edit</span>
             </button>
-            <button class="w-7 h-7 rounded-lg bg-[#FFFDF9] border border-[#E2D4BC] hover:bg-[#FAF5EA] text-[#3B0B1E] flex items-center justify-center transition-colors cursor-pointer" title="View Details" onclick="window.switchTab('events')">
+            <button class="w-7 h-7 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 flex items-center justify-center transition-colors cursor-pointer" title="View Details" onclick="window.switchTab('events')">
               <span class="material-symbols-outlined text-[16px]">chevron_right</span>
             </button>
           </div>
@@ -849,10 +852,10 @@ function renderOverviewProgrammes() {
 window.filterOverviewSchedule = function (cat, btn) {
   currentOverviewCategory = cat;
   document.querySelectorAll('#tab-overview button[onclick^="window.filterOverviewSchedule"]').forEach((b) => {
-    b.className = 'px-3 py-1.5 rounded-lg bg-transparent hover:bg-[#FFFDF9] text-[#573B44] font-label-sm text-xs font-medium transition-colors';
+    b.className = 'px-3 py-1.5 rounded-lg bg-transparent hover:bg-white text-slate-600 font-label-sm text-xs font-medium transition-colors';
   });
   if (btn) {
-    btn.className = 'px-3 py-1.5 rounded-lg bg-[#7F011F] text-[#FFFDF9] font-label-sm text-xs font-semibold shadow-xs transition-colors';
+    btn.className = 'px-3 py-1.5 rounded-lg bg-[#7F011F] text-white font-label-sm text-xs font-semibold shadow-xs transition-colors';
   }
   renderOverviewProgrammes();
 };
@@ -860,10 +863,10 @@ window.filterOverviewSchedule = function (cat, btn) {
 window.filterOverviewByDay = function (day, btn) {
   currentOverviewDay = day;
   document.querySelectorAll('#tab-overview button[onclick^="window.filterOverviewByDay"]').forEach((b) => {
-    b.className = 'px-3 py-1.5 rounded-lg bg-[#FFFDF9] border border-[#E2D4BC] hover:bg-[#F3E9D4] text-[#3B0B1E] font-label-sm text-xs transition-colors';
+    b.className = 'px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-label-sm text-xs transition-colors';
   });
   if (btn) {
-    btn.className = 'px-3 py-1.5 rounded-lg bg-[#7F011F] text-[#FFFDF9] font-label-sm text-xs font-bold shadow-xs transition-colors';
+    btn.className = 'px-3 py-1.5 rounded-lg bg-[#7F011F] text-white font-label-sm text-xs font-bold shadow-xs transition-colors';
   }
   const countLabel = document.getElementById('overview-schedule-count');
   if (countLabel) {
@@ -2740,8 +2743,8 @@ function updateRoleBadge(role) {
   const roleStyles = {
     superadmin: { text: 'Executive Admin', class: 'bg-[#7F011F]/10 text-[#7F011F] border border-[#7F011F]/20 font-bold' },
     jury: { text: 'Adjudicator', class: 'bg-amber-50 text-amber-800 border border-amber-200 font-bold' },
-    marshal: { text: 'Accreditation', class: 'bg-[#FAF5EA] text-[#2D101A] border border-[#E2D4BC] font-bold' },
-    stageops: { text: 'Stage Director', class: 'bg-[#2A0613] text-[#FFFDF9] font-bold' },
+    marshal: { text: 'Accreditation', class: 'bg-slate-50 text-slate-900 border border-slate-200 font-bold' },
+    stageops: { text: 'Stage Director', class: 'bg-slate-900 text-white font-bold' },
   };
 
   const current = roleStyles[role] || roleStyles.superadmin;
@@ -3228,7 +3231,7 @@ async function concludeStagePerformance() {
 // 13. JURY ADJUDICATION & TABULATION PORTAL
 // ==============================================================================
 
-let scoringMode = 'rubric'; // 'rubric' | 'bulk' | 'quick'
+let scoringMode = 'quick'; // 'quick' | 'bulk' | 'rubric'
 let currentPenaltyPoints = 0;
 let blindJudgingMode = false;
 let bulkExtraRows = [];
@@ -3561,17 +3564,29 @@ function setScoringMode(mode) {
   const bulkBtn = document.getElementById('btn-score-mode-bulk');
   const rubricBtn = document.getElementById('btn-score-mode-rubric');
 
-  const activeCls = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-red-600 text-white shadow-xs transition-all cursor-pointer';
-  const idleCls = 'px-3 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all cursor-pointer';
+  const activeCls = 'px-3.5 py-1.5 rounded-lg text-xs font-bold bg-[#7F011F] text-white shadow-xs transition-all cursor-pointer';
+  const idleCls = 'px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-600 hover:text-slate-900 transition-all cursor-pointer';
 
   if (quickBtn) quickBtn.className = mode === 'quick' ? activeCls : idleCls;
   if (bulkBtn) bulkBtn.className = mode === 'bulk' ? activeCls : idleCls;
   if (rubricBtn) rubricBtn.className = mode === 'rubric' ? activeCls : idleCls;
 
+  const isRubric = mode === 'rubric';
+  document.getElementById('scoring-advanced-kpis')?.classList.toggle('hidden', !isRubric);
+  document.getElementById('scoring-rubric-preset-wrap')?.classList.toggle('hidden', !isRubric);
+  document.getElementById('scoring-rubric-bar')?.classList.toggle('hidden', !isRubric);
+  document.getElementById('score-penalty-details')?.classList.toggle('hidden', !isRubric);
+
   const singlePanel = document.getElementById('scoring-single-panel');
   const bulkPanel = document.getElementById('scoring-bulk-panel');
   const quickSec = document.getElementById('scoring-quick-section');
   const rubricSec = document.getElementById('scoring-rubric-section');
+
+  const editId = document.getElementById('scoring-edit-id')?.value;
+  const submitTextEl = document.getElementById('btn-submit-score-text');
+  if (submitTextEl && !editId) {
+    submitTextEl.textContent = isRubric ? 'Record Scorecard' : 'Save Score';
+  }
 
   if (mode === 'bulk') {
     singlePanel?.classList.add('hidden');
@@ -3581,7 +3596,7 @@ function setScoringMode(mode) {
   } else {
     singlePanel?.classList.remove('hidden');
     bulkPanel?.classList.add('hidden');
-    if (mode === 'rubric') {
+    if (isRubric) {
       quickSec?.classList.add('hidden');
       rubricSec?.classList.remove('hidden');
     } else {
@@ -3916,7 +3931,7 @@ function resetScoreEditState() {
   const editIdEl = document.getElementById('scoring-edit-id');
   if (editIdEl) editIdEl.value = '';
   const btnTxt = document.getElementById('btn-submit-score-text');
-  if (btnTxt) btnTxt.textContent = 'Record Scorecard';
+  if (btnTxt) btnTxt.textContent = scoringMode === 'rubric' ? 'Record Scorecard' : 'Save Score';
   document.getElementById('btn-cancel-edit-score')?.classList.add('hidden');
   const statusEl = document.getElementById('scoring-entry-status');
   if (statusEl) statusEl.value = 'scored';
@@ -7002,13 +7017,17 @@ async function renderTeamLeadersTab() {
   const studentCountsByLeader = {};
 
   try {
-    const [allStudents, allAssignments] = await Promise.all([
-      db.getTeamStudents(),
-      db.getTeamAssignments()
+    const [allStudents, allGroups, allAssignments] = await Promise.all([
+      db.getTeamStudents ? db.getTeamStudents() : [],
+      db.getTeamGroups ? db.getTeamGroups() : [],
+      db.getTeamAssignments ? db.getTeamAssignments() : [],
     ]);
-    totalLeaderStudents = (allStudents || []).length;
-    totalLeaderAssignments = (allAssignments || []).length;
-    (allStudents || []).forEach((s) => {
+    cachedTeamStudents = allStudents || [];
+    cachedTeamGroups = allGroups || [];
+    cachedTeamAssignments = allAssignments || [];
+    totalLeaderStudents = cachedTeamStudents.length;
+    totalLeaderAssignments = cachedTeamAssignments.length;
+    cachedTeamStudents.forEach((s) => {
       if (s && s.team_leader_id) {
         studentCountsByLeader[s.team_leader_id] = (studentCountsByLeader[s.team_leader_id] || 0) + 1;
       }
@@ -7027,146 +7046,251 @@ async function renderTeamLeadersTab() {
   if (statStudents) statStudents.textContent = totalLeaderStudents;
   if (statAlloc) statAlloc.textContent = totalLeaderAssignments;
 
-  if (!tbody) return;
-  tbody.innerHTML = '';
+  if (tbody) {
+    tbody.innerHTML = '';
 
-  const searchVal = (document.getElementById('search-team-leaders')?.value || '').toLowerCase().trim();
-  const statusVal = document.getElementById('filter-leader-status')?.value || '';
+    const searchVal = (document.getElementById('search-team-leaders')?.value || '').toLowerCase().trim();
+    const statusVal = document.getElementById('filter-leader-status')?.value || '';
 
-  const filtered = leaders.filter((l) => {
-    const matchesSearch = !searchVal ||
-      (l.leader_name && l.leader_name.toLowerCase().includes(searchVal)) ||
-      (l.institution_name && l.institution_name.toLowerCase().includes(searchVal)) ||
-      (l.token && l.token.toLowerCase().includes(searchVal));
-    const matchesStatus = !statusVal || l.status === statusVal;
-    return matchesSearch && matchesStatus;
-  });
+    const filtered = leaders.filter((l) => {
+      const matchesSearch = !searchVal ||
+        (l.leader_name && l.leader_name.toLowerCase().includes(searchVal)) ||
+        (l.institution_name && l.institution_name.toLowerCase().includes(searchVal)) ||
+        (l.token && l.token.toLowerCase().includes(searchVal));
+      const matchesStatus = !statusVal || l.status === statusVal;
+      return matchesSearch && matchesStatus;
+    });
 
-  if (filtered.length === 0) {
-    emptyState?.classList.remove('hidden');
-    return;
+    if (filtered.length === 0) {
+      emptyState?.classList.remove('hidden');
+    } else {
+      emptyState?.classList.add('hidden');
+
+      filtered.forEach((leader) => {
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-50 transition-colors';
+
+        const portalUrl = getShareablePortalUrl(leader.token, 'leader.html');
+        const leaderStuCount = studentCountsByLeader[leader.id] || 0;
+
+        tr.innerHTML = `
+          <td class="py-3 px-4">
+            <div class="font-bold text-slate-900">${escapeHtml(leader.institution_name)}</div>
+            <div class="text-[11px] text-slate-500 font-medium">${escapeHtml(leader.team_name || 'General Delegation')}</div>
+          </td>
+          <td class="py-3 px-4">
+            <div class="font-semibold text-slate-800">${escapeHtml(leader.leader_name)}</div>
+            <div class="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
+              <span>${escapeHtml(leader.leader_phone || '')}</span>
+              ${leader.leader_email ? `<span>• ${escapeHtml(leader.leader_email)}</span>` : ''}
+            </div>
+          </td>
+          <td class="py-3 px-4">
+            <div class="flex items-center gap-2">
+              <span 
+                class="btn-copy-leader-token px-2.5 py-1 rounded-md bg-purple-50 text-purple-900 border border-purple-200 font-mono font-bold text-xs cursor-pointer hover:bg-purple-100 transition-colors"
+                title="Click to copy token"
+                data-token="${escapeHtml(leader.token)}"
+              >
+                ${escapeHtml(leader.token)}
+              </span>
+              <button 
+                type="button" 
+                class="btn-copy-leader-link p-1 rounded-lg text-purple-700 hover:bg-purple-100 transition-colors"
+                title="Copy portal direct invite link"
+                data-url="${escapeHtml(portalUrl)}"
+              >
+                <span class="material-symbols-outlined text-[16px]">link</span>
+              </button>
+              <a
+                href="${escapeHtml(buildWhatsAppShareUrl(`Assalamu Alaikum ${leader.leader_name}, here is your Team Leader Portal access for ${leader.institution_name}.\nToken: ${leader.token}\nDirect Link: ${portalUrl}`))}"
+                target="_blank"
+                rel="noopener"
+                class="p-1 rounded-lg text-emerald-700 hover:bg-emerald-50 transition-colors"
+                title="Share Token via WhatsApp"
+              >
+                <span class="material-symbols-outlined text-[16px]">share</span>
+              </a>
+            </div>
+          </td>
+          <td class="py-3 px-4">
+            <div class="font-bold text-slate-800"><span id="leader-stu-count-${escapeHtml(leader.id)}">${leaderStuCount}</span> / ${leader.max_students || 50}</div>
+            <div class="text-[10px] text-slate-400">Student Slots</div>
+          </td>
+          <td class="py-3 px-4">
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${
+              leader.status === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'
+            }">
+              ${leader.status === 'active' ? 'ACTIVE' : 'SUSPENDED'}
+            </span>
+          </td>
+          <td class="py-3 px-4 text-right">
+            <div class="flex items-center justify-end gap-1.5">
+              <button
+                type="button"
+                class="btn-assign-leader-programme px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                title="Assign Students/Teams to Programmes"
+                data-id="${escapeHtml(leader.id)}"
+              >
+                <span class="material-symbols-outlined text-[14px]">assignment_ind</span>
+                <span>Assign</span>
+              </button>
+
+              <a 
+                href="${escapeHtml(portalUrl)}" 
+                target="_blank" 
+                class="p-1.5 rounded-lg text-purple-700 hover:bg-purple-50 transition-colors"
+                title="Open Leader Portal in new tab"
+              >
+                <span class="material-symbols-outlined text-[18px]">open_in_new</span>
+              </a>
+
+              <button 
+                type="button" 
+                class="btn-view-leader-roster p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                title="View Enrolled Students & Stages"
+                data-id="${escapeHtml(leader.id)}"
+              >
+                <span class="material-symbols-outlined text-[18px]">visibility</span>
+              </button>
+
+              <button 
+                type="button" 
+                class="btn-regen-leader-token p-1.5 rounded-lg text-slate-500 hover:text-purple-700 hover:bg-purple-50 transition-colors"
+                title="Regenerate Access Token"
+                data-id="${escapeHtml(leader.id)}"
+                data-institution="${escapeHtml(leader.institution_name)}"
+              >
+                <span class="material-symbols-outlined text-[18px]">refresh</span>
+              </button>
+
+              <button 
+                type="button" 
+                class="btn-delete-leader p-1.5 rounded-lg text-slate-400 hover:text-red-700 hover:bg-red-50 transition-colors"
+                title="Delete Team Leader"
+                data-id="${escapeHtml(leader.id)}"
+                data-institution="${escapeHtml(leader.institution_name)}"
+              >
+                <span class="material-symbols-outlined text-[18px]">delete</span>
+              </button>
+            </div>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      tbody.querySelectorAll('.btn-copy-leader-token').forEach((el) => {
+        el.addEventListener('click', () => window.copyLeaderToken(el.getAttribute('data-token') || ''));
+      });
+      tbody.querySelectorAll('.btn-copy-leader-link').forEach((el) => {
+        el.addEventListener('click', () => window.copyLeaderLink(el.getAttribute('data-url') || ''));
+      });
+      tbody.querySelectorAll('.btn-assign-leader-programme').forEach((el) => {
+        el.addEventListener('click', () => window.openAdminAssignProgrammeModal(el.getAttribute('data-id') || ''));
+      });
+      tbody.querySelectorAll('.btn-view-leader-roster').forEach((el) => {
+        el.addEventListener('click', () => window.viewLeaderRoster(el.getAttribute('data-id') || ''));
+      });
+      tbody.querySelectorAll('.btn-regen-leader-token').forEach((el) => {
+        el.addEventListener('click', () => window.regenerateLeaderTokenPrompt(el.getAttribute('data-id') || '', el.getAttribute('data-institution') || 'Delegation'));
+      });
+      tbody.querySelectorAll('.btn-delete-leader').forEach((el) => {
+        el.addEventListener('click', () => window.deleteLeaderPrompt(el.getAttribute('data-id') || '', el.getAttribute('data-institution') || 'Delegation'));
+      });
+    }
   }
 
-  emptyState?.classList.add('hidden');
+  renderAdminTeamsAndAssignments();
+}
 
-  filtered.forEach((leader) => {
-    const tr = document.createElement('tr');
-    tr.className = 'hover:bg-slate-50 transition-colors';
+function renderAdminTeamsAndAssignments() {
+  const squadsContainer = document.getElementById('admin-teams-squads-list');
+  const assignTbody = document.getElementById('admin-team-assignments-body');
+  const leaderMap = new Map((cachedTeamLeaders || []).map((l) => [l.id, l]));
+  const eventMap = new Map((cachedEvents || []).map((e) => [e.id, e]));
+  const studentMap = new Map((cachedTeamStudents || []).map((s) => [s.id, s]));
 
-    const portalUrl = getShareablePortalUrl(leader.token, 'leader.html');
-    const leaderStuCount = studentCountsByLeader[leader.id] || 0;
-
-    tr.innerHTML = `
-      <td class="py-3 px-4">
-        <div class="font-bold text-slate-900">${escapeHtml(leader.institution_name)}</div>
-        <div class="text-[11px] text-slate-500 font-medium">${escapeHtml(leader.team_name || 'General Delegation')}</div>
-      </td>
-      <td class="py-3 px-4">
-        <div class="font-semibold text-slate-800">${escapeHtml(leader.leader_name)}</div>
-        <div class="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
-          <span>${escapeHtml(leader.leader_phone || '')}</span>
-          ${leader.leader_email ? `<span>• ${escapeHtml(leader.leader_email)}</span>` : ''}
+  if (squadsContainer) {
+    const groups = cachedTeamGroups || [];
+    if (groups.length === 0) {
+      squadsContainer.innerHTML = `
+        <div class="p-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl space-y-2">
+          <div>No named team squads created yet.</div>
+          <button type="button" onclick="window.openAdminCreateSquadModal()" class="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 font-bold text-xs hover:bg-indigo-100 cursor-pointer">+ Create First Squad</button>
         </div>
-      </td>
-      <td class="py-3 px-4">
-        <div class="flex items-center gap-2">
-          <span 
-            class="btn-copy-leader-token px-2.5 py-1 rounded-md bg-purple-50 text-purple-900 border border-purple-200 font-mono font-bold text-xs cursor-pointer hover:bg-purple-100 transition-colors"
-            title="Click to copy token"
-            data-token="${escapeHtml(leader.token)}"
-          >
-            ${escapeHtml(leader.token)}
-          </span>
-          <button 
-            type="button" 
-            class="btn-copy-leader-link p-1 rounded-lg text-purple-700 hover:bg-purple-100 transition-colors"
-            title="Copy portal direct invite link"
-            data-url="${escapeHtml(portalUrl)}"
-          >
-            <span class="material-symbols-outlined text-[16px]">link</span>
-          </button>
-          <a
-            href="${escapeHtml(buildWhatsAppShareUrl(`Assalamu Alaikum ${leader.leader_name}, here is your Team Leader Portal access for ${leader.institution_name}.\nToken: ${leader.token}\nDirect Link: ${portalUrl}`))}"
-            target="_blank"
-            rel="noopener"
-            class="p-1 rounded-lg text-emerald-700 hover:bg-emerald-50 transition-colors"
-            title="Share Token via WhatsApp"
-          >
-            <span class="material-symbols-outlined text-[16px]">share</span>
-          </a>
-        </div>
-      </td>
-      <td class="py-3 px-4">
-        <div class="font-bold text-slate-800"><span id="leader-stu-count-${escapeHtml(leader.id)}">${leaderStuCount}</span> / ${leader.max_students || 50}</div>
-        <div class="text-[10px] text-slate-400">Student Slots</div>
-      </td>
-      <td class="py-3 px-4">
-        <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${
-          leader.status === 'active' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-800'
-        }">
-          ${leader.status === 'active' ? 'ACTIVE' : 'SUSPENDED'}
-        </span>
-      </td>
-      <td class="py-3 px-4 text-right">
-        <div class="flex items-center justify-end gap-1.5">
-          <a 
-            href="${escapeHtml(portalUrl)}" 
-            target="_blank" 
-            class="p-1.5 rounded-lg text-purple-700 hover:bg-purple-50 transition-colors"
-            title="Open Leader Portal in new tab"
-          >
-            <span class="material-symbols-outlined text-[18px]">open_in_new</span>
-          </a>
+      `;
+    } else {
+      squadsContainer.innerHTML = groups.map((sq) => {
+        const leader = leaderMap.get(sq.team_leader_id);
+        const evt = sq.event_id ? eventMap.get(sq.event_id) : null;
+        const memberCount = (sq.student_ids || []).length;
+        return `
+          <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="font-bold text-slate-900 text-xs">${escapeHtml(sq.team_name || 'Squad')}</span>
+                <span class="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-800 font-bold text-[10px]">${escapeHtml(sq.category || 'General')}</span>
+                <span class="text-[11px] font-semibold text-slate-500">${memberCount} member(s)</span>
+              </div>
+              <div class="text-[11px] text-slate-500 truncate mt-0.5">
+                ${leader ? `${escapeHtml(leader.institution_name)} (${escapeHtml(leader.team_name || leader.leader_name)})` : 'Delegation'}
+              </div>
+              ${evt ? `<div class="text-[10px] text-emerald-700 font-semibold mt-1">Linked: ${escapeHtml(evt.title)}</div>` : ''}
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button type="button" class="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer" onclick="window.openAdminAssignProgrammeModal('${escapeHtml(sq.team_leader_id || '')}', '${escapeHtml(sq.event_id || '')}', '${escapeHtml(sq.id)}')" title="Assign Squad to Programme">Assign</button>
+              <button type="button" class="p-1 rounded-lg text-slate-500 hover:text-indigo-700 hover:bg-white cursor-pointer" onclick="window.openAdminCreateSquadModal('${escapeHtml(sq.team_leader_id || '')}', '${escapeHtml(sq.id)}')" title="Edit Squad"><span class="material-symbols-outlined text-[15px]">edit</span></button>
+              <button type="button" class="p-1 rounded-lg text-slate-500 hover:text-red-700 hover:bg-white cursor-pointer" onclick="window.deleteAdminSquad('${escapeHtml(sq.id)}', '${escapeHtml(sq.team_name || 'Squad')}')" title="Delete Squad"><span class="material-symbols-outlined text-[15px]">delete</span></button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
 
-          <button 
-            type="button" 
-            class="btn-view-leader-roster p-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
-            title="View Enrolled Students & Stages"
-            data-id="${escapeHtml(leader.id)}"
-          >
-            <span class="material-symbols-outlined text-[18px]">visibility</span>
-          </button>
-
-          <button 
-            type="button" 
-            class="btn-regen-leader-token p-1.5 rounded-lg text-slate-500 hover:text-purple-700 hover:bg-purple-50 transition-colors"
-            title="Regenerate Access Token"
-            data-id="${escapeHtml(leader.id)}"
-            data-institution="${escapeHtml(leader.institution_name)}"
-          >
-            <span class="material-symbols-outlined text-[18px]">refresh</span>
-          </button>
-
-          <button 
-            type="button" 
-            class="btn-delete-leader p-1.5 rounded-lg text-slate-400 hover:text-red-700 hover:bg-red-50 transition-colors"
-            title="Delete Team Leader"
-            data-id="${escapeHtml(leader.id)}"
-            data-institution="${escapeHtml(leader.institution_name)}"
-          >
-            <span class="material-symbols-outlined text-[18px]">delete</span>
-          </button>
-        </div>
-      </td>
-    `;
-    tbody.appendChild(tr);
-  });
-
-  tbody.querySelectorAll('.btn-copy-leader-token').forEach((el) => {
-    el.addEventListener('click', () => window.copyLeaderToken(el.getAttribute('data-token') || ''));
-  });
-  tbody.querySelectorAll('.btn-copy-leader-link').forEach((el) => {
-    el.addEventListener('click', () => window.copyLeaderLink(el.getAttribute('data-url') || ''));
-  });
-  tbody.querySelectorAll('.btn-view-leader-roster').forEach((el) => {
-    el.addEventListener('click', () => window.viewLeaderRoster(el.getAttribute('data-id') || ''));
-  });
-  tbody.querySelectorAll('.btn-regen-leader-token').forEach((el) => {
-    el.addEventListener('click', () => window.regenerateLeaderTokenPrompt(el.getAttribute('data-id') || '', el.getAttribute('data-institution') || 'Delegation'));
-  });
-  tbody.querySelectorAll('.btn-delete-leader').forEach((el) => {
-    el.addEventListener('click', () => window.deleteLeaderPrompt(el.getAttribute('data-id') || '', el.getAttribute('data-institution') || 'Delegation'));
-  });
+  if (assignTbody) {
+    const assignments = cachedTeamAssignments || [];
+    if (assignments.length === 0) {
+      assignTbody.innerHTML = `
+        <tr>
+          <td colspan="4" class="py-8 text-center text-slate-400">
+            No programme assignments recorded yet. Click <strong>Assign to Programme</strong> to allocate teams or students.
+          </td>
+        </tr>
+      `;
+    } else {
+      assignTbody.innerHTML = assignments.map((a) => {
+        const leader = leaderMap.get(a.team_leader_id);
+        const evt = eventMap.get(a.event_id);
+        const stuIds = Array.isArray(a.student_ids) ? a.student_ids : [];
+        const stuPills = stuIds.map((id) => {
+          const s = studentMap.get(id);
+          return s
+            ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-[10px] font-semibold text-slate-800">${escapeHtml(s.student_name)} <span class="text-purple-700 font-mono">${escapeHtml(s.student_code || '')}</span></span>`
+            : `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] text-slate-500">ID:${escapeHtml(String(id).slice(0, 6))}</span>`;
+        }).join(' ');
+        return `
+          <tr class="hover:bg-slate-50 transition-colors">
+            <td class="py-3 px-4 align-top">
+              <div class="font-bold text-slate-900">${escapeHtml(leader?.institution_name || 'Unknown Delegation')}</div>
+              <div class="text-[11px] text-slate-500">${escapeHtml(leader?.team_name || leader?.leader_name || '')}</div>
+            </td>
+            <td class="py-3 px-4 align-top">
+              <div class="font-bold text-[#7F011F]">${escapeHtml(evt?.title || 'Programme')}</div>
+              <div class="text-[10px] text-slate-500">${evt ? `Day ${evt.day_number || 1} • ${escapeHtml(evt.category || '')}` : ''}</div>
+            </td>
+            <td class="py-3 px-4 align-top">
+              <div class="flex flex-wrap gap-1">${stuPills || '<span class="text-slate-400 italic">None</span>'}</div>
+            </td>
+            <td class="py-3 px-4 text-right align-top whitespace-nowrap">
+              <button type="button" class="px-2.5 py-1 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-[11px] font-bold cursor-pointer mr-1" onclick="window.openAdminAssignProgrammeModal('${escapeHtml(a.team_leader_id || '')}', '${escapeHtml(a.event_id || '')}')">Edit</button>
+              <button type="button" class="px-2.5 py-1 rounded-lg bg-white border border-red-200 hover:bg-red-50 text-red-700 text-[11px] font-bold cursor-pointer" onclick="window.removeAdminAssignment('${escapeHtml(a.team_leader_id || '')}', '${escapeHtml(a.event_id || '')}')">Remove</button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+    }
+  }
 }
 
 function setupTeamLeaderControls() {
@@ -7271,6 +7395,301 @@ function setupTeamLeaderControls() {
   // Search & Filter listeners
   document.getElementById('search-team-leaders')?.addEventListener('input', renderTeamLeadersTab);
   document.getElementById('filter-leader-status')?.addEventListener('change', renderTeamLeadersTab);
+
+  // Admin Direct Team Squad & Programme Assignment Modals
+  setupAdminAssignmentControls();
+}
+
+function renderAdminAssignChecklist(preselectIds = null) {
+  const leaderId = document.getElementById('admin-assign-leader-select')?.value || '';
+  const eventId = document.getElementById('admin-assign-event-select')?.value || '';
+  const squadSel = document.getElementById('admin-assign-squad-select');
+  const box = document.getElementById('admin-assign-students-checklist');
+
+  if (squadSel) {
+    const leaderSquads = (cachedTeamGroups || []).filter((g) => g.team_leader_id === leaderId);
+    squadSel.innerHTML = '<option value="">-- Optional Squad --</option>' +
+      leaderSquads.map((g) => `<option value="${escapeHtml(g.id)}">${escapeHtml(g.team_name)} (${(g.student_ids || []).length})</option>`).join('');
+  }
+
+  if (!box) return;
+  const students = (cachedTeamStudents || []).filter((s) => s.team_leader_id === leaderId);
+  if (students.length === 0) {
+    box.innerHTML = '<div class="sm:col-span-2 p-4 text-center text-xs text-slate-400 bg-slate-50 border border-dashed border-slate-200 rounded-xl">No students enrolled in this delegation yet. Use <strong>Quick Enroll Student</strong> above to add members directly!</div>';
+    return;
+  }
+
+  let selectedSet;
+  if (Array.isArray(preselectIds)) {
+    selectedSet = new Set(preselectIds);
+  } else {
+    const existing = (cachedTeamAssignments || []).find((a) => a.team_leader_id === leaderId && a.event_id === eventId);
+    selectedSet = new Set(existing?.student_ids || []);
+  }
+
+  box.innerHTML = students.map((s) => {
+    const checked = selectedSet.has(s.id) ? 'checked' : '';
+    return `
+      <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-white border border-slate-200 hover:border-[#7F011F]/40 cursor-pointer text-xs">
+        <input type="checkbox" class="admin-assign-stu-cb w-4 h-4 rounded text-[#7F011F] border-slate-300" value="${escapeHtml(s.id)}" ${checked}>
+        <div class="min-w-0 flex-1">
+          <div class="font-bold text-slate-900 truncate">${escapeHtml(s.student_name)}</div>
+          <div class="text-[10px] text-slate-500 font-mono">${escapeHtml(s.student_code || 'STU')} • ${escapeHtml(s.category || 'Senior')}</div>
+        </div>
+      </label>
+    `;
+  }).join('');
+}
+
+function renderAdminSquadChecklist(preselectIds = []) {
+  const leaderId = document.getElementById('admin-squad-leader-select')?.value || '';
+  const box = document.getElementById('admin-squad-students-checklist');
+  if (!box) return;
+  const students = (cachedTeamStudents || []).filter((s) => s.team_leader_id === leaderId);
+  if (students.length === 0) {
+    box.innerHTML = '<div class="sm:col-span-2 p-4 text-center text-xs text-slate-400 bg-slate-50 border border-dashed border-slate-200 rounded-xl">No students in this delegation yet. Open "Assign to Programme" first to quick-enroll students, or ask the Team Leader to add them.</div>';
+    return;
+  }
+  const selectedSet = new Set(preselectIds || []);
+  box.innerHTML = students.map((s) => `
+    <label class="flex items-center gap-2 p-2.5 rounded-xl bg-white border border-slate-200 hover:border-indigo-400 cursor-pointer text-xs">
+      <input type="checkbox" class="admin-squad-stu-cb w-4 h-4 rounded text-indigo-600 border-slate-300" value="${escapeHtml(s.id)}" ${selectedSet.has(s.id) ? 'checked' : ''}>
+      <div class="min-w-0">
+        <div class="font-bold text-slate-900 truncate">${escapeHtml(s.student_name)}</div>
+        <div class="text-[10px] text-slate-500 font-mono">${escapeHtml(s.student_code || 'STU')} • ${escapeHtml(s.category || 'Senior')}</div>
+      </div>
+    </label>
+  `).join('');
+}
+
+window.openAdminAssignProgrammeModal = function (leaderId = '', eventId = '', squadId = '') {
+  const leaders = cachedTeamLeaders || [];
+  const events = cachedEvents || [];
+  if (leaders.length === 0) {
+    showToast('Create a Team Leader / Delegation first to assign students to programmes.', 'warning');
+    window.openAssignLeaderModal();
+    return;
+  }
+  if (events.length === 0) {
+    showToast('Create at least one Programme first before assigning teams.', 'warning');
+    switchTab('events');
+    return;
+  }
+
+  const leaderSel = document.getElementById('admin-assign-leader-select');
+  const eventSel = document.getElementById('admin-assign-event-select');
+  if (leaderSel) {
+    leaderSel.innerHTML = leaders.map((l) => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.institution_name)} (${escapeHtml(l.team_name || l.leader_name)})</option>`).join('');
+    leaderSel.value = leaders.some((l) => l.id === leaderId) ? leaderId : leaders[0].id;
+  }
+  if (eventSel) {
+    eventSel.innerHTML = events.map((e) => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.title)} (${escapeHtml(e.category || '')} • Day ${e.day_number || 1})</option>`).join('');
+    eventSel.value = events.some((e) => e.id === eventId) ? eventId : events[0].id;
+  }
+
+  let preselectIds = null;
+  if (squadId) {
+    const sq = (cachedTeamGroups || []).find((g) => g.id === squadId);
+    if (sq?.student_ids) preselectIds = sq.student_ids;
+  }
+  renderAdminAssignChecklist(preselectIds);
+  if (squadId) {
+    const squadSel = document.getElementById('admin-assign-squad-select');
+    if (squadSel) squadSel.value = squadId;
+  }
+  document.getElementById('modal-admin-assign-programme')?.classList.add('show');
+};
+
+window.openAdminCreateSquadModal = function (leaderId = '', squadId = '') {
+  const leaders = cachedTeamLeaders || [];
+  if (leaders.length === 0) {
+    showToast('Create a Team Leader / Delegation first before creating a squad.', 'warning');
+    window.openAssignLeaderModal();
+    return;
+  }
+
+  const form = document.getElementById('admin-create-squad-form');
+  form?.reset();
+  const existing = squadId ? (cachedTeamGroups || []).find((g) => g.id === squadId) : null;
+  const resolvedLeaderId = existing?.team_leader_id || (leaders.some((l) => l.id === leaderId) ? leaderId : leaders[0].id);
+
+  const leaderSel = document.getElementById('admin-squad-leader-select');
+  const eventSel = document.getElementById('admin-squad-event-select');
+  if (leaderSel) {
+    leaderSel.innerHTML = leaders.map((l) => `<option value="${escapeHtml(l.id)}">${escapeHtml(l.institution_name)} (${escapeHtml(l.team_name || l.leader_name)})</option>`).join('');
+    leaderSel.value = resolvedLeaderId;
+  }
+  if (eventSel) {
+    eventSel.innerHTML = '<option value="">-- Not Linked --</option>' +
+      (cachedEvents || []).map((e) => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.title)} (${escapeHtml(e.category || '')})</option>`).join('');
+    eventSel.value = existing?.event_id || '';
+  }
+
+  document.getElementById('admin-squad-id').value = existing?.id || '';
+  document.getElementById('admin-squad-name').value = existing?.team_name || '';
+  document.getElementById('admin-squad-category').value = existing?.category || 'General';
+  document.getElementById('admin-squad-notes').value = existing?.notes || '';
+
+  renderAdminSquadChecklist(existing?.student_ids || []);
+  document.getElementById('modal-admin-create-squad')?.classList.add('show');
+};
+
+window.deleteAdminSquad = async function (squadId, squadName) {
+  if (!confirm(`Delete team squad "${squadName}"?`)) return;
+  try {
+    await db.deleteTeamGroup(squadId);
+    showToast(`Deleted squad "${squadName}".`, 'info');
+    logAudit('ADMIN_TEAM_SQUAD_DELETED', `Deleted team squad "${squadName}"`);
+    await loadAllData();
+    renderTeamLeadersTab();
+  } catch (err) {
+    showToast('Failed to delete squad: ' + err.message, 'error');
+  }
+};
+
+window.removeAdminAssignment = async function (leaderId, eventId) {
+  if (!confirm('Remove all assigned students for this delegation from the selected programme?')) return;
+  try {
+    await db.removeTeamAssignment(leaderId, eventId);
+    showToast('Programme assignment removed.', 'info');
+    logAudit('ADMIN_TEAM_ASSIGNMENT_REMOVED', `Removed assignment for leader ${leaderId} on event ${eventId}`);
+    await loadAllData();
+    renderTeamLeadersTab();
+  } catch (err) {
+    showToast('Failed to remove assignment: ' + err.message, 'error');
+  }
+};
+
+let adminAssignmentControlsBound = false;
+function setupAdminAssignmentControls() {
+  if (adminAssignmentControlsBound) return;
+  adminAssignmentControlsBound = true;
+
+  document.getElementById('admin-assign-leader-select')?.addEventListener('change', () => renderAdminAssignChecklist());
+  document.getElementById('admin-assign-event-select')?.addEventListener('change', () => renderAdminAssignChecklist());
+
+  document.getElementById('admin-assign-squad-select')?.addEventListener('change', (e) => {
+    const sqId = e.target.value;
+    if (!sqId) return;
+    const sq = (cachedTeamGroups || []).find((g) => g.id === sqId);
+    if (sq?.student_ids) {
+      const sqSet = new Set(sq.student_ids);
+      document.querySelectorAll('.admin-assign-stu-cb').forEach((cb) => {
+        cb.checked = sqSet.has(cb.value);
+      });
+    }
+  });
+
+  document.getElementById('btn-admin-assign-select-all')?.addEventListener('click', () => {
+    document.querySelectorAll('.admin-assign-stu-cb').forEach((cb) => { cb.checked = true; });
+  });
+  document.getElementById('btn-admin-assign-clear')?.addEventListener('click', () => {
+    document.querySelectorAll('.admin-assign-stu-cb').forEach((cb) => { cb.checked = false; });
+  });
+
+  document.getElementById('btn-admin-quick-add-student')?.addEventListener('click', async () => {
+    const leaderId = document.getElementById('admin-assign-leader-select')?.value;
+    const nameEl = document.getElementById('admin-quick-student-name');
+    const codeEl = document.getElementById('admin-quick-student-code');
+    const catEl = document.getElementById('admin-quick-student-cat');
+    const name = (nameEl?.value || '').trim();
+    if (!leaderId || !name) {
+      showToast('Select a delegation and enter Student Full Name.', 'warning');
+      return;
+    }
+    try {
+      const currentlyChecked = Array.from(document.querySelectorAll('.admin-assign-stu-cb:checked')).map((c) => c.value);
+      const created = await db.addTeamStudent({
+        team_leader_id: leaderId,
+        student_name: name,
+        student_code: (codeEl?.value || '').trim(),
+        category: catEl?.value || 'Senior',
+      });
+      cachedTeamStudents = await db.getTeamStudents();
+      currentlyChecked.push(created.id);
+      renderAdminAssignChecklist(currentlyChecked);
+      if (nameEl) nameEl.value = '';
+      if (codeEl) codeEl.value = '';
+      showToast(`Added "${name}" (${created.student_code}) to delegation.`, 'success');
+      renderTeamLeadersTab();
+    } catch (err) {
+      showToast('Failed to add student: ' + err.message, 'error');
+    }
+  });
+
+  document.getElementById('admin-assign-programme-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const leaderId = document.getElementById('admin-assign-leader-select')?.value;
+    const eventId = document.getElementById('admin-assign-event-select')?.value;
+    const studentIds = Array.from(document.querySelectorAll('.admin-assign-stu-cb:checked')).map((c) => c.value);
+    const btn = document.getElementById('btn-save-admin-assignment');
+    if (!leaderId || !eventId) return;
+    if (studentIds.length === 0) {
+      showToast('Select at least one student (or use Quick Enroll above).', 'warning');
+      return;
+    }
+    if (btn) btn.disabled = true;
+    try {
+      await db.saveTeamAssignment(leaderId, eventId, studentIds);
+      document.getElementById('modal-admin-assign-programme')?.classList.remove('show');
+      showToast(`Assigned ${studentIds.length} member(s) to programme!`, 'success');
+      logAudit('ADMIN_TEAM_PROGRAMME_ASSIGNED', `Assigned ${studentIds.length} student(s) from leader ${leaderId} to event ${eventId}`);
+      await loadAllData();
+      renderTeamLeadersTab();
+      if (currentTab === 'scoring') {
+        populateScoringTeams(document.getElementById('scoring-event-select')?.value);
+      }
+    } catch (err) {
+      showToast('Failed to save assignment: ' + err.message, 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  document.getElementById('admin-squad-leader-select')?.addEventListener('change', () => renderAdminSquadChecklist([]));
+
+  document.getElementById('admin-create-squad-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const id = document.getElementById('admin-squad-id')?.value || '';
+    const leaderId = document.getElementById('admin-squad-leader-select')?.value;
+    const teamName = (document.getElementById('admin-squad-name')?.value || '').trim();
+    const category = document.getElementById('admin-squad-category')?.value || 'General';
+    const eventId = document.getElementById('admin-squad-event-select')?.value || null;
+    const notes = (document.getElementById('admin-squad-notes')?.value || '').trim();
+    const studentIds = Array.from(document.querySelectorAll('.admin-squad-stu-cb:checked')).map((c) => c.value);
+    const btn = document.getElementById('btn-save-admin-squad');
+    if (!leaderId || !teamName) return;
+    if (btn) btn.disabled = true;
+    try {
+      await db.saveTeamGroup({
+        ...(id ? { id } : {}),
+        team_leader_id: leaderId,
+        team_name: teamName,
+        category,
+        event_id: eventId || null,
+        student_ids: studentIds,
+        notes,
+      });
+      document.getElementById('modal-admin-create-squad')?.classList.remove('show');
+      showToast(`Team squad "${teamName}" saved!`, 'success');
+      logAudit('ADMIN_TEAM_SQUAD_SAVED', `Saved squad "${teamName}" for leader ${leaderId}`);
+      await loadAllData();
+      renderTeamLeadersTab();
+    } catch (err) {
+      showToast('Failed to save team squad: ' + err.message, 'error');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+
+  document.getElementById('btn-roster-assign-programme')?.addEventListener('click', () => {
+    document.getElementById('modal-view-leader-roster')?.classList.remove('show');
+    window.openAdminAssignProgrammeModal(window.currentRosterLeaderId || '');
+  });
+  document.getElementById('btn-roster-create-squad')?.addEventListener('click', () => {
+    document.getElementById('modal-view-leader-roster')?.classList.remove('show');
+    window.openAdminCreateSquadModal(window.currentRosterLeaderId || '');
+  });
 }
 
 // Open Assign Team Leader Modal
@@ -7291,8 +7710,12 @@ window.openAssignLeaderModal = function () {
 
 // Open Add Team Delegation Modal
 window.openAddTeamModal = function () {
-  switchTab('registrations');
-  document.getElementById('btn-open-add-team-modal')?.click();
+  const btn = document.getElementById('btn-open-add-team-modal');
+  if (btn) {
+    btn.click();
+  } else {
+    switchTab('registrations');
+  }
 };
 
 // Window actions for Team Leaders Table
@@ -7341,6 +7764,7 @@ window.deleteLeaderPrompt = async (id, institution) => {
 window.viewLeaderRoster = async (leaderId) => {
   const leader = (cachedTeamLeaders || []).find((l) => l.id === leaderId);
   if (!leader) return;
+  window.currentRosterLeaderId = leaderId;
 
   document.getElementById('roster-view-institution').textContent = leader.institution_name;
   document.getElementById('roster-view-leader').textContent = `Lead: ${leader.leader_name} • Token: ${leader.token} • ${leader.leader_phone || ''}`;
@@ -7885,15 +8309,15 @@ function updateAdminLiveDateBadges() {
     let html = dayItems.map((d) => {
       const isActive = String(activeDayVal) === String(d.day_number);
       const cls = isActive
-        ? 'px-3 py-1.5 rounded-lg bg-[#7F011F] text-[#FFFDF9] font-label-sm text-xs font-bold shadow-xs transition-colors'
-        : 'px-3 py-1.5 rounded-lg bg-[#FFFDF9] border border-[#E2D4BC] hover:bg-[#F3E9D4] text-[#3B0B1E] font-label-sm text-xs transition-colors';
+        ? 'px-3 py-1.5 rounded-lg bg-[#7F011F] text-white font-label-sm text-xs font-bold shadow-xs transition-colors'
+        : 'px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-label-sm text-xs transition-colors';
       const dateSuffix = d.shortDate ? ` • ${escapeHtml(d.shortDate)}` : '';
       return `<button type="button" class="${cls}" onclick="window.filterOverviewByDay(${d.day_number}, this)">Day ${d.day_number}${dateSuffix}</button>`;
     }).join('');
     const allActive = activeDayVal === 'all';
     const allCls = allActive
-      ? 'px-3 py-1.5 rounded-lg bg-[#7F011F] text-[#FFFDF9] font-label-sm text-xs font-bold shadow-xs transition-colors'
-      : 'px-3 py-1.5 rounded-lg bg-[#FFFDF9] border border-[#E2D4BC] hover:bg-[#F3E9D4] text-[#3B0B1E] font-label-sm text-xs transition-colors';
+      ? 'px-3 py-1.5 rounded-lg bg-[#7F011F] text-white font-label-sm text-xs font-bold shadow-xs transition-colors'
+      : 'px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-label-sm text-xs transition-colors';
     html += `<button type="button" class="${allCls}" onclick="window.filterOverviewByDay('all', this)">All Days</button>`;
     filterWrap.innerHTML = html;
   }

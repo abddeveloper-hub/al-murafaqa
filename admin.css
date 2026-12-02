@@ -1,10 +1,10 @@
 /* ==============================================================================
    AL MURAFAQA • FEST COMMAND CENTER DESIGN SYSTEM (admin.css)
    Executive SaaS / Festival Operations Dashboard
-   Typography: Clash Display (Modern Geometric Display Sans-Serif)
+   Typography: Inter (Clean Simple Sans-Serif)
    ============================================================================== */
 
-@import url('https://api.fontshare.com/v2/css?f[]=clash-display@200,300,400,500,600,700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap');
 
 :root {
   /* Brand Festive Palette */
@@ -14,26 +14,26 @@
   --fest-orange: #9C2644;
   --fest-orange-warm: #B3425B;
   --fest-gold: #F5EBD0;
-  --fest-dark: #2D101A;
-  --fest-cream: #F5EBD0;
+  --fest-dark: #1E293B;
+  --fest-cream: #F8FAFC;
 
-  /* Surfaces & Neutral Tones */
-  --bg-app: #F2EAE0;
+  /* Surfaces & Clean White Tones */
+  --bg-app: #FFFFFF;
   --bg-sidebar: #2A0613;
-  --bg-card: #FFFDF9;
-  --bg-subcard: #FAF5EA;
-  --border-subtle: rgba(127, 1, 31, 0.11);
-  --border-color: rgba(127, 1, 31, 0.14);
+  --bg-card: #FFFFFF;
+  --bg-subcard: #F8FAFC;
+  --border-subtle: rgba(15, 23, 42, 0.09);
+  --border-color: rgba(15, 23, 42, 0.12);
   --border-focus: #7F011F;
 
-  /* Modern Clash Display Typography */
-  --font-display: 'Clash Display', 'Noto Sans Arabic', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-body: 'Clash Display', 'Noto Sans Arabic', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  /* Clean Inter Typography */
+  --font-display: 'Inter', 'Noto Sans Arabic', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-body: 'Inter', 'Noto Sans Arabic', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
   /* Text Colors */
-  --text-main: #3B0B1E;
-  --text-muted: #71545D;
-  --text-light: #FFFAED;
+  --text-main: #0F172A;
+  --text-muted: #64748B;
+  --text-light: #FFFFFF;
   --text-gold: #F5EBD0;
 
   /* State / Badges */
@@ -66,11 +66,7 @@
 
 body {
   font-family: var(--font-body);
-  background-color: var(--bg-app);
-  background-image: 
-    radial-gradient(ellipse 65% 45% at 88% 0%, rgba(127, 1, 31, 0.06) 0%, transparent 72%),
-    radial-gradient(ellipse 50% 35% at 20% 10%, rgba(200, 138, 60, 0.08) 0%, transparent 65%);
-  background-attachment: fixed;
+  background-color: #FFFFFF;
   color: var(--text-main);
   min-height: 100vh;
   line-height: 1.5;
@@ -178,7 +174,7 @@ button, input, select, textarea, optgroup {
   border: 1.5px solid var(--border-subtle);
   font-family: var(--font-body);
   font-size: 0.95rem;
-  background: #FFFAED;
+  background: #FFFFFF;
   color: var(--text-main);
   transition: all 0.2s ease;
   outline: none;
@@ -186,7 +182,7 @@ button, input, select, textarea, optgroup {
 
 .form-input:focus {
   border-color: var(--border-focus);
-  background: #FFFAED;
+  background: #FFFFFF;
   box-shadow: 0 0 0 4px rgba(156, 38, 68, 0.12);
 }
 
@@ -271,12 +267,12 @@ button, input, select, textarea, optgroup {
 
 /* Emergency Switches Box */
 .emergency-box {
-  background: #FFFAED;
-  border: 1.5px solid rgba(156, 38, 68, 0.22);
+  background: #FFFFFF;
+  border: 1px solid var(--border-subtle);
   border-radius: 18px;
   padding: 24px;
   margin-bottom: 28px;
-  box-shadow: 0 10px 30px -5px rgba(156, 38, 68, 0.07);
+  box-shadow: var(--shadow-card);
   position: relative;
   overflow: hidden;
 }
@@ -299,7 +295,7 @@ button, input, select, textarea, optgroup {
 }
 
 .switch-card {
-  background: #FAFAFA;
+  background: #F8FAFC;
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   padding: 18px 20px;
@@ -311,10 +307,10 @@ button, input, select, textarea, optgroup {
 }
 
 .switch-card:hover {
-  background: #FFFAED;
+  background: #FFFFFF;
   border-color: var(--fest-orange);
   transform: translateY(-2px);
-  box-shadow: 0 8px 20px rgba(156, 38, 68, 0.08);
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.06);
 }
 
 .switch-info h4 {
@@ -385,7 +381,7 @@ input:checked + .slider::before {
 }
 
 .stat-card {
-  background: #FFFAED;
+  background: #FFFFFF;
   border: 1px solid var(--border-subtle);
   border-radius: 18px;
   padding: 24px;
@@ -450,7 +446,7 @@ input:checked + .slider::before {
 
 /* Capacity Bars */
 .capacity-card {
-  background: #FFFDF9;
+  background: #FFFFFF;
   border: 1px solid var(--border-subtle);
   border-radius: 18px;
   padding: 24px;
@@ -461,8 +457,8 @@ input:checked + .slider::before {
 .capacity-item {
   padding: 10px 12px;
   border-radius: 12px;
-  background: #FAF5EA;
-  border: 1px solid rgba(127, 1, 31, 0.08);
+  background: #F8FAFC;
+  border: 1px solid rgba(15, 23, 42, 0.08);
   margin-bottom: 10px;
   transition: border-color 0.2s ease, background-color 0.2s ease;
 }
@@ -472,8 +468,8 @@ input:checked + .slider::before {
 }
 
 .capacity-item:hover {
-  background: #FFFDF9;
-  border-color: rgba(127, 1, 31, 0.2);
+  background: #FFFFFF;
+  border-color: rgba(127, 1, 31, 0.22);
 }
 
 .capacity-header {
@@ -484,14 +480,14 @@ input:checked + .slider::before {
   font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: -0.01em;
-  color: #2D101A;
+  color: #0F172A;
   margin-bottom: 6px;
 }
 
 .progress-track {
   width: 100%;
   height: 7px;
-  background: #EAE0CD;
+  background: #E2E8F0;
   border-radius: var(--radius-full);
   overflow: hidden;
 }
@@ -505,7 +501,7 @@ input:checked + .slider::before {
 
 /* Data Tables */
 .table-card {
-  background: #FFFAED;
+  background: #FFFFFF;
   border: 1px solid var(--border-subtle);
   border-radius: 18px;
   overflow: hidden;
@@ -520,14 +516,14 @@ input:checked + .slider::before {
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-  background: #FAF8F6;
+  background: #F8FAFC;
 }
 
 .search-box {
   display: flex;
   align-items: center;
   gap: 8px;
-  background: #FFFAED;
+  background: #FFFFFF;
   border: 1.5px solid var(--border-subtle);
   border-radius: var(--radius-md);
   padding: 9px 14px;
@@ -564,7 +560,7 @@ table {
 }
 
 th {
-  background: #FAF5EA;
+  background: #F8FAFC;
   padding: 13px 18px;
   font-size: 0.72rem;
   font-weight: 700;
@@ -577,13 +573,13 @@ th {
 td, table td {
   padding: 14px 18px;
   font-size: 0.9rem;
-  border-bottom: 1px solid rgba(127, 1, 31, 0.06);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
   color: var(--text-main);
   vertical-align: middle;
 }
 
 tr:hover td {
-  background: #FAF6EC;
+  background: #F8FAFC;
 }
 
 #tab-overview table th,
@@ -638,7 +634,7 @@ tr:hover td {
   align-items: center;
   justify-content: center;
   border: 1px solid var(--border-subtle);
-  background: #FFFAED;
+  background: #FFFFFF;
   cursor: pointer;
   transition: all 0.2s;
   color: var(--text-muted);
@@ -692,13 +688,13 @@ tr:hover td {
 }
 
 .modal-box {
-  background: #FFFAED;
+  background: #FFFFFF;
   border-radius: 20px;
   width: 100%;
   max-width: 600px;
   max-height: 90vh;
   overflow-y: auto;
-  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.25);
   border: 1px solid var(--border-subtle);
   transform: scale(0.96);
   transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
@@ -734,7 +730,7 @@ tr:hover td {
   display: flex;
   justify-content: flex-end;
   gap: 12px;
-  background: #FAF8F6;
+  background: #F8FAFC;
 }
 
 .btn-secondary {
@@ -754,11 +750,11 @@ tr:hover td {
 
 /* Venue Check-In Desk */
 .checkin-hero-card {
-  background: #FFFAED;
-  border: 1.5px solid rgba(156, 38, 68, 0.25);
+  background: #FFFFFF;
+  border: 1.5px solid rgba(15, 23, 42, 0.12);
   border-radius: 20px;
   padding: 36px 32px;
-  box-shadow: 0 10px 30px -5px rgba(156, 38, 68, 0.08);
+  box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.06);
   max-width: 680px;
   margin: 0 auto 32px;
   text-align: center;
@@ -795,17 +791,17 @@ tr:hover td {
   outline: none;
   transition: all 0.2s;
   text-align: center;
-  background: #FAF8F6;
+  background: #F8FAFC;
 }
 
 .checkin-search-bar input:focus {
   border-color: var(--fest-orange);
-  background: #FFFAED;
+  background: #FFFFFF;
   box-shadow: 0 0 0 4px rgba(156, 38, 68, 0.15);
 }
 
 .attendee-card {
-  background: #FFFAED;
+  background: #FFFFFF;
   border: 1.5px solid var(--border-subtle);
   border-radius: var(--radius-md);
   padding: 24px;

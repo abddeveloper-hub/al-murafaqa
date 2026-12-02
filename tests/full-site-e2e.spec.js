@@ -894,6 +894,7 @@ test.describe.serial('Al Murafaqa Full-Site E2E with Supabase Snapshot & Guarant
     expect(alphaSquadVal).not.toBe('');
     await adminPage.locator('#scoring-team-select').selectOption(alphaSquadVal);
     await adminPage.locator('#scoring-judge-name').fill(`${TEST_TAG} Desk Judge`);
+    await adminPage.locator('#btn-score-mode-rubric').click();
     await adminPage.locator('#rubric-num-1').fill('28');
     await adminPage.locator('#rubric-num-2').fill('27');
     await adminPage.locator('#rubric-num-3').fill('18.5');
