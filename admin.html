@@ -510,7 +510,7 @@
                 <button type="button" onclick="window.switchTab('registrations')" class="text-[#7F011F] hover:underline cursor-pointer">List</button>
               </div>
               <div id="stat-total-participants" class="text-3xl font-bold text-slate-900 tabular-nums">0</div>
-              <div class="text-xs text-slate-500"><span id="stat-total-regs" class="font-semibold text-slate-700">0</span> registrations</div>
+              <div class="text-xs text-slate-500"><span id="stat-total-regs" class="font-semibold text-slate-700">0</span> enrolled</div>
             </div>
 
             <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between gap-2">
@@ -1128,35 +1128,35 @@
             </div>
           </div>
 
-          <!-- Registrations Filter Toolbar -->
-          <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row gap-4 items-center justify-between">
+          <!-- Participants Filter Toolbar -->
+          <div class="bg-white p-4 rounded-xl border border-slate-200 flex flex-col md:flex-row gap-3 items-center justify-between">
             <div class="relative w-full md:w-96">
               <span class="material-symbols-outlined absolute left-3 top-2.5 text-slate-400 text-[20px]">search</span>
-              <input type="text" id="reg-search-input" class="w-full h-10 pl-10 pr-4 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-red-500 focus:bg-white" placeholder="Search by Ticket Code, Name, Phone, Institution..."/>
+              <input type="text" id="reg-search-input" class="w-full h-10 pl-10 pr-4 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-[#7F011F] focus:bg-white" placeholder="Search name, code, phone, or team..."/>
             </div>
             <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
-              <select id="reg-status-filter" class="h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:border-red-500">
-                <option value="all">All Attendees</option>
-                <option value="admitted">Admitted / Checked-In</option>
+              <select id="reg-status-filter" class="h-10 pl-3 pr-8 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:border-[#7F011F]">
+                <option value="all">All Statuses</option>
+                <option value="admitted">Checked-In (Admitted)</option>
                 <option value="not_admitted">Pending Check-In</option>
               </select>
-              <select id="reg-event-filter" class="h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:border-red-500">
-                <option value="all">All Competitions</option>
+              <select id="reg-event-filter" class="h-10 pl-3 pr-8 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-700 focus:outline-none focus:border-[#7F011F]">
+                <option value="all">All Programmes</option>
               </select>
             </div>
           </div>
 
-          <!-- Registrations Table -->
-          <div class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+          <!-- Participants Table -->
+          <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
             <div class="overflow-x-auto">
               <table class="w-full text-left text-sm">
                 <thead class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
                   <tr>
-                    <th class="py-3.5 px-6">Ticket Code</th>
-                    <th class="py-3.5 px-4">Participant / Leader</th>
-                    <th class="py-3.5 px-4">Competition</th>
-                    <th class="py-3.5 px-4">Institution</th>
-                    <th class="py-3.5 px-4">Grounds Admission</th>
+                    <th class="py-3.5 px-6">Code</th>
+                    <th class="py-3.5 px-4">Participant</th>
+                    <th class="py-3.5 px-4">Programme</th>
+                    <th class="py-3.5 px-4">Team / School</th>
+                    <th class="py-3.5 px-4">Check-In Status</th>
                     <th class="py-3.5 px-6 text-right">Actions</th>
                   </tr>
                 </thead>
@@ -1702,7 +1702,7 @@
                 </button>
                 <button type="button" id="btn-scoring-view-results" onclick="window.setScoringWorkspaceView('results')" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-transparent hover:bg-white text-slate-600 text-xs font-medium transition-all cursor-pointer">
                   <span class="material-symbols-outlined text-[15px]">military_tech</span>
-                  <span>Publish Winners</span>
+                  <span>Placings</span>
                 </button>
               </div>
 
@@ -2186,97 +2186,102 @@
           </div>
           </div><!-- /#scoring-view-adjudication -->
 
-          <!-- SUB-VIEW 2: RESULTS & PODIUM PUBLISHER WORKSPACE -->
+          <!-- SUB-VIEW 2: SELECT PLACES & PUBLISH WINNERS -->
           <div id="scoring-view-results" class="hidden space-y-5">
-            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
-                <h3 class="font-headline-md text-xl font-bold text-slate-900">Competition Results &amp; Podium Publisher</h3>
-                <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Directly pick or enter 1st, 2nd, and 3rd place winners (or auto-fill from saved scores) to publish on the website.</p>
+                <h3 class="text-lg font-bold text-slate-900">Select Places</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Choose who won 1st, 2nd, and 3rd place for a programme.</p>
               </div>
               <div class="flex items-center gap-2 flex-wrap">
-                <button type="button" id="btn-bulk-print-certificates" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition-colors cursor-pointer">
+                <button type="button" id="btn-bulk-print-certificates" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold transition-colors cursor-pointer">
                   <span class="material-symbols-outlined text-[16px]">workspace_premium</span>
-                  <span>Print All Winner Certificates</span>
+                  <span>Print Certificates</span>
                 </button>
-                <button type="button" onclick="window.setScoringWorkspaceView('adjudication')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer shrink-0">
+                <button type="button" onclick="window.setScoringWorkspaceView('adjudication')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer shrink-0">
                   <span class="material-symbols-outlined text-[16px]">gavel</span>
                   <span>Back to Scoring</span>
                 </button>
               </div>
             </div>
 
-            <div class="grid grid-cols-1 lg:grid-cols-2 gap-space-lg">
-              <!-- Record Winners Form -->
-              <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+              <!-- Simple Select Places Form -->
+              <div class="bg-white border border-slate-200 rounded-2xl p-6">
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
-                  <h3 class="font-headline-sm text-lg font-bold text-slate-900 flex items-center gap-2">
-                    <span class="material-symbols-outlined text-amber-500 text-[22px]">trophy</span>
-                    Record Podium Laureates
-                  </h3>
-                  <button type="button" id="btn-autofill-winners-from-scores" class="px-3 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-xs font-bold inline-flex items-center gap-1 transition-colors cursor-pointer" title="Fill 1st, 2nd, and 3rd place from saved Jury Scores">
+                  <h3 class="text-base font-bold text-slate-900">Pick 1st, 2nd &amp; 3rd Place</h3>
+                  <button type="button" id="btn-autofill-winners-from-scores" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold inline-flex items-center gap-1 transition-colors cursor-pointer" title="Fill 1st, 2nd, and 3rd from saved scores">
                     <span class="material-symbols-outlined text-[15px]">auto_fix_high</span>
-                    <span>Auto-Fill from Scores</span>
+                    <span>Fill from Scores</span>
                   </button>
                 </div>
                 <datalist id="winner-competitors-datalist"></datalist>
                 <form id="winners-form" class="space-y-4">
                   <div>
-                    <label for="winner-event-select" class="block text-xs font-semibold uppercase text-slate-500 mb-1">Select Competition</label>
-                    <select id="winner-event-select" class="w-full h-11 px-4 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:outline-none focus:border-[#7F011F]" required>
+                    <label for="winner-event-select" class="block text-xs font-semibold text-slate-700 mb-1">Programme</label>
+                    <select id="winner-event-select" class="w-full h-10 pl-3 pr-8 bg-slate-50 border border-slate-200 rounded-lg text-sm font-semibold text-slate-900 focus:outline-none focus:border-[#7F011F]" required>
                       <!-- Populated dynamically -->
                     </select>
                   </div>
 
-                  <!-- 1st Place Gold -->
-                  <div class="p-4 bg-amber-50 border border-amber-200 rounded-xl">
-                    <strong class="text-amber-800 text-sm flex items-center gap-1.5 mb-2">
-                      1st Place (Gold Laureate)
-                    </strong>
-                    <div class="grid grid-cols-2 gap-2">
-                      <input type="text" id="win-1-name" list="winner-competitors-datalist" class="h-10 px-3 bg-white border border-amber-200 rounded-lg text-sm" placeholder="Winner / Team" required/>
-                      <input type="text" id="win-1-college" class="h-10 px-3 bg-white border border-amber-200 rounded-lg text-sm" placeholder="College / Delegation"/>
+                  <!-- 1st Place -->
+                  <div class="p-3.5 bg-amber-50/70 border border-amber-200 rounded-xl space-y-1.5">
+                    <div class="flex items-center justify-between">
+                      <label for="win-1-select" class="text-xs font-bold text-amber-900">1st Place</label>
+                      <span id="win-1-pts-badge" class="text-[11px] font-mono font-bold text-amber-800 bg-white px-2 py-0.5 rounded-md border border-amber-200">10 pts</span>
                     </div>
+                    <select id="win-1-select" class="w-full h-10 pl-3 pr-8 bg-white border border-amber-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:border-[#7F011F]">
+                      <option value="">Select 1st place winner...</option>
+                    </select>
+                    <input type="hidden" id="win-1-name" value=""/>
+                    <input type="hidden" id="win-1-college" value=""/>
                   </div>
 
-                  <!-- 2nd Place Silver -->
-                  <div class="p-4 bg-slate-50 border border-slate-200 rounded-xl">
-                    <strong class="text-slate-700 text-sm flex items-center gap-1.5 mb-2">
-                      2nd Place (Silver Laureate — Optional)
-                    </strong>
-                    <div class="grid grid-cols-2 gap-2">
-                      <input type="text" id="win-2-name" list="winner-competitors-datalist" class="h-10 px-3 bg-white border border-slate-200 rounded-lg text-sm" placeholder="Winner / Team (optional)"/>
-                      <input type="text" id="win-2-college" class="h-10 px-3 bg-white border border-slate-200 rounded-lg text-sm" placeholder="College / Delegation"/>
+                  <!-- 2nd Place -->
+                  <div class="p-3.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5">
+                    <div class="flex items-center justify-between">
+                      <label for="win-2-select" class="text-xs font-bold text-slate-800">2nd Place</label>
+                      <span id="win-2-pts-badge" class="text-[11px] font-mono font-bold text-slate-700 bg-white px-2 py-0.5 rounded-md border border-slate-200">5 pts</span>
                     </div>
+                    <select id="win-2-select" class="w-full h-10 pl-3 pr-8 bg-white border border-slate-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:border-[#7F011F]">
+                      <option value="">— None —</option>
+                    </select>
+                    <input type="hidden" id="win-2-name" value=""/>
+                    <input type="hidden" id="win-2-college" value=""/>
                   </div>
 
-                  <!-- 3rd Place Bronze -->
-                  <div class="p-4 bg-orange-50 border border-orange-200 rounded-xl">
-                    <strong class="text-orange-800 text-sm flex items-center gap-1.5 mb-2">
-                      3rd Place (Bronze Laureate — Optional)
-                    </strong>
-                    <div class="grid grid-cols-2 gap-2">
-                      <input type="text" id="win-3-name" list="winner-competitors-datalist" class="h-10 px-3 bg-white border border-orange-200 rounded-lg text-sm" placeholder="Winner / Team (optional)"/>
-                      <input type="text" id="win-3-college" class="h-10 px-3 bg-white border border-orange-200 rounded-lg text-sm" placeholder="College / Delegation"/>
+                  <!-- 3rd Place -->
+                  <div class="p-3.5 bg-orange-50/60 border border-orange-200 rounded-xl space-y-1.5">
+                    <div class="flex items-center justify-between">
+                      <label for="win-3-select" class="text-xs font-bold text-orange-900">3rd Place</label>
+                      <span id="win-3-pts-badge" class="text-[11px] font-mono font-bold text-orange-800 bg-white px-2 py-0.5 rounded-md border border-orange-200">3 pts</span>
                     </div>
+                    <select id="win-3-select" class="w-full h-10 pl-3 pr-8 bg-white border border-orange-200 rounded-lg text-sm text-slate-900 focus:outline-none focus:border-[#7F011F]">
+                      <option value="">— None —</option>
+                    </select>
+                    <input type="hidden" id="win-3-name" value=""/>
+                    <input type="hidden" id="win-3-college" value=""/>
                   </div>
 
-                  <div class="flex items-center gap-2">
-                    <input type="checkbox" id="winner-publish-toggle" class="w-4 h-4 text-[#7F011F] rounded border-slate-300" checked/>
-                    <label for="winner-publish-toggle" class="text-xs font-bold text-slate-900 cursor-pointer">Publish to Public Front Page Immediately</label>
-                  </div>
+                  <div class="flex items-center justify-between gap-3 pt-1 flex-wrap">
+                    <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                      <input type="checkbox" id="winner-publish-toggle" class="w-4 h-4 text-[#7F011F] rounded border-slate-300" checked/>
+                      <span>Publish publicly immediately</span>
+                    </label>
 
-                  <button type="submit" class="px-5 py-2.5 rounded-xl bg-[#7F011F] hover:bg-[#570018] text-white font-semibold text-sm shadow-sm transition-all flex items-center gap-2 cursor-pointer">
-                    <span class="material-symbols-outlined text-[18px]">award_star</span>
-                    <span>Publish Podium Results</span>
-                  </button>
+                    <button type="submit" class="px-5 py-2.5 rounded-lg bg-[#7F011F] hover:bg-[#570018] text-white font-semibold text-xs inline-flex items-center gap-1.5 cursor-pointer">
+                      <span class="material-symbols-outlined text-[17px]">award_star</span>
+                      <span>Save Places</span>
+                    </button>
+                  </div>
                 </form>
               </div>
 
-              <!-- Published Winners Feed -->
-              <div class="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
-                <h3 class="font-headline-sm text-lg font-bold text-slate-900 mb-4 flex items-center gap-2">
-                  <span class="material-symbols-outlined text-[#7F011F] text-[22px]">stars</span>
-                  Official Leaderboard State
+              <!-- Saved Places List -->
+              <div class="bg-white border border-slate-200 rounded-2xl p-6">
+                <h3 class="text-base font-bold text-slate-900 mb-4 flex items-center gap-2">
+                  <span class="material-symbols-outlined text-[#7F011F] text-[20px]">stars</span>
+                  <span>Saved Places</span>
                 </h3>
                 <div id="published-winners-container" class="space-y-3">
                   <!-- Dynamically injected -->
@@ -3163,6 +3168,49 @@
                 </button>
               </div>
             </div>
+          </div>
+
+          <!-- Rank Points Configuration -->
+          <div id="rank-points-settings-card" class="p-6 bg-white border border-slate-200 rounded-2xl space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h3 class="text-base font-bold text-slate-900">Points Allotted to Ranks</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Set championship points awarded for 1st, 2nd, and 3rd place.</p>
+              </div>
+              <span id="rank-points-saved-badge" class="inline-flex items-center px-2.5 py-1 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold">
+                1st: 10 • 2nd: 5 • 3rd: 3
+              </span>
+            </div>
+
+            <form id="form-rank-points-settings" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200">
+                <label for="setting-rank-pts-1" class="block text-xs font-semibold text-amber-900 mb-1">1st Place Points</label>
+                <input type="number" id="setting-rank-pts-1" min="0" max="500" step="1" value="10" required class="w-full h-10 px-3 bg-white border border-amber-200 rounded-lg font-mono font-bold text-slate-900 text-sm focus:outline-none focus:border-[#7F011F]">
+              </div>
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                <label for="setting-rank-pts-2" class="block text-xs font-semibold text-slate-700 mb-1">2nd Place Points</label>
+                <input type="number" id="setting-rank-pts-2" min="0" max="500" step="1" value="5" required class="w-full h-10 px-3 bg-white border border-slate-200 rounded-lg font-mono font-bold text-slate-900 text-sm focus:outline-none focus:border-[#7F011F]">
+              </div>
+              <div class="p-3.5 rounded-xl bg-orange-50/60 border border-orange-200">
+                <label for="setting-rank-pts-3" class="block text-xs font-semibold text-orange-900 mb-1">3rd Place Points</label>
+                <input type="number" id="setting-rank-pts-3" min="0" max="500" step="1" value="3" required class="w-full h-10 px-3 bg-white border border-orange-200 rounded-lg font-mono font-bold text-slate-900 text-sm focus:outline-none focus:border-[#7F011F]">
+              </div>
+
+              <div class="sm:col-span-3 flex flex-wrap items-center justify-between gap-3 pt-1">
+                <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer">
+                  <input type="checkbox" id="setting-rank-pts-apply-all" class="w-4 h-4 rounded border-slate-300 text-[#7F011F]" checked>
+                  <span>Apply these points to all existing programmes</span>
+                </label>
+                <div class="flex items-center gap-2">
+                  <button type="button" id="btn-reset-rank-points" class="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold cursor-pointer">
+                    Reset (10 / 5 / 3)
+                  </button>
+                  <button type="submit" id="btn-save-rank-points" class="px-4 py-2 rounded-lg bg-[#7F011F] hover:bg-[#640118] text-white text-xs font-semibold cursor-pointer">
+                    Save Rank Points
+                  </button>
+                </div>
+              </div>
+            </form>
           </div>
         
           <!-- Festival Dates & Automatic Live Window -->

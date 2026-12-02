@@ -535,6 +535,25 @@ async function patchTableRowById(table, id, selectClause, payload) {
 // ------------------------------------------------------------------------------
 // 2. DEFAULT SETTINGS & EMPTY DATA COLLECTIONS (Live Supabase Connected)
 // ------------------------------------------------------------------------------
+const DEFAULT_RANK_POINTS = {
+  first: 10,
+  second: 5,
+  third: 3,
+};
+
+export function normalizeRankPoints(raw) {
+  const src = (raw && typeof raw === 'object') ? raw : {};
+  const parsePt = (val, fallback) => {
+    const n = Number(val);
+    return Number.isFinite(n) && n >= 0 ? Math.round(n * 100) / 100 : fallback;
+  };
+  return {
+    first: parsePt(src.first ?? src[1] ?? src.points_first, DEFAULT_RANK_POINTS.first),
+    second: parsePt(src.second ?? src[2] ?? src.points_second, DEFAULT_RANK_POINTS.second),
+    third: parsePt(src.third ?? src[3] ?? src.points_third, DEFAULT_RANK_POINTS.third),
+  };
+}
+
 const DEFAULT_SETTINGS = {
   id: 1,
   fest_name: 'Al Murafaqa • QUINTA EDICION',
@@ -555,6 +574,7 @@ const DEFAULT_SETTINGS = {
   video_viewer_count: '',
   video_duration_note: '',
   fest_dates: [],
+  rank_points: { ...DEFAULT_RANK_POINTS },
   updated_at: '1970-01-01T00:00:00.000Z',
 };
 
@@ -1076,10 +1096,12 @@ export const db = {
           const cloudDates = Array.isArray(data.fest_dates) && data.fest_dates.length > 0
             ? data.fest_dates
             : (Array.isArray(data.fest_dates) && fallbackDates.length === 0 ? data.fest_dates : fallbackDates);
+          const cloudRankPoints = normalizeRankPoints(data.rank_points || data.site_restrictions?._rank_points);
           const cloudSettings = {
             ...DEFAULT_SETTINGS,
             ...data,
             fest_dates: normalizeFestDates(cloudDates),
+            rank_points: cloudRankPoints,
           };
           if (!cloudSettings.video_poster_url || cloudSettings.video_poster_url.includes('AB6AXuBI4u7wM1') || cloudSettings.video_poster_url.includes('googleusercontent.com/aida-public')) {
             cloudSettings.video_poster_url = 'video-poster.jpg';
@@ -1093,6 +1115,9 @@ export const db = {
             if (key === 'fest_dates') {
               return JSON.stringify(normalizeFestDates(cachedSettings.fest_dates)) !== JSON.stringify(DEFAULT_SETTINGS.fest_dates);
             }
+            if (key === 'rank_points') {
+              return JSON.stringify(normalizeRankPoints(cachedSettings.rank_points)) !== JSON.stringify(DEFAULT_RANK_POINTS);
+            }
             return cachedSettings[key] !== DEFAULT_SETTINGS[key];
           });
           const localUpdatedAt = Date.parse(cachedSettings?.updated_at || '');
@@ -1103,6 +1128,7 @@ export const db = {
           if (hasPendingLocalEdits && Number.isFinite(localUpdatedAt) && localUpdatedAt > cloudUpdatedAt) {
             const merged = { ...cloudSettings, ...cachedSettings };
             merged.fest_dates = normalizeFestDates(merged.fest_dates);
+            merged.rank_points = normalizeRankPoints(merged.rank_points || merged.site_restrictions?._rank_points);
             if (!merged.video_poster_url || merged.video_poster_url.includes('AB6AXuBI4u7wM1') || merged.video_poster_url.includes('googleusercontent.com/aida-public')) {
               merged.video_poster_url = 'video-poster.jpg';
             }
@@ -1120,28 +1146,67 @@ export const db = {
     }
     if (cachedSettings) {
       cachedSettings.fest_dates = normalizeFestDates(cachedSettings.fest_dates);
+      cachedSettings.rank_points = normalizeRankPoints(cachedSettings.rank_points || cachedSettings.site_restrictions?._rank_points);
       if (!cachedSettings.video_poster_url || cachedSettings.video_poster_url.includes('AB6AXuBI4u7wM1') || cachedSettings.video_poster_url.includes('googleusercontent.com/aida-public')) {
         cachedSettings.video_poster_url = 'video-poster.jpg';
       }
       return cachedSettings;
     }
-    return DEFAULT_SETTINGS;
+    return { ...DEFAULT_SETTINGS, rank_points: { ...DEFAULT_RANK_POINTS } };
   },
 
   async updateSettings(updates) {
+    const hasRankPoints = 'rank_points' in (updates || {});
+    const normalizedRankPts = hasRankPoints ? normalizeRankPoints(updates.rank_points) : null;
     const payload = { ...updates, updated_at: new Date().toISOString() };
+    delete payload.rank_points;
     if ('fest_dates' in payload) {
       payload.fest_dates = normalizeFestDates(payload.fest_dates);
     }
     const client = this.isLive() ? await getSupabaseClient() : null;
+    if (hasRankPoints) {
+      let prevRes = (payload.site_restrictions && typeof payload.site_restrictions === 'object')
+        ? payload.site_restrictions
+        : null;
+      if (!prevRes && client) {
+        try {
+          const { data: curRow } = await client
+            .from('fest_settings')
+            .select('site_restrictions')
+            .eq('id', 1)
+            .maybeSingle();
+          if (curRow?.site_restrictions && typeof curRow.site_restrictions === 'object') {
+            prevRes = curRow.site_restrictions;
+          }
+        } catch (_) {}
+      }
+      if (!prevRes) {
+        const curLocal = safeParseJson(typeof localStorage !== 'undefined' ? localStorage.getItem('almurafaqa_settings') : null, null);
+        prevRes = (curLocal?.site_restrictions && typeof curLocal.site_restrictions === 'object') ? curLocal.site_restrictions : {};
+      }
+      payload.site_restrictions = { ...prevRes, _rank_points: normalizedRankPts };
+    }
+    const attachRankPoints = (obj) => {
+      const rp = normalizedRankPts || normalizeRankPoints(obj?.rank_points || obj?.site_restrictions?._rank_points);
+      return { ...obj, rank_points: rp };
+    };
     if (client) {
       try {
-        // Attempt upsert with maybeSingle() so missing row 1 is created and empty results never throw PGRST116
+        // Update row id=1 first (uses PATCH, avoiding INSERT RLS restrictions when row exists); fall back to upsert only if row is absent
         let { data, error } = await client
           .from('fest_settings')
-          .upsert({ id: 1, ...payload }, { onConflict: 'id' })
+          .update(payload)
+          .eq('id', 1)
           .select()
           .maybeSingle();
+
+        if (!error && !data) {
+          ({ data, error } = await client
+            .from('fest_settings')
+            .upsert({ id: 1, ...payload }, { onConflict: 'id' })
+            .select()
+            .maybeSingle());
+        }
 
         // If error occurred (missing column, RLS restriction, etc.)
         if (error) {
@@ -1190,7 +1255,7 @@ export const db = {
                 const prevRes = (curRow?.site_restrictions && typeof curRow.site_restrictions === 'object')
                   ? curRow.site_restrictions
                   : {};
-                basePayload.site_restrictions = { ...prevRes, _fest_dates: payload.fest_dates };
+                basePayload.site_restrictions = { ...prevRes, ...(basePayload.site_restrictions || {}), _fest_dates: payload.fest_dates };
               } catch (_) {}
             }
             try {
@@ -1200,11 +1265,11 @@ export const db = {
                 .select()
                 .maybeSingle();
               if (!retryRes.error && retryRes.data) {
-                const merged = {
+                const merged = attachRankPoints({
                   ...DEFAULT_SETTINGS,
                   ...retryRes.data,
                   fest_dates: 'fest_dates' in payload ? payload.fest_dates : normalizeFestDates(retryRes.data.site_restrictions?._fest_dates),
-                };
+                });
                 localStorage.setItem('almurafaqa_settings', JSON.stringify(merged));
                 return merged;
               }
@@ -1215,7 +1280,7 @@ export const db = {
 
           // Always persist full payload locally so UI succeeds and admin edits are preserved
           const current = (await this.getSettings()) || DEFAULT_SETTINGS;
-          const updated = { ...DEFAULT_SETTINGS, ...current, ...payload };
+          const updated = attachRankPoints({ ...DEFAULT_SETTINGS, ...current, ...payload });
           localStorage.setItem('almurafaqa_settings', JSON.stringify(updated));
           return updated;
         }
@@ -1224,12 +1289,12 @@ export const db = {
         if (!data) {
           console.warn('[Supabase updateSettings] No data returned from upsert (possibly RLS filtered). Persisting locally.');
           const current = (await this.getSettings()) || DEFAULT_SETTINGS;
-          const updated = { ...DEFAULT_SETTINGS, ...current, ...payload };
+          const updated = attachRankPoints({ ...DEFAULT_SETTINGS, ...current, ...payload });
           localStorage.setItem('almurafaqa_settings', JSON.stringify(updated));
           return updated;
         }
 
-        const updated = { ...DEFAULT_SETTINGS, ...data };
+        const updated = attachRankPoints({ ...DEFAULT_SETTINGS, ...data });
         if ('fest_dates' in payload && (!Array.isArray(updated.fest_dates) || updated.fest_dates.length === 0)) {
           updated.fest_dates = payload.fest_dates;
         }
@@ -1239,16 +1304,60 @@ export const db = {
       } catch (liveErr) {
         console.warn('[Supabase updateSettings unexpected exception fallback]', liveErr.message);
         const current = (await this.getSettings()) || DEFAULT_SETTINGS;
-        const updated = { ...DEFAULT_SETTINGS, ...current, ...payload };
+        const updated = attachRankPoints({ ...DEFAULT_SETTINGS, ...current, ...payload });
         localStorage.setItem('almurafaqa_settings', JSON.stringify(updated));
         return updated;
       }
     }
 
     const current = await this.getSettings();
-    const updated = { ...DEFAULT_SETTINGS, ...current, ...payload };
+    const updated = attachRankPoints({ ...DEFAULT_SETTINGS, ...current, ...payload });
     localStorage.setItem('almurafaqa_settings', JSON.stringify(updated));
     return updated;
+  },
+
+  async getRankPoints() {
+    const settings = await this.getSettings();
+    return normalizeRankPoints(settings?.rank_points || settings?.site_restrictions?._rank_points);
+  },
+
+  async saveRankPoints(rankPts, applyToExistingEvents = true) {
+    const normalized = normalizeRankPoints(rankPts);
+    const updated = await this.updateSettings({ rank_points: normalized });
+
+    if (applyToExistingEvents) {
+      if (this.isLive()) {
+        try {
+          const client = await getSupabaseClient();
+          const rankPatch = {
+            points_first: normalized.first,
+            points_second: normalized.second,
+            points_third: normalized.third,
+          };
+          if (client) {
+            await client.from('events').update(rankPatch).not('id', 'is', null);
+          } else {
+            await restMutate('PATCH', 'events', 'id=not.is.null', rankPatch);
+          }
+        } catch (err) {
+          console.warn('[Supabase saveRankPoints events update]', err?.message || err);
+        }
+      }
+      try {
+        const localEvs = safeParseJson(localStorage.getItem(STORAGE_KEYS.EVENTS), []);
+        if (Array.isArray(localEvs) && localEvs.length > 0) {
+          const updatedLocal = localEvs.map((ev) => ({
+            ...ev,
+            points_first: normalized.first,
+            points_second: normalized.second,
+            points_third: normalized.third,
+          }));
+          localStorage.setItem(STORAGE_KEYS.EVENTS, JSON.stringify(updatedLocal));
+        }
+      } catch (_) {}
+    }
+
+    return normalizeRankPoints(updated?.rank_points || normalized);
   },
 
   async getFestDates() {
@@ -2263,7 +2372,7 @@ export const db = {
           ({ data, error } = await restSelect('fest_settings', 'select=site_restrictions&id=eq.1&limit=1', { single: true }));
         }
         if (!error && data?.site_restrictions && typeof data.site_restrictions === 'object' && Object.keys(data.site_restrictions).length > 0) {
-          const { _fest_dates, ...cleanRes } = data.site_restrictions;
+          const { _fest_dates, _rank_points, ...cleanRes } = data.site_restrictions;
           const cloudRes = { ...defaultRestrictions, ...cleanRes };
           localStorage.setItem('almurafaqa_restrictions', JSON.stringify(cloudRes));
           return cloudRes;
@@ -2298,6 +2407,9 @@ export const db = {
             .maybeSingle();
           if (curRow?.site_restrictions?._fest_dates) {
             cloudPayload._fest_dates = curRow.site_restrictions._fest_dates;
+          }
+          if (curRow?.site_restrictions?._rank_points) {
+            cloudPayload._rank_points = curRow.site_restrictions._rank_points;
           }
         } catch (_) {}
         await client
@@ -5309,9 +5421,9 @@ export function computeChampionshipStandings(winners = [], events = [], options 
     const college = String(w.college_name || 'Independent Scholar').trim() || 'Independent Scholar';
     const contender = String(w.winner_name || '').trim();
 
-    const p1 = Number.isFinite(Number(evt.points_first)) && Number(evt.points_first) > 0 ? Number(evt.points_first) : defaultPoints[1];
-    const p2 = Number.isFinite(Number(evt.points_second)) && Number(evt.points_second) > 0 ? Number(evt.points_second) : defaultPoints[2];
-    const p3 = Number.isFinite(Number(evt.points_third)) && Number(evt.points_third) > 0 ? Number(evt.points_third) : defaultPoints[3];
+    const p1 = evt.points_first !== null && evt.points_first !== undefined && evt.points_first !== '' && Number.isFinite(Number(evt.points_first)) && Number(evt.points_first) >= 0 ? Number(evt.points_first) : defaultPoints[1];
+    const p2 = evt.points_second !== null && evt.points_second !== undefined && evt.points_second !== '' && Number.isFinite(Number(evt.points_second)) && Number(evt.points_second) >= 0 ? Number(evt.points_second) : defaultPoints[2];
+    const p3 = evt.points_third !== null && evt.points_third !== undefined && evt.points_third !== '' && Number.isFinite(Number(evt.points_third)) && Number(evt.points_third) >= 0 ? Number(evt.points_third) : defaultPoints[3];
     const pts = pos === 1 ? p1 : pos === 2 ? p2 : p3;
 
     declaredEventIds.add(w.event_id);

@@ -412,6 +412,7 @@ function setupEventListeners() {
   setupTeamLeaderControls();
   setupCategoryControls();
   setupFestDatesControls();
+  setupRankPointsSettings();
   setupJudgmentsControls();
   setupEnhancedAdminFeatures();
 
@@ -470,7 +471,7 @@ function renderCurrentTab(tabId = currentTab) {
   else if (tabId === 'scoring' || tabId === 'winners') { renderScoringTab(); renderWinnersTab(); }
   else if (tabId === 'judgments') renderJudgmentsTab();
   else if (tabId === 'analytics') renderAnalyticsTab();
-  else if (tabId === 'settings') { renderFestDatesManager(); renderAuditLog(); }
+  else if (tabId === 'settings') { renderFestDatesManager(); renderRankPointsSettings(); renderAuditLog(); }
   else if (tabId === 'restrictions') renderRestrictionsTab();
   else if (tabId === 'teamleaders') renderTeamLeadersTab();
   else renderOverview();
@@ -573,6 +574,7 @@ async function loadAllData() {
     renderCategoriesManager();
     renderCategoriesSettingsPreview();
     renderFestDatesManager();
+    renderRankPointsSettings();
     updateAdminLiveDateBadges();
 
     if (db.isLive() && typeof db.syncLocalJudgeTokensToCloud === 'function') {
@@ -640,25 +642,41 @@ function renderOverview() {
   updateSwitchLabels();
   updateAdminLiveDateBadges();
 
-  // Calculate Metrics
-  const totalRegs = cachedRegistrations.length;
-  const checkedInCount = cachedRegistrations.filter((r) => r.checked_in).length;
-  const pendingCheckInCount = cachedRegistrations.filter((r) => !r.checked_in).length;
+  // Calculate unified metrics across both direct registrations and enrolled team students
+  const totalRegs = (cachedRegistrations || []).length;
+  const studentsList = Array.isArray(cachedTeamStudents) ? cachedTeamStudents : [];
+  const leadersList = Array.isArray(cachedTeamLeaders) ? cachedTeamLeaders : [];
+  const groupsList = Array.isArray(cachedTeamGroups) ? cachedTeamGroups : [];
 
-  // Calculate institutions and teams
-  const institutionsSet = new Set(
-    cachedRegistrations.map((r) => r.college_name || r.institution).filter(Boolean)
-  );
+  const totalTeamStudents = studentsList.length;
+  const regCheckedIn = (cachedRegistrations || []).filter((r) => r.checked_in).length;
+  const stuCheckedIn = studentsList.filter((s) => s.checked_in).length;
+  const checkedInCount = regCheckedIn + stuCheckedIn;
+  const totalEntries = totalRegs + totalTeamStudents;
+  const pendingCheckInCount = Math.max(0, totalEntries - checkedInCount);
+
+  // Calculate institutions and teams across both registrations and team delegations
+  const institutionsSet = new Set([
+    ...(cachedRegistrations || []).map((r) => (r.college_name || r.institution || '').trim().toLowerCase()).filter(Boolean),
+    ...leadersList.map((l) => (l.institution_name || l.team_name || '').trim().toLowerCase()).filter(Boolean),
+  ]);
   const totalInstitutions = institutionsSet.size;
-  const totalTeams = cachedRegistrations.filter((r) => r.team_name && r.team_name.trim().length > 0).length;
+
+  const teamKeys = new Set([
+    ...leadersList.map((l) => (l.institution_name || l.team_name || l.id || '').trim().toLowerCase()).filter(Boolean),
+    ...groupsList.map((g) => (g.group_name || '').trim().toLowerCase()).filter(Boolean),
+    ...(cachedRegistrations || []).map((r) => (r.team_name || '').trim().toLowerCase()).filter(Boolean),
+  ]);
+  const totalTeams = teamKeys.size;
 
   const elRegs = document.getElementById('stat-total-regs');
-  if (elRegs) elRegs.textContent = totalRegs.toLocaleString();
+  if (elRegs) elRegs.textContent = totalEntries.toLocaleString();
 
-  const totalParticipants = cachedRegistrations.reduce((count, registration) => {
+  const regParticipants = (cachedRegistrations || []).reduce((count, registration) => {
     const members = Array.isArray(registration.team_members) ? registration.team_members.length : 1;
     return count + Math.max(members, 1);
   }, 0);
+  const totalParticipants = totalTeamStudents + regParticipants;
   const elParts = document.getElementById('stat-total-participants');
   if (elParts) elParts.textContent = totalParticipants.toLocaleString();
 
@@ -675,7 +693,7 @@ function renderOverview() {
   if (elChecked) elChecked.textContent = checkedInCount.toLocaleString();
 
   // Real Gate Admission Ratio Meter on Overview Focal Card
-  const admissionPct = totalRegs > 0 ? Math.min(100, Math.round((checkedInCount / totalRegs) * 100)) : 0;
+  const admissionPct = totalEntries > 0 ? Math.min(100, Math.round((checkedInCount / totalEntries) * 100)) : 0;
   const elAdmitPct = document.getElementById('overview-admission-progress-pct');
   const elAdmitBar = document.getElementById('overview-admission-progress-bar');
   if (elAdmitPct) elAdmitPct.textContent = `${admissionPct}% Admitted`;
@@ -742,26 +760,47 @@ function renderOverviewTelemetry() {
   const container = document.getElementById('overview-telemetry-stream');
   if (!container) return;
 
-  const checkedInRegs = cachedRegistrations.filter((r) => r.checked_in);
+  const leaderMap = new Map((cachedTeamLeaders || []).map((l) => [l.id, l]));
+  const studentsList = Array.isArray(cachedTeamStudents) ? cachedTeamStudents : [];
+  const checkedInRegs = (cachedRegistrations || []).filter((r) => r.checked_in);
+  const checkedInStudents = studentsList.filter((s) => s.checked_in);
 
-  if (checkedInRegs.length === 0) {
+  const combinedCheckedIn = [
+    ...checkedInRegs.map((reg) => ({
+      name: reg.leader_name || 'Attendee',
+      code: reg.ticket_code || '---',
+      place: reg.college_name || 'Registration',
+      role: reg.team_name ? 'TEAM DELEGATE' : 'ATTENDEE',
+      ts: reg.checked_in_at || reg.created_at || '',
+    })),
+    ...checkedInStudents.map((stu) => {
+      const leader = leaderMap.get(stu.team_leader_id);
+      return {
+        name: stu.student_name || 'Student',
+        code: stu.chest_number || stu.student_code || 'TEAM',
+        place: leader?.institution_name || leader?.team_name || 'Team',
+        role: 'TEAM STUDENT',
+        ts: stu.checked_in_at || stu.created_at || '',
+      };
+    }),
+  ].sort((a, b) => new Date(b.ts || 0) - new Date(a.ts || 0));
+
+  if (combinedCheckedIn.length === 0) {
     container.innerHTML = `
       <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500 font-medium h-full flex items-center justify-center">
         No attendees checked in yet today.
       </div>
     `;
   } else {
-    container.innerHTML = checkedInRegs
-      .slice(-5)
-      .reverse()
-      .map((reg) => {
-        const initials = (reg.leader_name || 'Attendee')
+    container.innerHTML = combinedCheckedIn
+      .slice(0, 5)
+      .map((entry) => {
+        const initials = (entry.name || 'A')
           .split(' ')
           .map((n) => n[0])
           .slice(0, 2)
           .join('')
           .toUpperCase();
-        const role = reg.team_name ? 'TEAM DELEGATE' : 'ATTENDEE';
         return `
           <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between gap-2">
             <div class="flex items-center gap-2.5 min-w-0">
@@ -769,12 +808,12 @@ function renderOverviewTelemetry() {
                 ${escapeHtml(initials)}
               </div>
               <div class="flex flex-col min-w-0">
-                <span class="font-label-lg text-[13px] text-slate-900 truncate font-semibold">${escapeHtml(reg.leader_name || 'Attendee')}</span>
-                <span class="font-label-sm text-[11px] text-slate-500 truncate">${escapeHtml(reg.ticket_code || '---')} • ${escapeHtml(reg.college_name || 'Accreditation Desk')}</span>
+                <span class="font-label-lg text-[13px] text-slate-900 truncate font-semibold">${escapeHtml(entry.name)}</span>
+                <span class="font-label-sm text-[11px] text-slate-500 truncate">${escapeHtml(entry.code)} • ${escapeHtml(entry.place)}</span>
               </div>
             </div>
             <div class="flex flex-col items-end flex-shrink-0">
-              <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">${role}</span>
+              <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">${escapeHtml(entry.role)}</span>
               <span class="font-label-sm text-[10px] text-emerald-700 font-semibold mt-0.5">Checked In</span>
             </div>
           </div>
@@ -786,19 +825,27 @@ function renderOverviewTelemetry() {
   // Update Ingress representation summary
   const ingressSummary = document.getElementById('ingress-summary-stat');
   const ingressBars = document.getElementById('ingress-bars-container');
+  const totalAllEntries = (cachedRegistrations || []).length + studentsList.length;
   if (ingressSummary) {
-    ingressSummary.textContent = `${checkedInRegs.length} / ${cachedRegistrations.length} Checked In`;
+    ingressSummary.textContent = `${combinedCheckedIn.length} / ${totalAllEntries} Checked In`;
   }
   if (ingressBars) {
-    if (cachedRegistrations.length === 0) {
-      ingressBars.innerHTML = '<div class="text-center text-xs text-slate-400 py-4 font-medium">Awaiting delegate arrivals.</div>';
+    if (totalAllEntries === 0) {
+      ingressBars.innerHTML = '<div class="text-center text-xs text-slate-400 py-4 font-medium">Awaiting arrivals.</div>';
     } else {
       const colleges = {};
-      cachedRegistrations.forEach((r) => {
+      (cachedRegistrations || []).forEach((r) => {
         const col = r.college_name || 'General Attendees';
         if (!colleges[col]) colleges[col] = { total: 0, checked: 0 };
         colleges[col].total++;
         if (r.checked_in) colleges[col].checked++;
+      });
+      studentsList.forEach((s) => {
+        const leader = leaderMap.get(s.team_leader_id);
+        const col = leader?.institution_name || leader?.team_name || 'Team';
+        if (!colleges[col]) colleges[col] = { total: 0, checked: 0 };
+        colleges[col].total++;
+        if (s.checked_in) colleges[col].checked++;
       });
 
       ingressBars.innerHTML = Object.entries(colleges)
@@ -1466,12 +1513,13 @@ window.openAddProgrammeModal = function () {
   const timeSlot = document.getElementById('evt-time');
   if (timeSlot) timeSlot.value = '10:00 AM - 12:00 PM';
 
+  const rp = getConfiguredRankPoints();
   const p1 = document.getElementById('evt-points-first');
-  if (p1) p1.value = '10';
+  if (p1) p1.value = String(rp.first);
   const p2 = document.getElementById('evt-points-second');
-  if (p2) p2.value = '5';
+  if (p2) p2.value = String(rp.second);
   const p3 = document.getElementById('evt-points-third');
-  if (p3) p3.value = '3';
+  if (p3) p3.value = String(rp.third);
 
   const statusEl = document.getElementById('evt-status');
   if (statusEl) statusEl.value = 'open';
@@ -1778,9 +1826,9 @@ function setupEventControls() {
         end_time: (document.getElementById('evt-end-time')?.value || '').trim(),
         reporting_time: (document.getElementById('evt-reporting-time')?.value || '').trim(),
         time_slot: document.getElementById('evt-time').value.trim(),
-        points_first: Number(document.getElementById('evt-points-first')?.value) || 10,
-        points_second: Number(document.getElementById('evt-points-second')?.value) || 5,
-        points_third: Number(document.getElementById('evt-points-third')?.value) || 3,
+        points_first: (() => { const v = document.getElementById('evt-points-first')?.value; return v !== '' && v !== undefined && Number.isFinite(Number(v)) ? Number(v) : getConfiguredRankPoints().first; })(),
+        points_second: (() => { const v = document.getElementById('evt-points-second')?.value; return v !== '' && v !== undefined && Number.isFinite(Number(v)) ? Number(v) : getConfiguredRankPoints().second; })(),
+        points_third: (() => { const v = document.getElementById('evt-points-third')?.value; return v !== '' && v !== undefined && Number.isFinite(Number(v)) ? Number(v) : getConfiguredRankPoints().third; })(),
         coordinator_name: (document.getElementById('evt-coordinator-name')?.value || '').trim(),
         coordinator_phone: (document.getElementById('evt-coordinator-phone')?.value || '').trim(),
         rules: document.getElementById('evt-rules').value.trim(),
@@ -1952,17 +2000,30 @@ function renderRegistrationsTab() {
     eventSelect.value = cachedEvents.some((evt) => evt.id === selectedEventId) ? selectedEventId : 'all';
   }
 
-  const searchVal = (document.getElementById('reg-search-input')?.value || '').toLowerCase();
+  const searchVal = (document.getElementById('reg-search-input')?.value || '').trim().toLowerCase();
   const statusFilter = document.getElementById('reg-status-filter')?.value || 'all';
   const eventFilter = eventSelect?.value || 'all';
 
-  const filtered = cachedRegistrations.filter((r) => {
-    const matchesSearch =
-      r.ticket_code.toLowerCase().includes(searchVal) ||
-      r.leader_name.toLowerCase().includes(searchVal) ||
-      r.leader_phone.toLowerCase().includes(searchVal) ||
-      (r.college_name && r.college_name.toLowerCase().includes(searchVal)) ||
-      (r.team_name && r.team_name.toLowerCase().includes(searchVal));
+  const eventsById = new Map((cachedEvents || []).map((e) => [e.id, e]));
+  const leadersById = new Map((cachedTeamLeaders || []).map((l) => [l.id, l]));
+
+  // Index assigned event records per team student from both assigned_events and team_assignments
+  const assignedByStudentId = new Map();
+  (cachedTeamAssignments || []).forEach((a) => {
+    const evt = eventsById.get(a.event_id);
+    (Array.isArray(a.student_ids) ? a.student_ids : []).forEach((sid) => {
+      if (!assignedByStudentId.has(sid)) assignedByStudentId.set(sid, []);
+      if (evt) assignedByStudentId.get(sid).push({ event_id: evt.id, event_title: evt.title });
+    });
+  });
+
+  const filteredRegs = (cachedRegistrations || []).filter((r) => {
+    const matchesSearch = !searchVal ||
+      String(r.ticket_code || '').toLowerCase().includes(searchVal) ||
+      String(r.leader_name || '').toLowerCase().includes(searchVal) ||
+      String(r.leader_phone || '').toLowerCase().includes(searchVal) ||
+      String(r.college_name || '').toLowerCase().includes(searchVal) ||
+      String(r.team_name || '').toLowerCase().includes(searchVal);
     const matchesStatus =
       statusFilter === 'all' ||
       (statusFilter === 'admitted' && r.checked_in) ||
@@ -1971,14 +2032,37 @@ function renderRegistrationsTab() {
     return matchesSearch && matchesStatus && matchesEvent;
   });
 
-  if (filtered.length === 0) {
-    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 24px;">No registrations match search or filter.</td></tr>';
+  const filteredStudents = (cachedTeamStudents || []).filter((stu) => {
+    const leader = leadersById.get(stu.team_leader_id);
+    const instName = leader?.institution_name || leader?.team_name || '';
+    const stuCode = stu.chest_number || stu.student_code || '';
+    const assigned = [
+      ...(Array.isArray(stu.assigned_events) ? stu.assigned_events : []),
+      ...(assignedByStudentId.get(stu.id) || []),
+    ];
+    const matchesSearch = !searchVal ||
+      stuCode.toLowerCase().includes(searchVal) ||
+      String(stu.student_name || '').toLowerCase().includes(searchVal) ||
+      String(stu.category || '').toLowerCase().includes(searchVal) ||
+      instName.toLowerCase().includes(searchVal);
+    const matchesStatus =
+      statusFilter === 'all' ||
+      (statusFilter === 'admitted' && Boolean(stu.checked_in)) ||
+      (statusFilter === 'not_admitted' && !stu.checked_in);
+    const matchesEvent =
+      eventFilter === 'all' ||
+      assigned.some((ae) => ae && ae.event_id === eventFilter);
+    return matchesSearch && matchesStatus && matchesEvent;
+  });
+
+  if (filteredRegs.length === 0 && filteredStudents.length === 0) {
+    tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 24px;">No participants or registrations found.</td></tr>';
     return;
   }
 
-  tbody.innerHTML = filtered
+  const regRowsHtml = filteredRegs
     .map((r) => {
-      const evt = cachedEvents.find((e) => e.id === r.event_id) || r.events;
+      const evt = eventsById.get(r.event_id) || r.events;
       const membersCount = Array.isArray(r.team_members) ? r.team_members.length : 1;
 
       return `
@@ -2044,6 +2128,63 @@ function renderRegistrationsTab() {
     })
     .join('');
 
+  const studentRowsHtml = filteredStudents
+    .map((stu) => {
+      const leader = leadersById.get(stu.team_leader_id);
+      const instName = leader?.institution_name || leader?.team_name || 'Team';
+      const code = stu.chest_number || stu.student_code || 'TEAM';
+      const combinedAssigned = [
+        ...(Array.isArray(stu.assigned_events) ? stu.assigned_events : []),
+        ...(assignedByStudentId.get(stu.id) || []),
+      ];
+      const uniqueTitles = [...new Set(combinedAssigned.map((ae) => ae?.event_title || eventsById.get(ae?.event_id)?.title).filter(Boolean))];
+      const progCell = uniqueTitles.length > 0
+        ? `<strong>${escapeHtml(uniqueTitles.join(', '))}</strong>`
+        : `<span class="text-slate-400 text-xs">Not assigned</span>
+           <button type="button" class="ml-1.5 text-xs font-semibold text-[#7F011F] hover:underline cursor-pointer" onclick="window.openAdminAssignProgrammeModal('${escapeHtml(stu.team_leader_id || '')}')">Assign</button>`;
+
+      return `
+      <tr>
+        <td>
+          <span style="font-family: var(--font-display); font-weight: 800; color: var(--fest-red); letter-spacing: 0.5px;">
+            ${escapeHtml(code)}
+          </span>
+          <span style="display: block; font-size: 0.75rem; color: var(--text-muted);">${escapeHtml(stu.category || 'General')}</span>
+        </td>
+        <td>
+          <strong>${escapeHtml(stu.student_name || 'Student')}</strong>
+          <span style="display: block; font-size: 0.75rem; color: var(--text-muted);">Team Student${stu.gender ? ` • ${escapeHtml(stu.gender)}` : ''}</span>
+        </td>
+        <td>${progCell}</td>
+        <td>${escapeHtml(instName)}</td>
+        <td>
+          <span class="badge ${stu.checked_in ? 'checked' : ''}" style="${!stu.checked_in ? 'background: #FEF3C7; color: #92400E;' : ''}">
+            ${stu.checked_in ? 'Admitted' : 'Pending Check-In'}
+          </span>
+        </td>
+        <td style="text-align: right;">
+          <div class="action-btn-group" style="justify-content: flex-end; gap: 4px;">
+            ${
+              !stu.checked_in
+                ? `<button class="btn-icon verify" title="Check-In Student" onclick="window.quickCheckInStudent('${escapeHtml(stu.id)}')">
+                     <i data-lucide="check" style="width: 16px; height: 16px;"></i>
+                   </button>`
+                : `<button class="btn-icon" title="Admitted" disabled style="opacity: 0.5; cursor: default;">
+                     <i data-lucide="check-check" style="width: 16px; height: 16px;"></i>
+                   </button>`
+            }
+            <button class="btn-icon" title="Assign Programme" onclick="window.openAdminAssignProgrammeModal('${escapeHtml(stu.team_leader_id || '')}')">
+              <span class="material-symbols-outlined text-[16px]">assignment_ind</span>
+            </button>
+          </div>
+        </td>
+      </tr>
+    `;
+    })
+    .join('');
+
+  tbody.innerHTML = regRowsHtml + studentRowsHtml;
+
   tbody.querySelectorAll('.btn-reg-lift-restriction').forEach((btn) => {
     btn.addEventListener('click', () => {
       window.liftRestriction(btn.getAttribute('data-id'), btn.getAttribute('data-name') || 'Delegate');
@@ -2061,6 +2202,20 @@ window.quickCheckIn = async function (id) {
     renderOverview();
     renderCheckInTab();
     showToast('Attendee checked in successfully', 'success');
+  } catch (err) {
+    showToast('Check-in failed: ' + err.message, 'error');
+  }
+};
+
+window.quickCheckInStudent = async function (studentId) {
+  try {
+    await db.checkInStudent(studentId, true, 'main');
+    cachedTeamStudents = await db.getTeamStudents();
+    renderRegistrationsTab();
+    renderOverview();
+    renderCheckInTab();
+    renderTeamLeadersTab();
+    showToast('Student checked in successfully', 'success');
   } catch (err) {
     showToast('Check-in failed: ' + err.message, 'error');
   }
@@ -2232,14 +2387,19 @@ function downloadCsvFile(filename, headers, rows) {
 }
 
 function exportRegistrationsCSV() {
-  if (cachedRegistrations.length === 0) {
-    showToast('No registrations to export', 'info');
+  const regsList = Array.isArray(cachedRegistrations) ? cachedRegistrations : [];
+  const studentsList = Array.isArray(cachedTeamStudents) ? cachedTeamStudents : [];
+  if (regsList.length === 0 && studentsList.length === 0) {
+    showToast('No participants or registrations to export', 'info');
     return;
   }
 
-  const headers = ['Ticket Code', 'Event Title', 'Leader Name', 'Email', 'Phone', 'Institution', 'Team Name', 'Checked In'];
-  const rows = cachedRegistrations.map((r) => {
-    const evt = cachedEvents.find((e) => e.id === r.event_id) || r.events;
+  const leadersById = new Map((cachedTeamLeaders || []).map((l) => [l.id, l]));
+  const eventsById = new Map((cachedEvents || []).map((e) => [e.id, e]));
+  const headers = ['Code / Ticket', 'Programme', 'Participant Name', 'Email / Category', 'Phone', 'Team / School', 'Team Name', 'Checked In'];
+
+  const regRows = regsList.map((r) => {
+    const evt = eventsById.get(r.event_id) || r.events;
     return [
       r.ticket_code,
       evt ? evt.title : 'Unknown',
@@ -2252,7 +2412,25 @@ function exportRegistrationsCSV() {
     ];
   });
 
-  downloadCsvFile(`al_murafaqa_registrations_${new Date().toISOString().slice(0, 10)}.csv`, headers, rows);
+  const stuRows = studentsList.map((s) => {
+    const leader = leadersById.get(s.team_leader_id);
+    const progs = (Array.isArray(s.assigned_events) ? s.assigned_events : [])
+      .map((ae) => ae?.event_title || eventsById.get(ae?.event_id)?.title)
+      .filter(Boolean)
+      .join('; ');
+    return [
+      s.chest_number || s.student_code || '',
+      progs || 'Not assigned',
+      s.student_name || '',
+      s.category || '',
+      leader?.leader_phone || '',
+      leader?.institution_name || leader?.team_name || '',
+      leader?.team_name || '',
+      s.checked_in ? 'YES' : 'NO',
+    ];
+  });
+
+  downloadCsvFile(`al_murafaqa_participants_${new Date().toISOString().slice(0, 10)}.csv`, headers, [...regRows, ...stuRows]);
   showToast('CSV downloaded successfully', 'success');
 }
 
@@ -2486,6 +2664,138 @@ function displayAttendeeCheckInCard(lookup) {
 // 9. TAB 6: RESULTS & WINNERS PUBLISHER
 // ==============================================================================
 
+function getPlacesSelectableCandidates(eventId) {
+  const programmeComps = eventId ? getEventCompetitors(eventId) : [];
+  const list = [...programmeComps];
+  const seen = new Set(list.map((c) => `${(c.name || '').trim().toLowerCase()}__${(c.college || '').trim().toLowerCase()}`));
+  const leaderMap = new Map((cachedTeamLeaders || []).map((l) => [l.id, l]));
+
+  (cachedTeamStudents || []).forEach((stu) => {
+    const cleanName = (stu.student_name || '').trim();
+    if (!cleanName) return;
+    const leader = leaderMap.get(stu.team_leader_id);
+    const inst = (leader?.institution_name || leader?.team_name || 'Team').trim();
+    const key = `${cleanName.toLowerCase()}__${inst.toLowerCase()}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    list.push({
+      key: `stu_${stu.id}`,
+      chest: stu.chest_number || stu.student_code || '',
+      name: cleanName,
+      college: inst,
+      source: stu.chest_number || stu.student_code || 'Student',
+      unassignedPool: true,
+    });
+  });
+
+  (cachedTeamLeaders || []).forEach((l) => {
+    const inst = (l.institution_name || l.team_name || '').trim();
+    if (!inst) return;
+    const key = `${inst.toLowerCase()}__${inst.toLowerCase()}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    list.push({
+      key: `team_${l.id}`,
+      chest: '',
+      name: inst,
+      college: inst,
+      source: 'Team',
+      unassignedPool: true,
+    });
+  });
+
+  return list;
+}
+
+function setPlaceSelection(pos, winnerName, winnerCollege) {
+  const sel = document.getElementById(`win-${pos}-select`);
+  const nameInput = document.getElementById(`win-${pos}-name`);
+  const collegeInput = document.getElementById(`win-${pos}-college`);
+  const cleanName = String(winnerName || '').trim();
+  const cleanCollege = String(winnerCollege || '').trim();
+
+  if (nameInput) nameInput.value = cleanName;
+  if (collegeInput) collegeInput.value = cleanCollege;
+  if (!sel) return;
+
+  if (!cleanName) {
+    sel.value = '';
+    return;
+  }
+
+  const targetLower = cleanName.toLowerCase();
+  const colLower = cleanCollege.toLowerCase();
+  const opts = Array.from(sel.options);
+  let matchedOpt = opts.find(
+    (o) => (o.dataset.name || '').toLowerCase() === targetLower && (!colLower || (o.dataset.college || '').toLowerCase() === colLower)
+  ) || opts.find((o) => (o.dataset.name || '').toLowerCase() === targetLower);
+
+  if (!matchedOpt) {
+    matchedOpt = document.createElement('option');
+    const val = `custom::${cleanName}::${cleanCollege}`;
+    matchedOpt.value = val;
+    matchedOpt.dataset.name = cleanName;
+    matchedOpt.dataset.college = cleanCollege;
+    matchedOpt.textContent = cleanCollege ? `${cleanName} — ${cleanCollege}` : cleanName;
+    sel.appendChild(matchedOpt);
+  }
+  sel.value = matchedOpt.value;
+}
+
+function populatePlacesDropdowns(eventId) {
+  const rp = getConfiguredRankPoints();
+  const evt = (cachedEvents || []).find((e) => e.id === eventId);
+  const ptsMap = {
+    1: evt && evt.points_first !== null && evt.points_first !== undefined && Number.isFinite(Number(evt.points_first)) ? Number(evt.points_first) : rp.first,
+    2: evt && evt.points_second !== null && evt.points_second !== undefined && Number.isFinite(Number(evt.points_second)) ? Number(evt.points_second) : rp.second,
+    3: evt && evt.points_third !== null && evt.points_third !== undefined && Number.isFinite(Number(evt.points_third)) ? Number(evt.points_third) : rp.third,
+  };
+
+  [1, 2, 3].forEach((pos) => {
+    const badge = document.getElementById(`win-${pos}-pts-badge`);
+    if (badge) badge.textContent = `${ptsMap[pos]} pts`;
+  });
+
+  const candidates = getPlacesSelectableCandidates(eventId);
+  const inProg = candidates.filter((c) => !c.unassignedPool);
+  const otherPool = candidates.filter((c) => c.unassignedPool);
+
+  [1, 2, 3].forEach((pos) => {
+    const sel = document.getElementById(`win-${pos}-select`);
+    if (!sel) return;
+    sel.innerHTML = '';
+    const emptyOpt = document.createElement('option');
+    emptyOpt.value = '';
+    emptyOpt.textContent = pos === 1 ? 'Select 1st place winner...' : '— None —';
+    sel.appendChild(emptyOpt);
+
+    const buildOpt = (c, idx) => {
+      const opt = document.createElement('option');
+      opt.value = c.key || `cand_${idx}_${c.name}`;
+      opt.dataset.name = c.name;
+      opt.dataset.college = c.college || '';
+      const codeBit = c.chest ? ` (${c.chest})` : '';
+      const colBit = c.college && c.college !== c.name ? ` — ${c.college}` : '';
+      opt.textContent = `${c.name}${colBit}${codeBit}`;
+      return opt;
+    };
+
+    if (inProg.length > 0 && otherPool.length > 0) {
+      const grp1 = document.createElement('optgroup');
+      grp1.label = 'In This Programme';
+      inProg.forEach((c, idx) => grp1.appendChild(buildOpt(c, idx)));
+      sel.appendChild(grp1);
+
+      const grp2 = document.createElement('optgroup');
+      grp2.label = 'All Students & Teams';
+      otherPool.forEach((c, idx) => grp2.appendChild(buildOpt(c, inProg.length + idx)));
+      sel.appendChild(grp2);
+    } else {
+      candidates.forEach((c, idx) => sel.appendChild(buildOpt(c, idx)));
+    }
+  });
+}
+
 function renderWinnersTab() {
   const select = document.getElementById('winner-event-select');
   if (select) {
@@ -2495,7 +2805,7 @@ function renderWinnersTab() {
     if (cachedEvents.length === 0) {
       const opt = document.createElement('option');
       opt.value = '';
-      opt.textContent = 'No events available';
+      opt.textContent = 'No programmes available';
       opt.disabled = true;
       opt.selected = true;
       select.appendChild(opt);
@@ -2514,14 +2824,16 @@ function renderWinnersTab() {
     }
   }
 
-  // Right column: Published Winners Feed
+  // Right column: Saved Places Feed
   const container = document.getElementById('published-winners-container');
   if (!container) return;
 
   if (cachedWinners.length === 0) {
-    container.innerHTML = '<p style="color: var(--text-muted); font-size: 0.9rem;">No winners published yet.</p>';
+    container.innerHTML = '<p style="color: var(--text-muted); font-size: 0.9rem;">No places saved yet.</p>';
     return;
   }
+
+  const rp = getConfiguredRankPoints();
 
   // Group winners by event
   const byEvent = {};
@@ -2535,6 +2847,11 @@ function renderWinnersTab() {
       const evt = cachedEvents.find((e) => e.id === evtId);
       const list = byEvent[evtId].sort((a, b) => a.position - b.position);
       const medals = { 1: '1st', 2: '2nd', 3: '3rd' };
+      const rankPts = {
+        1: evt && evt.points_first !== null && evt.points_first !== undefined && Number.isFinite(Number(evt.points_first)) ? Number(evt.points_first) : rp.first,
+        2: evt && evt.points_second !== null && evt.points_second !== undefined && Number.isFinite(Number(evt.points_second)) ? Number(evt.points_second) : rp.second,
+        3: evt && evt.points_third !== null && evt.points_third !== undefined && Number.isFinite(Number(evt.points_third)) ? Number(evt.points_third) : rp.third,
+      };
       const shareLines = [
         `🏆 *${evt ? evt.title : 'Competition'}* (${evt?.category || 'Official'})`,
         ...list.map((w) => `${medals[w.position] || w.position}: ${w.winner_name}${w.college_name ? ` (${w.college_name})` : ''}`),
@@ -2543,9 +2860,9 @@ function renderWinnersTab() {
       const waHref = buildWhatsAppShareUrl(shareLines);
 
       return `
-      <div style="border: 1px solid var(--border-color); border-radius: var(--radius-md); padding: 16px; background: #FFFBF9;">
+      <div style="border: 1px solid #E2E8F0; border-radius: 14px; padding: 16px; background: #FFFFFF;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; gap: 8px; flex-wrap: wrap;">
-          <strong style="color: var(--fest-dark); font-size: 0.95rem;">${evt ? escapeHtml(evt.title) : 'Event'}</strong>
+          <strong style="color: #0F172A; font-size: 0.95rem;">${evt ? escapeHtml(evt.title) : 'Programme'}</strong>
           <div style="display: flex; align-items: center; gap: 6px;">
             <a href="${escapeHtml(waHref)}" target="_blank" rel="noopener" style="font-size: 0.72rem; font-weight: 700; color: #047857; background: #ECFDF5; border: 1px solid #A7F3D0; padding: 2px 8px; border-radius: 999px; text-decoration: none;">Share WhatsApp</a>
             <span class="badge ${list[0]?.published ? 'verified' : 'pending'}">${list[0]?.published ? 'Published' : 'Draft'}</span>
@@ -2555,9 +2872,9 @@ function renderWinnersTab() {
           ${list
             .map(
               (w) => `
-            <div style="display: flex; justify-content: space-between;">
-              <span><strong>${medals[w.position] || w.position}:</strong> ${escapeHtml(w.winner_name)}</span>
-              <span style="color: var(--text-muted);">${escapeHtml(w.college_name)}</span>
+            <div style="display: flex; justify-content: space-between; gap: 8px;">
+              <span><strong>${medals[w.position] || w.position}:</strong> ${escapeHtml(w.winner_name)}${w.college_name ? ` <span style="color:#64748B;">(${escapeHtml(w.college_name)})</span>` : ''}</span>
+              <span style="color: #7F011F; font-weight: 700; font-family: monospace; white-space: nowrap;">+${rankPts[w.position] ?? 0} pts</span>
             </div>
           `
             )
@@ -2577,43 +2894,40 @@ function setupWinnersControls() {
   if (select) {
     select.addEventListener('change', () => {
       const eventId = select.value;
+      populatePlacesDropdowns(eventId);
       const existing = cachedWinners.filter((w) => w.event_id === eventId);
       const w1 = existing.find((w) => w.position === 1);
       const w2 = existing.find((w) => w.position === 2);
       const w3 = existing.find((w) => w.position === 3);
 
-      document.getElementById('win-1-name').value = w1 ? w1.winner_name : '';
-      document.getElementById('win-1-college').value = w1 ? w1.college_name : '';
-      document.getElementById('win-2-name').value = w2 ? w2.winner_name : '';
-      document.getElementById('win-2-college').value = w2 ? w2.college_name : '';
-      document.getElementById('win-3-name').value = w3 ? w3.winner_name : '';
-      document.getElementById('win-3-college').value = w3 ? w3.college_name : '';
+      setPlaceSelection(1, w1 ? w1.winner_name : '', w1 ? w1.college_name : '');
+      setPlaceSelection(2, w2 ? w2.winner_name : '', w2 ? w2.college_name : '');
+      setPlaceSelection(3, w3 ? w3.winner_name : '', w3 ? w3.college_name : '');
 
       const pubToggle = document.getElementById('winner-publish-toggle');
       if (pubToggle) {
         pubToggle.checked = existing.length > 0 ? Boolean(existing[0]?.published) : true;
       }
 
-      // Populate datalist autocomplete for this event's competitors
+      // Populate datalist autocomplete for compatibility
       const datalist = document.getElementById('winner-competitors-datalist');
       if (datalist) {
-        const comps = getEventCompetitors(eventId);
+        const comps = getPlacesSelectableCandidates(eventId);
         datalist.innerHTML = comps.map((c) => `<option value="${escapeHtml(c.name)}" data-college="${escapeHtml(c.college)}">${escapeHtml(c.college)}</option>`).join('');
       }
     });
   }
 
-  // Auto-fill college name when choosing a competitor from datalist
+  // Sync hidden name & team inputs whenever user picks a place from the dropdown
   [1, 2, 3].forEach((pos) => {
-    const nameEl = document.getElementById(`win-${pos}-name`);
-    const collegeEl = document.getElementById(`win-${pos}-college`);
-    if (nameEl && collegeEl) {
-      nameEl.addEventListener('change', () => {
-        const eventId = select?.value;
-        if (!eventId || collegeEl.value.trim()) return;
-        const val = nameEl.value.trim().toLowerCase();
-        const match = getEventCompetitors(eventId).find((c) => c.name.toLowerCase() === val);
-        if (match && match.college) collegeEl.value = match.college;
+    const placeSel = document.getElementById(`win-${pos}-select`);
+    if (placeSel) {
+      placeSel.addEventListener('change', () => {
+        const chosenOpt = placeSel.options[placeSel.selectedIndex];
+        const nameInput = document.getElementById(`win-${pos}-name`);
+        const collegeInput = document.getElementById(`win-${pos}-college`);
+        if (nameInput) nameInput.value = chosenOpt?.dataset?.name || '';
+        if (collegeInput) collegeInput.value = chosenOpt?.dataset?.college || '';
       });
     }
   });
@@ -2622,7 +2936,7 @@ function setupWinnersControls() {
     btnAutoFill.addEventListener('click', () => {
       const eventId = select?.value;
       if (!eventId) {
-        showToast('Select a competition first', 'warning');
+        showToast('Select a programme first', 'warning');
         return;
       }
       const rankedAdmin = getRankedScoresForEvent(eventId).filter((r) => r.status === 'scored' && r.scored_judge_count > 0);
@@ -2630,13 +2944,12 @@ function setupWinnersControls() {
         const hasTies = rankedAdmin.slice(0, 3).some((r) => r.is_tied);
         [1, 2, 3].forEach((pos, idx) => {
           const item = rankedAdmin[idx];
-          document.getElementById(`win-${pos}-name`).value = item ? item.team_name : '';
-          document.getElementById(`win-${pos}-college`).value = item ? item.college_name : '';
+          setPlaceSelection(pos, item ? item.team_name : '', item ? item.college_name : '');
         });
         showToast(
           hasTies
-            ? `Filled Top ${Math.min(3, rankedAdmin.length)} from Jury Scores (Tie detected in top positions — verify before publishing).`
-            : `Filled Top ${Math.min(3, rankedAdmin.length)} from Certified Jury Scores! Click Publish to save.`,
+            ? `Filled Top ${Math.min(3, rankedAdmin.length)} from saved scores (Tie detected — verify before saving).`
+            : `Filled Top ${Math.min(3, rankedAdmin.length)} from saved scores! Click Save Places.`,
           hasTies ? 'warning' : 'success'
         );
         return;
@@ -2649,19 +2962,18 @@ function setupWinnersControls() {
         const hasTies = portalRanked.slice(0, 3).some((r) => r.isTied);
         [1, 2, 3].forEach((pos, idx) => {
           const item = portalRanked[idx];
-          document.getElementById(`win-${pos}-name`).value = item ? item.name : '';
-          document.getElementById(`win-${pos}-college`).value = item ? item.institution : '';
+          setPlaceSelection(pos, item ? item.name : '', item ? item.institution : '');
         });
         showToast(
           hasTies
-            ? `Filled Top ${Math.min(3, portalRanked.length)} from Judge Portal consensus (Tie detected — review before publishing).`
-            : `Filled Top ${Math.min(3, portalRanked.length)} from Judge Portal Consensus! Click Publish to save.`,
+            ? `Filled Top ${Math.min(3, portalRanked.length)} from Judge Portal (Tie detected — review before saving).`
+            : `Filled Top ${Math.min(3, portalRanked.length)} from Judge Portal! Click Save Places.`,
           hasTies ? 'warning' : 'success'
         );
         return;
       }
 
-      showToast('No saved Jury Scores or Judge Portal submissions found for this competition yet', 'warning');
+      showToast('No saved scores found for this programme yet', 'warning');
     });
   }
 
@@ -2670,31 +2982,27 @@ function setupWinnersControls() {
       e.preventDefault();
       const eventId = select?.value;
       if (!eventId) {
-        showToast('Please select an event before saving podium results.', 'warning');
+        showToast('Please select a programme first.', 'warning');
         return;
       }
-      const isPublished = document.getElementById('winner-publish-toggle').checked;
+      const isPublished = document.getElementById('winner-publish-toggle')?.checked ?? true;
 
-      const winnersArray = [
-        {
-          position: 1,
-          winner_name: document.getElementById('win-1-name').value.trim(),
-          college_name: document.getElementById('win-1-college').value.trim(),
-        },
-        {
-          position: 2,
-          winner_name: document.getElementById('win-2-name').value.trim(),
-          college_name: document.getElementById('win-2-college').value.trim(),
-        },
-        {
-          position: 3,
-          winner_name: document.getElementById('win-3-name').value.trim(),
-          college_name: document.getElementById('win-3-college').value.trim(),
-        },
-      ].filter((w) => w.winner_name.length > 0);
+      const winnersArray = [1, 2, 3]
+        .map((pos) => {
+          const sel = document.getElementById(`win-${pos}-select`);
+          const chosenOpt = sel && sel.selectedIndex >= 0 ? sel.options[sel.selectedIndex] : null;
+          const winnerName = (chosenOpt?.dataset?.name || document.getElementById(`win-${pos}-name`)?.value || '').trim();
+          const collegeName = (chosenOpt?.dataset?.college || document.getElementById(`win-${pos}-college`)?.value || '').trim();
+          return {
+            position: pos,
+            winner_name: winnerName,
+            college_name: collegeName,
+          };
+        })
+        .filter((w) => w.winner_name.length > 0);
 
       if (winnersArray.length === 0) {
-        showToast('Please enter at least one winner name before saving.', 'warning');
+        showToast('Please select at least 1st place before saving.', 'warning');
         return;
       }
 
@@ -2702,9 +3010,10 @@ function setupWinnersControls() {
         await db.saveWinners(eventId, winnersArray, isPublished);
         cachedWinners = await db.getWinners();
         renderWinnersTab();
-        showToast('Podium results recorded and saved successfully', 'success');
+        renderAnalyticsTab();
+        showToast('Places saved and published successfully', 'success');
       } catch (err) {
-        showToast('Failed to save winners: ' + err.message, 'error');
+        showToast('Failed to save places: ' + err.message, 'error');
       }
     });
   }
@@ -5560,8 +5869,12 @@ async function renderAnalyticsTab() {
   const kpiIngress = document.getElementById('kpi-ingress-rate');
   if (kpiIngress) kpiIngress.textContent = `${ingressRate}%`;
 
-  // Unified Championship Calculation (reads per-event points_first/second/third, default 10/5/3)
-  const summary = computeChampionshipStandings(winners, events, { publishedOnly: false });
+  // Unified Championship Calculation (reads per-event points_first/second/third, fallback Settings rank points)
+  const rp = getConfiguredRankPoints();
+  const summary = computeChampionshipStandings(winners, events, {
+    publishedOnly: false,
+    defaultPoints: { 1: rp.first, 2: rp.second, 3: rp.third },
+  });
   const rankedColleges = summary.teams;
 
   const kpiLeader = document.getElementById('kpi-championship-leader');
@@ -8349,6 +8662,7 @@ async function deleteCategoryAction(id, name, linkedCount) {
     renderCategoriesManager();
     renderCategoriesSettingsPreview();
     renderFestDatesManager();
+    renderRankPointsSettings();
     updateAdminLiveDateBadges();
     showToast(`Category "${name}" deleted successfully`, 'success');
   } catch (err) {
@@ -8813,6 +9127,85 @@ function setupFestDatesControls() {
       } finally {
         if (saveBtn) saveBtn.disabled = false;
       }
+    });
+  }
+}
+
+// ==============================================================================
+// RANK POINTS SETTINGS MANAGER
+// ==============================================================================
+
+function getConfiguredRankPoints() {
+  const rp = cachedSettings?.rank_points || cachedSettings?.site_restrictions?._rank_points || {};
+  const toPt = (v, fb) => {
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? n : fb;
+  };
+  return {
+    first: toPt(rp.first ?? rp[1], 10),
+    second: toPt(rp.second ?? rp[2], 5),
+    third: toPt(rp.third ?? rp[3], 3),
+  };
+}
+
+function renderRankPointsSettings() {
+  const rp = getConfiguredRankPoints();
+  const el1 = document.getElementById('setting-rank-pts-1');
+  const el2 = document.getElementById('setting-rank-pts-2');
+  const el3 = document.getElementById('setting-rank-pts-3');
+  const badge = document.getElementById('rank-points-saved-badge');
+
+  if (el1) el1.value = String(rp.first);
+  if (el2) el2.value = String(rp.second);
+  if (el3) el3.value = String(rp.third);
+  if (badge) badge.textContent = `1st: ${rp.first} • 2nd: ${rp.second} • 3rd: ${rp.third}`;
+}
+
+function setupRankPointsSettings() {
+  const form = document.getElementById('form-rank-points-settings');
+  const btnReset = document.getElementById('btn-reset-rank-points');
+
+  const persistRankPoints = async (pts, applyAll) => {
+    const saveBtn = document.getElementById('btn-save-rank-points');
+    if (saveBtn) saveBtn.disabled = true;
+    try {
+      const saved = await db.saveRankPoints(pts, applyAll);
+      cachedSettings = { ...(cachedSettings || {}), rank_points: saved };
+      if (applyAll) {
+        cachedEvents = await db.getEvents();
+      }
+      renderRankPointsSettings();
+      renderWinnersTab();
+      renderAnalyticsTab();
+      renderEventsTab();
+      logAudit('RANK_POINTS_UPDATED', `Updated rank points to 1st:${saved.first}, 2nd:${saved.second}, 3rd:${saved.third}${applyAll ? ' (applied to all programmes)' : ''}`);
+      showToast(`Rank points saved (1st: ${saved.first}, 2nd: ${saved.second}, 3rd: ${saved.third})`, 'success');
+    } catch (err) {
+      showToast('Failed to save rank points: ' + err.message, 'error');
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
+    }
+  };
+
+  if (form) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const p1 = Number(document.getElementById('setting-rank-pts-1')?.value);
+      const p2 = Number(document.getElementById('setting-rank-pts-2')?.value);
+      const p3 = Number(document.getElementById('setting-rank-pts-3')?.value);
+      const applyAll = document.getElementById('setting-rank-pts-apply-all')?.checked ?? true;
+      if (!Number.isFinite(p1) || p1 < 0 || !Number.isFinite(p2) || p2 < 0 || !Number.isFinite(p3) || p3 < 0) {
+        showToast('Please enter valid non-negative points for each rank.', 'warning');
+        return;
+      }
+      await persistRankPoints({ first: p1, second: p2, third: p3 }, applyAll);
+    });
+  }
+
+  if (btnReset) {
+    btnReset.addEventListener('click', async () => {
+      const applyAll = document.getElementById('setting-rank-pts-apply-all')?.checked ?? true;
+      await persistRankPoints({ first: 10, second: 5, third: 3 }, applyAll);
     });
   }
 }

@@ -563,6 +563,7 @@
     let cachedWinnersList = [];
     let cachedPublishedNormalized = [];
     let cachedEventsMap = {};
+    let cachedRankPoints = { first: 10, second: 5, third: 3 };
     let publishedJudgmentFestIds = new Set();
     let activeResultCategory = 'ALL';
     let activeEventFilter = new URLSearchParams(window.location.search).get('event') || '';
@@ -595,7 +596,10 @@
       const container = document.getElementById('team-standings-grid');
       if (!container) return;
 
-      const standings = computeChampionshipStandings(cachedWinnersList, Object.values(cachedEventsMap), { publishedOnly: true });
+      const standings = computeChampionshipStandings(cachedWinnersList, Object.values(cachedEventsMap), {
+        publishedOnly: true,
+        defaultPoints: { 1: cachedRankPoints.first, 2: cachedRankPoints.second, 3: cachedRankPoints.third },
+      });
 
       if (standingsView === 'divisions') {
         const divEntries = Object.entries(standings.divisions || {});
@@ -760,9 +764,9 @@
         const eventTitle = evt?.title || winners[0]?.events?.title || 'Competition Event';
         const eventCategory = evt?.category || winners[0]?.events?.category || 'General';
         const eventCode = evt?.code || evt?.event_code || '';
-        const p1 = Number(evt?.points_first ?? winners[0]?.events?.points_first ?? 10);
-        const p2 = Number(evt?.points_second ?? winners[0]?.events?.points_second ?? 5);
-        const p3 = Number(evt?.points_third ?? winners[0]?.events?.points_third ?? 3);
+        const p1 = Number(evt?.points_first ?? winners[0]?.events?.points_first ?? cachedRankPoints.first);
+        const p2 = Number(evt?.points_second ?? winners[0]?.events?.points_second ?? cachedRankPoints.second);
+        const p3 = Number(evt?.points_third ?? winners[0]?.events?.points_third ?? cachedRankPoints.third);
         const hasPublishedJudgment = publishedJudgmentFestIds.has(eventId);
         const shareText = encodeURIComponent(`Al Murafaqa Results — ${eventTitle}: 1st ${winners.find((w) => Number(w.position) === 1)?.winner_name || 'TBA'}`);
 
@@ -903,7 +907,16 @@
             .filter((j) => j && j.is_published === true && j.fest_id)
             .map((j) => String(j.fest_id))
         );
-        if (settingsData) applyResultsLiveStatus(settingsData);
+        if (settingsData) {
+          applyResultsLiveStatus(settingsData);
+          if (settingsData.rank_points) {
+            cachedRankPoints = {
+              first: Number(settingsData.rank_points.first ?? 10),
+              second: Number(settingsData.rank_points.second ?? 5),
+              third: Number(settingsData.rank_points.third ?? 3),
+            };
+          }
+        }
 
         if (restrictions?.score_embargo) {
           cachedWinnersList = [];
