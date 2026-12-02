@@ -301,177 +301,131 @@
   </div>
 
   <!-- Backdrop for Mobile Sidebar -->
-  <div id="sidebar-backdrop" class="fixed inset-0 bg-[#1A040C]/65 backdrop-blur-sm z-40 hidden md:hidden transition-opacity"></div>
+  <div id="sidebar-backdrop" class="fixed inset-0 bg-slate-900/35 backdrop-blur-xs z-40 hidden md:hidden transition-opacity"></div>
 
-  <!-- ================= 2. ARCHITECTURAL COMMAND RAIL SIDEBAR ================= -->
-  <aside id="sidebar" class="fixed left-0 top-0 h-full w-64 bg-gradient-to-b from-[#2A0613] via-[#21040E] to-[#160208] border-r border-[#C88A3C]/20 z-50 flex flex-col justify-between shadow-2xl transition-transform duration-300 -translate-x-full md:translate-x-0">
+  <!-- ================= 2. CLEAN WHITE SIDEBAR ================= -->
+  <aside id="sidebar" class="fixed left-0 top-0 h-full w-64 bg-white border-r border-slate-200 z-50 flex flex-col justify-between transition-transform duration-300 -translate-x-full md:translate-x-0">
     <div class="flex flex-col flex-1 overflow-y-auto">
       
-      <!-- Brand Crest Header -->
-      <div class="h-[72px] px-4 flex items-center justify-between border-b border-white/10 bg-[#1B030B]/60">
+      <!-- Brand Header -->
+      <div class="h-[68px] px-4 flex items-center justify-between border-b border-slate-200">
         <div class="flex items-center gap-2.5 min-w-0">
-          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-[#9C2644] to-[#570018] border border-[#D4AF37]/40 flex items-center justify-center text-[#FFFDF9] shadow-lg shadow-black/30 flex-shrink-0">
-            <span class="material-symbols-outlined text-[20px] text-[#F5D799]">auto_stories</span>
+          <div class="w-8 h-8 rounded-lg bg-[#7F011F] text-white flex items-center justify-center flex-shrink-0">
+            <span class="material-symbols-outlined text-[18px]">auto_stories</span>
           </div>
           <div class="flex flex-col min-w-0">
-            <span class="font-headline-sm text-[16px] text-[#FFFDF9] tracking-tight font-bold truncate leading-tight">Al Murafaqa</span>
-            <span class="font-label-sm text-[9.5px] text-[#E5B869] font-semibold uppercase tracking-[0.06em] truncate">Quinta Edicion • Festival</span>
+            <span class="text-[15px] text-slate-900 font-bold truncate leading-tight">Al Murafaqa</span>
+            <span class="text-[11px] text-slate-500 font-medium truncate">Admin Panel</span>
           </div>
         </div>
-        <button type="button" id="btn-close-sidebar" class="md:hidden w-8 h-8 rounded-lg bg-white/10 hover:bg-white/20 text-[#FFFDF9] flex items-center justify-center transition-colors shrink-0">
+        <button type="button" id="btn-close-sidebar" class="md:hidden w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center transition-colors shrink-0">
           <span class="material-symbols-outlined text-[20px]">close</span>
         </button>
       </div>
 
-      <nav class="flex-1 px-3 py-3 space-y-2.5 text-[12.5px]">
-        <!-- Group: Command -->
-        <div class="space-y-0.5">
-          <div class="px-3 text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#E5B869]/65 mb-1">Command</div>
-          <button type="button" aria-current="page" class="nav-item flex items-center gap-2.5 px-3 py-2 transition-all duration-150 group bg-gradient-to-r from-[#8E1635] to-[#6B0621] text-[#FFFDF9] font-semibold rounded-xl border border-[#D4AF37]/40 shadow-[0_6px_16px_rgba(0,0,0,0.3)] w-full text-left active" data-tab="overview">
-            <span class="material-symbols-outlined text-[17px] text-[#F5D799]">space_dashboard</span><span>Overview</span>
+      <nav class="flex-1 px-3 py-4 space-y-4 text-[13px]">
+        <!-- Main Navigation -->
+        <div class="space-y-1">
+          <div class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5">Main</div>
+          <button type="button" aria-current="page" class="nav-item flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[#7F011F] text-white font-semibold transition-colors w-full text-left active" data-tab="overview">
+            <span class="material-symbols-outlined text-[18px]">space_dashboard</span><span>Dashboard</span>
+          </button>
+          <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium transition-colors w-full text-left" data-tab="events">
+            <span class="material-symbols-outlined text-[18px]">calendar_month</span><span>Programmes</span>
+          </button>
+          <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium transition-colors w-full text-left" data-tab="teamleaders">
+            <span class="material-symbols-outlined text-[18px]">badge</span><span>Teams</span>
+            <span id="badge-leaders-count" class="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700" style="display:none">0</span>
+          </button>
+          <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium transition-colors w-full text-left" data-tab="registrations">
+            <span class="material-symbols-outlined text-[18px]">groups</span><span>Participants</span>
+            <span id="badge-pending-count" class="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800" style="display:none">0</span>
+          </button>
+          <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium transition-colors w-full text-left" data-tab="checkin">
+            <span class="material-symbols-outlined text-[18px]">qr_code_scanner</span><span>Check-In</span>
+          </button>
+          <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium transition-colors w-full text-left" data-tab="scoring">
+            <span class="material-symbols-outlined text-[18px]">gavel</span><span>Scores &amp; Winners</span>
+          </button>
+          <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium transition-colors w-full text-left" data-tab="judgments">
+            <span class="material-symbols-outlined text-[18px]">fact_check</span><span>Judges &amp; Approvals</span>
+            <span id="badge-judgments-review" class="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800" style="display:none">0</span>
           </button>
         </div>
 
-        <!-- Group: Stage & Programme -->
-        <div class="space-y-0.5">
-          <div class="px-3 text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#E5B869]/65 mb-1">Stage &amp; Programme</div>
-          <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-[#EAD8DC]/75 hover:bg-white/[0.08] hover:text-[#FFFDF9] border border-transparent transition-all duration-150 group w-full text-left" data-tab="stageops">
-            <span class="material-symbols-outlined text-[17px]">theater_comedy</span><span>Stage</span>
-          </button>
-          <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-[#EAD8DC]/75 hover:bg-white/[0.08] hover:text-[#FFFDF9] border border-transparent transition-all duration-150 group w-full text-left" data-tab="events">
-            <span class="material-symbols-outlined text-[17px]">calendar_month</span><span>Schedule &amp; Events</span>
-          </button>
-          <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-[#EAD8DC]/75 hover:bg-white/[0.08] hover:text-[#FFFDF9] border border-transparent transition-all duration-150 group w-full text-left" data-tab="announcements">
-            <span class="material-symbols-outlined text-[17px]">campaign</span><span>Video &amp; Announcements</span>
-          </button>
-        </div>
-
-        <!-- Group: Delegations & Gate -->
-        <div class="space-y-0.5">
-          <div class="px-3 text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#E5B869]/65 mb-1">Delegations &amp; Gate</div>
-          <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-[#EAD8DC]/75 hover:bg-white/[0.08] hover:text-[#FFFDF9] border border-transparent transition-all duration-150 group w-full text-left" data-tab="checkin">
-            <span class="material-symbols-outlined text-[17px]">qr_code_scanner</span><span>Check-in</span>
-          </button>
-          <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-[#EAD8DC]/75 hover:bg-white/[0.08] hover:text-[#FFFDF9] border border-transparent transition-all duration-150 group w-full text-left" data-tab="registrations">
-            <span class="material-symbols-outlined text-[17px]">groups</span><span>Registrations</span>
-            <span id="badge-pending-count" class="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-400/20 text-amber-200 border border-amber-300/30" style="display:none">0</span>
-          </button>
-          <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-[#EAD8DC]/75 hover:bg-white/[0.08] hover:text-[#FFFDF9] border border-transparent transition-all duration-150 group w-full text-left" data-tab="teamleaders">
-            <span class="material-symbols-outlined text-[17px]">badge</span><span>Teams &amp; Leaders</span>
-            <span id="badge-leaders-count" class="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#E5B869]/20 text-[#F5D799] border border-[#E5B869]/30" style="display:none">0</span>
-          </button>
-        </div>
-
-        <!-- Group: Adjudication -->
-        <div class="space-y-0.5">
-          <div class="px-3 text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#E5B869]/65 mb-1">Scoring &amp; Adjudication</div>
-          <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-[#EAD8DC]/75 hover:bg-white/[0.08] hover:text-[#FFFDF9] border border-transparent transition-all duration-150 group w-full text-left" data-tab="scoring">
-            <span class="material-symbols-outlined text-[17px]">gavel</span><span>Scoring &amp; Results</span>
-          </button>
-          <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-[#EAD8DC]/75 hover:bg-white/[0.08] hover:text-[#FFFDF9] border border-transparent transition-all duration-150 group w-full text-left" data-tab="judgments">
-            <span class="material-symbols-outlined text-[17px]">fact_check</span><span>Criteria &amp; Approvals</span>
-            <span id="badge-judgments-review" class="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-400/20 text-amber-200 border border-amber-300/30" style="display:none">0</span>
-          </button>
-          <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-[#EAD8DC]/75 hover:bg-white/[0.08] hover:text-[#FFFDF9] border border-transparent transition-all duration-150 group w-full text-left" data-tab="analytics">
-            <span class="material-symbols-outlined text-[17px]">emoji_events</span><span>Rankings &amp; Analytics</span>
-          </button>
-        </div>
-
-        <!-- Group: System -->
-        <div class="space-y-0.5">
-          <div class="px-3 text-[9.5px] font-bold uppercase tracking-[0.16em] text-[#E5B869]/65 mb-1">System</div>
-          <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-[#EAD8DC]/75 hover:bg-white/[0.08] hover:text-[#FFFDF9] border border-transparent transition-all duration-150 group w-full text-left" data-tab="restrictions">
-            <span class="material-symbols-outlined text-[17px]">shield_lock</span><span>Access &amp; Blacklist</span>
-            <span id="badge-restricted-count" class="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/25 text-rose-200 border border-rose-400/30" style="display:none">0</span>
-          </button>
-          <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-[#EAD8DC]/75 hover:bg-white/[0.08] hover:text-[#FFFDF9] border border-transparent transition-all duration-150 group w-full text-left" data-tab="settings">
-            <span class="material-symbols-outlined text-[17px]">settings</span><span>Settings</span>
-          </button>
-        </div>
+        <!-- Secondary Tools & System -->
+        <details open class="pt-3 border-t border-slate-100 group">
+          <summary class="px-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400 mb-1.5 cursor-pointer list-none flex items-center justify-between select-none">
+            <span>More</span>
+            <span class="material-symbols-outlined text-[15px] text-slate-400">expand_more</span>
+          </summary>
+          <div class="space-y-1">
+            <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium transition-colors w-full text-left" data-tab="analytics">
+              <span class="material-symbols-outlined text-[18px]">emoji_events</span><span>Leaderboard</span>
+            </button>
+            <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium transition-colors w-full text-left" data-tab="stageops">
+              <span class="material-symbols-outlined text-[18px]">theater_comedy</span><span>Stage Control</span>
+            </button>
+            <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium transition-colors w-full text-left" data-tab="announcements">
+              <span class="material-symbols-outlined text-[18px]">campaign</span><span>Notices</span>
+            </button>
+            <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium transition-colors w-full text-left" data-tab="restrictions">
+              <span class="material-symbols-outlined text-[18px]">shield_lock</span><span>Locks &amp; Rules</span>
+              <span id="badge-restricted-count" class="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700" style="display:none">0</span>
+            </button>
+            <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium transition-colors w-full text-left" data-tab="settings">
+              <span class="material-symbols-outlined text-[18px]">settings</span><span>Settings</span>
+            </button>
+          </div>
+        </details>
       </nav>
     </div>
 
     <!-- Bottom Cloud Status Dock -->
-    <div class="p-3 border-t border-white/10 bg-[#140207]/70">
-      <div class="px-3 py-2 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-between gap-2 text-xs text-[#EAD8DC]">
+    <div class="p-3 border-t border-slate-200 bg-slate-50/70">
+      <div class="px-3 py-2 rounded-lg bg-white border border-slate-200 flex items-center justify-between gap-2 text-xs text-slate-700">
         <div class="flex items-center gap-2 min-w-0">
-          <span id="cloud-indicator-dot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+          <span id="cloud-indicator-dot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
           <span id="cloud-indicator-text" class="font-medium truncate text-[11px]">Supabase Cloud</span>
         </div>
-        <span class="text-[9px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded bg-[#E5B869]/15 text-[#F5D799] border border-[#E5B869]/25">V5</span>
       </div>
     </div>
   </aside>
 
-  <!-- ================= 3. TOP FIXED HEADER ================= -->
+  <!-- ================= 3. SIMPLE TOP HEADER ================= -->
   <div class="md:pl-64">
-    <header class="fixed top-0 left-0 md:left-64 right-0 h-[72px] bg-white/95 backdrop-blur-xl z-40 border-b border-slate-200 shadow-xs">
-      <div class="h-[72px] w-full px-3.5 sm:px-5 md:px-7 flex items-center justify-between gap-2 sm:gap-4">
+    <header class="fixed top-0 left-0 md:left-64 right-0 h-[68px] bg-white z-40 border-b border-slate-200">
+      <div class="h-[68px] w-full px-4 sm:px-6 flex items-center justify-between gap-3">
         
-        <!-- Mobile Toggle & Search Input -->
-        <div class="flex items-center gap-2 sm:gap-3 flex-1 min-w-0 max-w-md">
-          <button id="mobile-menu-toggle" class="md:hidden w-9 h-9 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-center text-slate-800 shrink-0">
-            <span class="material-symbols-outlined text-[21px]">menu</span>
+        <!-- Mobile Toggle & Search -->
+        <div class="flex items-center gap-2.5 flex-1 min-w-0 max-w-sm">
+          <button id="mobile-menu-toggle" class="md:hidden w-9 h-9 rounded-lg bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-800 shrink-0">
+            <span class="material-symbols-outlined text-[20px]">menu</span>
           </button>
-          <!-- Search with Command Palette Hotkey Trigger -->
           <div class="relative flex-1 min-w-0 flex items-center cursor-pointer" id="btn-trigger-cmd-palette">
             <span class="material-symbols-outlined absolute left-3 text-slate-400 pointer-events-none text-[18px]">search</span>
-            <input id="global-search-input" class="w-full h-10 pl-9 pr-11 sm:pr-14 bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 font-body-md text-[12.5px] sm:text-[13px] rounded-xl focus:outline-none focus:bg-white focus:border-[#7F011F] focus:ring-2 focus:ring-[#7F011F]/10 transition-all cursor-pointer truncate" placeholder="Search commands..." type="text" readonly/>
-            <div class="absolute right-2 flex items-center gap-1 pointer-events-none">
-              <kbd class="px-1.5 py-0.5 rounded-md bg-white border border-slate-200 text-[10px] font-mono font-bold text-slate-500 shadow-xs">⌘K</kbd>
+            <input id="global-search-input" class="w-full h-9 pl-9 pr-12 bg-slate-50 border border-slate-200 text-slate-900 placeholder:text-slate-400 text-[13px] rounded-lg focus:outline-none focus:bg-white focus:border-[#7F011F] transition-colors cursor-pointer truncate" placeholder="Quick search..." type="text" readonly/>
+            <div class="absolute right-2 hidden sm:flex items-center pointer-events-none">
+              <kbd class="px-1.5 py-0.5 rounded bg-white border border-slate-200 text-[10px] font-mono text-slate-400">⌘K</kbd>
             </div>
           </div>
         </div>
 
-        <!-- Header Actions & Profile -->
-        <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-          <!-- Active Operational Role Selector -->
-          <div class="hidden sm:flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-2.5 py-1.5">
-            <span class="material-symbols-outlined text-[17px] text-[#7F011F]">manage_accounts</span>
-            <div class="flex flex-col text-left">
-              <span class="text-[9px] font-bold uppercase tracking-wider text-slate-400 leading-none">Console Role</span>
-              <select id="admin-role-selector" class="bg-transparent text-xs font-semibold text-slate-800 focus:outline-none cursor-pointer py-0.5 pr-2 border-0">
-                <option value="superadmin">Executive Administration</option>
-                <option value="jury">Jury Adjudicator</option>
-                <option value="marshal">Accreditation Officer</option>
-                <option value="stageops">Stage Operations Director</option>
-              </select>
+        <!-- Right: Live Site, User & Sign Out -->
+        <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+          <a href="home.html" target="_blank" class="h-9 px-3 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 flex items-center gap-1.5 transition-colors text-xs font-semibold shrink-0" title="View Public Site">
+            <span class="material-symbols-outlined text-[16px] text-[#7F011F]">open_in_new</span>
+            <span class="hidden sm:inline">View Site</span>
+          </a>
+
+          <div class="flex items-center gap-2 pl-2 border-l border-slate-200 shrink-0">
+            <div class="flex flex-col text-right hidden md:flex">
+              <span id="admin-topbar-name" class="text-[12.5px] text-slate-900 font-semibold leading-tight">Festival Administrator</span>
+              <span id="admin-topbar-role" class="text-[10px] text-slate-500 font-medium leading-tight">Control Desk</span>
             </div>
-            <span id="admin-role-badge" class="hidden 2xl:inline-flex px-2 py-0.5 rounded-md text-[10px] font-bold tracking-wider uppercase bg-[#7F011F]/10 text-[#7F011F] border border-[#7F011F]/20 shrink-0">Executive</span>
-          </div>
-          <div class="flex items-center gap-1 sm:gap-1.5">
-            <a href="home.html" target="_blank" class="h-9 px-2.5 sm:px-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 transition-colors text-xs font-semibold shrink-0" title="View Public Front Page">
-              <span class="material-symbols-outlined text-[17px] text-[#7F011F]">open_in_new</span>
-              <span class="hidden lg:inline">Live Site</span>
-            </a>
-
-            <!-- Global Console Audio Mute/Unmute -->
-            <button id="btn-global-audio-toggle" class="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 flex items-center justify-center transition-colors shrink-0" title="Toggle Console Sound Effects" type="button">
-              <span class="material-symbols-outlined text-[18px]" id="icon-global-audio">volume_up</span>
-            </button>
-            <button aria-label="Festival Status Alerts" class="w-9 h-9 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 flex items-center justify-center transition-colors relative shrink-0" type="button" onclick="window.switchTab('announcements')">
-              <span class="material-symbols-outlined text-[18px]">notifications</span>
-              <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#7F011F] ring-2 ring-white"></span>
-            </button>
-
-            <button aria-label="Broadcast Hub" class="hidden sm:flex w-9 h-9 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-100 hover:text-slate-900 items-center justify-center transition-colors shrink-0" type="button" onclick="window.switchTab('announcements')">
-              <span class="material-symbols-outlined text-[18px]">cast</span>
-            </button>
-          </div>
-
-          <div class="h-7 w-px bg-slate-200 hidden sm:block"></div>
-
-          <!-- Festival Director Profile -->
-          <div class="flex items-center gap-1.5 sm:gap-2 pl-0.5 shrink-0">
-            <div class="flex flex-col text-right hidden xl:flex">
-              <span id="admin-topbar-name" class="font-label-lg text-[13px] text-slate-900 font-semibold leading-tight">Festival Administrator</span>
-              <span id="admin-topbar-role" class="font-label-sm text-[10px] text-[#7F011F] font-semibold uppercase tracking-wider leading-tight">Control Desk</span>
-            </div>
-            <div class="w-9 h-9 rounded-full bg-[#7F011F]/10 text-[#7F011F] border border-[#7F011F]/25 flex items-center justify-center font-bold text-xs shadow-xs flex-shrink-0">
-              <span class="material-symbols-outlined text-[18px]">account_circle</span>
-            </div>
-            <button id="btn-signout" class="w-8 h-8 rounded-lg text-slate-400 hover:text-[#7F011F] hover:bg-[#7F011F]/10 flex items-center justify-center transition-colors shrink-0" title="Sign Out">
+            <button id="btn-signout" class="h-9 px-2.5 rounded-lg text-slate-500 hover:text-[#7F011F] hover:bg-slate-100 flex items-center gap-1 transition-colors text-xs font-semibold shrink-0" title="Sign Out">
               <span class="material-symbols-outlined text-[18px]">logout</span>
+              <span class="hidden lg:inline">Sign Out</span>
             </button>
           </div>
         </div>
@@ -481,446 +435,210 @@
     <!-- ================= 4. MAIN CONTENT CONTAINER ================= -->
     <main class="w-full pt-[72px] px-5 md:px-7 pb-12 bg-white min-h-screen">
 
-      <!-- ================= TAB 1: OVERVIEW & LIVE CONTROL HUB ================= -->
+      <!-- ================= TAB 1: CLEAN OVERVIEW ================= -->
       <section id="tab-overview" class="tab-pane active">
-        <div class="flex flex-col w-full space-y-5 text-[#2D101A] mt-6">
+        <div class="flex flex-col w-full space-y-5 text-slate-900 mt-5">
 
-          <!-- TIER 1: ASYMMETRIC COMMAND DECK (8 / 4 Split) -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+          <!-- Simple Header + Primary Actions -->
+          <div class="bg-white border border-slate-200 rounded-xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h1 class="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">Overview</h1>
+                <span id="admin-overview-live-badge" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-medium">
+                  <span id="admin-overview-live-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+                  <span id="admin-overview-live-text">Checking Schedule...</span>
+                </span>
+              </div>
+              <p class="text-xs sm:text-sm text-slate-500">Quick overview of programmes, teams, check-ins, and scoring progress.</p>
+            </div>
 
-            <!-- Left (8 cols): Deep Oxblood Architectural Masthead -->
-            <div class="lg:col-span-8 relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#3B0617] via-[#7F011F] to-[#4E0419] border border-[#C88A3C]/35 p-6 shadow-[0_18px_38px_-14px_rgba(59,6,23,0.45)] flex flex-col justify-between gap-5">
-              <!-- Ambient Warm Gold Glow & Subtle Geometric Lattice -->
-              <div class="absolute -right-12 -top-12 w-72 h-72 rounded-full bg-[#E5B869]/15 blur-3xl pointer-events-none"></div>
-              <div class="absolute -left-12 -bottom-16 w-64 h-64 rounded-full bg-[#2A0613]/60 blur-2xl pointer-events-none"></div>
-              <svg class="absolute right-4 top-3 w-44 h-44 text-[#F5D799] opacity-[0.11] pointer-events-none" viewBox="0 0 160 160" fill="none" aria-hidden="true">
-                <path d="M80 8L98 62L152 80L98 98L80 152L62 98L8 80L62 62Z" stroke="currentColor" stroke-width="1.5"/>
-                <rect x="34" y="34" width="92" height="92" transform="rotate(45 80 80)" stroke="currentColor" stroke-width="1.2"/>
-                <circle cx="80" cy="80" r="46" stroke="currentColor" stroke-width="1" stroke-dasharray="4 4"/>
-              </svg>
+            <div class="flex flex-wrap items-center gap-2">
+              <button id="btn-quick-new-programme" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#7F011F] hover:bg-[#660018] text-white font-semibold text-xs transition-colors cursor-pointer" type="button">
+                <span class="material-symbols-outlined text-[16px]">add</span>
+                <span>New Programme</span>
+              </button>
+              <button id="btn-quick-add-team" onclick="window.openAddTeamModal()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition-colors cursor-pointer" type="button">
+                <span class="material-symbols-outlined text-[16px]">group_add</span>
+                <span>Add Team</span>
+              </button>
+              <button type="button" onclick="window.switchTab('scoring')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 font-semibold text-xs transition-colors cursor-pointer">
+                <span class="material-symbols-outlined text-[16px] text-[#7F011F]">gavel</span>
+                <span>Scoring</span>
+              </button>
+              <button id="btn-quick-scan-pass" class="inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 font-medium text-xs transition-colors cursor-pointer" type="button">
+                <span class="material-symbols-outlined text-[16px]">qr_code_scanner</span>
+                <span>Check-in</span>
+              </button>
+              <button id="btn-quick-assign-teams" onclick="window.switchTab('teamleaders')" class="hidden sm:inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 font-medium text-xs transition-colors cursor-pointer" type="button">
+                <span>Teams</span>
+              </button>
+              <button id="btn-quick-broadcast" class="hidden sm:inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 font-medium text-xs transition-colors cursor-pointer" type="button">
+                <span>Notices</span>
+              </button>
+              <button id="btn-quick-judgment" onclick="window.switchTab('judgments')" class="hidden sm:inline-flex items-center gap-1 px-3 py-2 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 font-medium text-xs transition-colors cursor-pointer" type="button">
+                <span>Approvals</span>
+              </button>
+              <button id="btn-quick-export" class="w-8 h-8 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-600 flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Export Registrations CSV" type="button">
+                <span class="material-symbols-outlined text-[17px]">download</span>
+              </button>
+            </div>
+          </div>
 
-              <div class="relative z-10 flex flex-col gap-4">
-                <!-- Status Pill Bar -->
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="font-label-sm text-[10px] uppercase tracking-[0.16em] text-[#2A0613] font-extrabold px-2.5 py-1 rounded-full bg-[#E5B869] shadow-xs">
-                    QUINTA EDICION
-                  </span>
-                  <span id="admin-overview-live-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-[#FFFDF9] border border-white/20 font-label-sm text-[11px] font-medium backdrop-blur-xs">
-                    <span id="admin-overview-live-dot" class="w-2 h-2 rounded-full bg-[#E5B869]"></span>
-                    <span id="admin-overview-live-text">Checking Schedule...</span>
-                  </span>
-                  <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-400/15 text-emerald-200 border border-emerald-300/25 font-label-sm text-[11px] font-medium">
-                    <span class="material-symbols-outlined text-[13px]">cell_tower</span>
-                    Central Systems Operational
-                  </span>
+          <!-- 4 Clean Stat Cards -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
+                <span>Programmes</span>
+                <button type="button" onclick="window.switchTab('events')" class="text-[#7F011F] hover:underline cursor-pointer">Manage</button>
+              </div>
+              <div id="stat-total-programmes" class="text-3xl font-bold text-slate-900 tabular-nums">0</div>
+              <div class="text-xs text-slate-500">Active competition tracks</div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
+                <span>Teams</span>
+                <button type="button" onclick="window.switchTab('teamleaders')" class="text-[#7F011F] hover:underline cursor-pointer">View</button>
+              </div>
+              <div id="stat-total-teams" class="text-3xl font-bold text-slate-900 tabular-nums">0</div>
+              <div class="text-xs text-slate-500"><span id="stat-total-institutions" class="font-semibold text-slate-700">0</span> institutions</div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
+                <span>Participants</span>
+                <button type="button" onclick="window.switchTab('registrations')" class="text-[#7F011F] hover:underline cursor-pointer">List</button>
+              </div>
+              <div id="stat-total-participants" class="text-3xl font-bold text-slate-900 tabular-nums">0</div>
+              <div class="text-xs text-slate-500"><span id="stat-total-regs" class="font-semibold text-slate-700">0</span> registrations</div>
+            </div>
+
+            <div class="bg-white border border-slate-200 rounded-xl p-4 flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between text-xs font-semibold text-slate-500">
+                <span>Checked-In</span>
+                <button type="button" onclick="window.switchTab('checkin')" class="text-[#7F011F] hover:underline cursor-pointer">Gate</button>
+              </div>
+              <div id="stat-checkedin-count" class="text-3xl font-bold text-slate-900 tabular-nums">0</div>
+              <div id="overview-admission-progress-pct" class="text-xs text-slate-500 tabular-nums">0% Admitted</div>
+            </div>
+          </div>
+
+          <!-- 2 Calm Side-by-Side Cards: Scoring Status & Site Controls -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+            <!-- Left: Scoring Pipeline -->
+            <div id="overview-scoring-pipeline-card" class="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-5 flex flex-col gap-5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 class="text-base font-bold text-slate-900">Scoring &amp; Approvals</h2>
+                  <p class="text-xs text-slate-500">Track evaluations from draft to published winners.</p>
                 </div>
-
-                <!-- Masthead Identity -->
-                <div class="flex items-start sm:items-center gap-4">
-                  <div class="flex-shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/10 border border-[#E5B869]/35 flex flex-col items-center justify-center text-[#F5D799] shadow-inner backdrop-blur-xs">
-                    <span class="material-symbols-outlined text-[28px]">museum</span>
-                    <span class="text-[7px] font-extrabold uppercase tracking-[0.06em] mt-0.5 text-[#FFFDF9]/90 text-center leading-none">AL MURAFAQA</span>
-                  </div>
-                  <div class="min-w-0">
-                    <h1 class="font-headline-lg text-2xl sm:text-[28px] leading-tight text-[#FFFDF9] tracking-tight font-bold">
-                      Festival Operations &amp; Control Hub
-                    </h1>
-                    <p class="font-body-md text-[13px] sm:text-sm text-[#F5E6EA]/80 mt-1 max-w-2xl">
-                      Real-time telemetry, stage synchronization, and delegate movement control across Muhyissunna Dars Ukkuda &amp; festival halls.
-                    </p>
-                  </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="button" id="btn-ov-open-criteria" class="px-3 py-1.5 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-semibold transition-colors cursor-pointer">
+                    Criteria Rules
+                  </button>
+                  <button type="button" id="btn-ov-open-approvals" class="px-3 py-1.5 rounded-lg bg-[#7F011F] hover:bg-[#660018] text-white text-xs font-semibold transition-colors cursor-pointer">
+                    Open Approvals
+                  </button>
                 </div>
               </div>
 
-              <!-- Integrated Command Action Dock -->
-              <div class="relative z-10 pt-4 border-t border-white/15 flex flex-wrap items-center gap-1.5 2xl:gap-2">
-                <button id="btn-quick-new-programme" class="inline-flex items-center gap-1 px-2.5 2xl:px-3.5 py-2 rounded-xl bg-[#E5B869] hover:bg-[#F0C87D] text-[#2A0613] font-bold text-[11.5px] 2xl:text-xs shadow-md shadow-black/20 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap" type="button">
-                  <span class="material-symbols-outlined text-[15px] 2xl:text-[16px]">add_circle</span>
-                  <span>New Programme</span>
-                </button>
-                <button id="btn-quick-add-team" onclick="window.openAddTeamModal()" class="inline-flex items-center gap-1 px-2.5 2xl:px-3.5 py-2 rounded-xl bg-white text-[#7F011F] hover:bg-slate-100 font-bold text-[11.5px] 2xl:text-xs shadow-md shadow-black/20 active:scale-[0.98] transition-all cursor-pointer whitespace-nowrap" type="button">
-                  <span class="material-symbols-outlined text-[15px] 2xl:text-[16px]">group_add</span>
-                  <span>+ Add Team</span>
-                </button>
-                <button id="btn-quick-assign-teams" onclick="window.switchTab('teamleaders')" class="inline-flex items-center gap-1 px-2.5 2xl:px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-white font-semibold text-[11.5px] 2xl:text-xs transition-colors cursor-pointer whitespace-nowrap" type="button">
-                  <span class="material-symbols-outlined text-[15px] text-[#F5D799]">assignment_ind</span>
-                  <span>Assign Teams</span>
-                </button>
-                <button id="btn-quick-scan-pass" class="inline-flex items-center gap-1 px-2.5 2xl:px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white font-semibold text-[11.5px] 2xl:text-xs transition-colors cursor-pointer whitespace-nowrap" type="button">
-                  <span class="material-symbols-outlined text-[15px] text-[#F5D799]">qr_code_scanner</span>
-                  <span>Scan Pass</span>
-                </button>
-                <button id="btn-quick-broadcast" class="inline-flex items-center gap-1 px-2.5 2xl:px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white font-semibold text-[11.5px] 2xl:text-xs transition-colors cursor-pointer whitespace-nowrap" type="button">
-                  <span class="material-symbols-outlined text-[15px] text-[#F5D799]">campaign</span>
-                  <span>Broadcast Notice</span>
-                </button>
-                <button id="btn-quick-judgment" onclick="window.switchTab('judgments')" class="inline-flex items-center gap-1 px-2.5 2xl:px-3 py-2 rounded-xl bg-[#C88A3C]/20 hover:bg-[#C88A3C]/30 border border-[#E5B869]/35 text-[#FCEBC4] font-semibold text-[11.5px] 2xl:text-xs transition-colors cursor-pointer whitespace-nowrap" type="button">
-                  <span class="material-symbols-outlined text-[15px] text-[#F5D799]">fact_check</span>
-                  <span>Judgment &amp; Judges</span>
-                </button>
-                <button id="btn-quick-export" class="ml-auto w-8 h-8 2xl:w-9 2xl:h-9 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0" title="Export Daily Operational Ledger" type="button">
-                  <span class="material-symbols-outlined text-[17px]">download</span>
-                </button>
+              <div class="grid grid-cols-3 sm:grid-cols-6 gap-2.5 flex-1 items-center">
+                <div class="rounded-lg bg-slate-50 border border-slate-200 px-3 py-3">
+                  <div class="text-[11px] text-slate-500 font-medium">Tracks</div>
+                  <div id="ov-sc-programmes" class="text-xl font-bold font-mono text-slate-900 tabular-nums mt-0.5">0</div>
+                </div>
+                <div class="rounded-lg bg-slate-50 border border-slate-200 px-3 py-3">
+                  <div class="text-[11px] text-slate-500 font-medium">Pending</div>
+                  <div id="ov-sc-pending" class="text-xl font-bold font-mono text-slate-700 tabular-nums mt-0.5">0</div>
+                </div>
+                <div class="rounded-lg bg-amber-50/70 border border-amber-200 px-3 py-3">
+                  <div class="text-[11px] text-amber-800 font-medium">Drafts</div>
+                  <div id="ov-sc-drafts" class="text-xl font-bold font-mono text-amber-900 tabular-nums mt-0.5">0</div>
+                </div>
+                <div class="rounded-lg bg-blue-50/70 border border-blue-200 px-3 py-3">
+                  <div class="text-[11px] text-blue-800 font-medium">Submitted</div>
+                  <div id="ov-sc-submitted" class="text-xl font-bold font-mono text-blue-900 tabular-nums mt-0.5">0</div>
+                </div>
+                <div class="rounded-lg bg-purple-50/70 border border-purple-200 px-3 py-3">
+                  <div class="text-[11px] text-purple-800 font-medium">Approved</div>
+                  <div id="ov-sc-approved" class="text-xl font-bold font-mono text-purple-900 tabular-nums mt-0.5">0</div>
+                </div>
+                <div class="rounded-lg bg-emerald-50/70 border border-emerald-200 px-3 py-3">
+                  <div class="text-[11px] text-emerald-800 font-medium">Published</div>
+                  <div id="ov-sc-published" class="text-xl font-bold font-mono text-emerald-900 tabular-nums mt-0.5">0</div>
+                </div>
               </div>
             </div>
 
-            <!-- Right (4 cols): Master Operations Switches Dock -->
-            <div class="lg:col-span-4 rounded-2xl bg-white border border-slate-200 shadow-sm overflow-hidden flex flex-col justify-between">
+            <!-- Right: Quick Site Controls -->
+            <div class="lg:col-span-5 rounded-xl bg-white border border-slate-200 p-5 flex flex-col justify-between gap-3">
               <div>
-                <div class="h-1 w-full bg-gradient-to-r from-[#7F011F] via-[#A72A47] to-[#C88A3C]"></div>
-                <div class="px-4 pt-3.5 pb-2.5 border-b border-slate-100 flex items-center justify-between gap-2">
-                  <div class="flex items-center gap-1.5 min-w-0">
-                    <span class="material-symbols-outlined text-[#7F011F] text-[18px] shrink-0">toggle_on</span>
-                    <h3 class="font-headline-sm text-[13.5px] font-bold text-slate-900 whitespace-nowrap">Master Switches</h3>
-                  </div>
-                  <span class="text-[9.5px] uppercase font-bold tracking-wider text-[#7F011F] bg-[#7F011F]/10 px-2 py-0.5 rounded-full border border-[#7F011F]/20 whitespace-nowrap shrink-0">Instant Broadcast</span>
-                </div>
+                <h2 class="text-base font-bold text-slate-900">Site Controls</h2>
+                <p class="text-xs text-slate-500">Toggle public access and banners instantly.</p>
               </div>
 
-              <div class="p-4 space-y-2.5 flex-1 flex flex-col justify-center">
-                <div class="p-3 bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-200 flex items-center justify-between gap-3 transition-colors">
+              <div class="space-y-2">
+                <div class="px-3 py-2 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between gap-3">
                   <div class="min-w-0">
-                    <h4 class="font-label-lg font-semibold text-slate-900 text-[13px] truncate">Registrations Master</h4>
+                    <div class="font-semibold text-slate-900 text-xs">Registrations Open</div>
                     <p id="label-reg-status" class="text-[11px] text-emerald-700 font-medium truncate">Accepting registrations</p>
                   </div>
                   <label class="relative inline-flex items-center cursor-pointer shrink-0">
                     <input type="checkbox" id="switch-registrations" class="sr-only peer" checked>
-                    <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#7F011F]"></div>
+                    <div class="w-10 h-5 bg-slate-300 rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#7F011F]"></div>
                   </label>
                 </div>
 
-                <div class="p-3 bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-200 flex items-center justify-between gap-3 transition-colors">
+                <div class="px-3 py-2 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between gap-3">
                   <div class="min-w-0">
-                    <h4 class="font-label-lg font-semibold text-slate-900 text-[13px] truncate">Live Announcement Marquee</h4>
+                    <div class="font-semibold text-slate-900 text-xs">Announcement Ticker</div>
                     <p id="label-ticker-status" class="text-[11px] text-slate-500 font-medium truncate">Ticker active on front page</p>
                   </div>
                   <label class="relative inline-flex items-center cursor-pointer shrink-0">
                     <input type="checkbox" id="switch-ticker" class="sr-only peer" checked>
-                    <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#7F011F]"></div>
+                    <div class="w-10 h-5 bg-slate-300 rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#7F011F]"></div>
                   </label>
                 </div>
 
-                <div class="p-3 bg-slate-50 hover:bg-slate-100 rounded-xl border border-slate-200 flex items-center justify-between gap-3 transition-colors">
+                <div class="px-3 py-2 bg-slate-50 rounded-lg border border-slate-200 flex items-center justify-between gap-3">
                   <div class="min-w-0">
-                    <h4 class="font-label-lg font-semibold text-slate-900 text-[13px] truncate">Maintenance Mode</h4>
+                    <div class="font-semibold text-slate-900 text-xs">Maintenance Mode</div>
                     <p id="label-maint-status" class="text-[11px] text-slate-500 font-medium truncate">Site operates normally</p>
                   </div>
                   <label class="relative inline-flex items-center cursor-pointer shrink-0">
                     <input type="checkbox" id="switch-maintenance" class="sr-only peer">
-                    <div class="w-11 h-6 bg-slate-300 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-slate-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-[#7F011F]"></div>
+                    <div class="w-10 h-5 bg-slate-300 rounded-full peer peer-checked:after:translate-x-5 after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-[#7F011F]"></div>
                   </label>
                 </div>
               </div>
             </div>
           </div>
 
-          <!-- TIER 2: ASYMMETRIC BENTO TELEMETRY MATRIX (4 / 8 Split) -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-
-            <!-- Focal Anchor Card (4 cols): Total Participants & Gate Readiness -->
-            <div class="lg:col-span-4 rounded-2xl bg-white border border-slate-200 p-5 shadow-sm flex flex-col justify-between gap-4 relative overflow-hidden">
-              <div class="flex items-start justify-between gap-3">
-                <div>
-                  <span class="font-label-sm text-[11px] uppercase tracking-[0.14em] font-bold text-[#7F011F]">Total Participants</span>
-                  <div class="flex items-baseline gap-2 mt-2">
-                    <span id="stat-total-participants" class="font-headline-lg text-[42px] leading-none text-slate-900 font-bold tabular-nums">0</span>
-                    <span class="font-label-sm text-xs text-slate-500 font-semibold">Artists &amp; Crew</span>
-                  </div>
-                  <p class="text-xs text-slate-500 mt-1.5">Verified festival contender &amp; crew roster</p>
-                </div>
-                <div class="w-11 h-11 rounded-2xl bg-[#7F011F]/10 border border-[#7F011F]/20 text-[#7F011F] flex items-center justify-center shrink-0">
-                  <span class="material-symbols-outlined text-[22px]">groups</span>
-                </div>
-              </div>
-
-              <div class="pt-3 border-t border-slate-100 space-y-2 relative z-10">
-                <div class="flex items-center justify-between text-[11px] font-semibold">
-                  <span class="text-slate-500">Gate Check-In Progress</span>
-                  <span id="overview-admission-progress-pct" class="text-[#7F011F] font-bold tabular-nums">0% Admitted</span>
-                </div>
-                <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
-                  <div id="overview-admission-progress-bar" class="bg-gradient-to-r from-[#A72A47] to-[#7F011F] h-full rounded-full transition-all duration-500" style="width: 0%;"></div>
-                </div>
-                <div class="flex justify-end pt-1">
-                  <button type="button" onclick="window.switchTab('checkin')" class="text-[11px] font-bold text-[#7F011F] hover:underline inline-flex items-center gap-1 cursor-pointer">
-                    <span>Open Gate Check-In</span>
-                    <span class="material-symbols-outlined text-[14px]">arrow_forward</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            <!-- Supporting 2x2 Bento Stat Grid (8 cols) -->
-            <div class="lg:col-span-8 grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <!-- Active Delegations -->
-              <div class="bg-white border border-slate-200 border-l-4 border-l-[#7F011F] p-5 rounded-2xl shadow-sm flex flex-col justify-between hover:border-slate-300 transition-colors">
-                <div class="flex items-center justify-between">
-                  <span class="font-label-sm text-[11px] uppercase tracking-wider font-bold text-slate-500">Active Delegations</span>
-                  <div class="w-8 h-8 rounded-lg bg-[#7F011F]/10 text-[#7F011F] flex items-center justify-center">
-                    <span class="material-symbols-outlined text-[18px]">flag</span>
-                  </div>
-                </div>
-                <div class="flex items-baseline justify-between gap-2 mt-3">
-                  <div>
-                    <div class="flex items-baseline gap-2">
-                      <span id="stat-total-regs" class="font-headline-lg text-3xl text-slate-900 font-bold tabular-nums">0</span>
-                      <span class="text-[11px] text-slate-400 font-semibold">Live System</span>
-                    </div>
-                    <p class="text-xs text-slate-500 mt-0.5">Total registered cohorts</p>
-                  </div>
-                  <button type="button" onclick="window.switchTab('registrations')" class="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700 transition-colors cursor-pointer">
-                    View
-                  </button>
-                </div>
-              </div>
-
-              <!-- Programme Tracks -->
-              <div class="bg-white border border-slate-200 border-l-4 border-l-[#6D28D9] p-5 rounded-2xl shadow-sm flex flex-col justify-between hover:border-slate-300 transition-colors">
-                <div class="flex items-center justify-between">
-                  <span class="font-label-sm text-[11px] uppercase tracking-wider font-bold text-slate-500">Programme Tracks</span>
-                  <div class="w-8 h-8 rounded-lg bg-purple-50 text-purple-700 flex items-center justify-center">
-                    <span class="material-symbols-outlined text-[18px]">theater_comedy</span>
-                  </div>
-                </div>
-                <div class="flex items-baseline justify-between gap-2 mt-3">
-                  <div>
-                    <div class="flex items-baseline gap-2">
-                      <span id="stat-total-programmes" class="font-headline-lg text-3xl text-slate-900 font-bold tabular-nums">0</span>
-                      <span class="text-[11px] text-purple-700 font-semibold">Active Tracks</span>
-                    </div>
-                    <p class="text-xs text-slate-500 mt-0.5">Curated festival events</p>
-                  </div>
-                  <button type="button" onclick="window.switchTab('events')" class="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700 transition-colors cursor-pointer">
-                    Manage
-                  </button>
-                </div>
-              </div>
-
-              <!-- Institutions Represented -->
-              <div class="bg-white border border-slate-200 border-l-4 border-l-[#1D4ED8] p-5 rounded-2xl shadow-sm flex flex-col justify-between hover:border-slate-300 transition-colors">
-                <div class="flex items-center justify-between">
-                  <span class="font-label-sm text-[11px] uppercase tracking-wider font-bold text-slate-500">Institutions Represented</span>
-                  <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center">
-                    <span class="material-symbols-outlined text-[18px]">school</span>
-                  </div>
-                </div>
-                <div class="flex items-baseline justify-between gap-2 mt-3">
-                  <div>
-                    <div class="flex items-baseline gap-2">
-                      <span id="stat-total-institutions" class="font-headline-lg text-3xl text-blue-700 font-bold tabular-nums">0</span>
-                      <span class="text-[11px] text-blue-700 font-semibold">Colleges</span>
-                    </div>
-                    <p class="text-xs text-slate-500 mt-0.5"><span id="stat-total-teams" class="font-bold text-slate-900">0</span> active delegations</p>
-                  </div>
-                  <button type="button" onclick="window.switchTab('teamleaders')" class="px-2.5 py-1 rounded-lg bg-slate-50 hover:bg-slate-100 border border-slate-200 text-[11px] font-semibold text-slate-700 transition-colors cursor-pointer">
-                    Teams
-                  </button>
-                </div>
-              </div>
-
-              <!-- Issued Passes -->
-              <div class="bg-white border border-slate-200 border-l-4 border-l-[#0F766E] p-5 rounded-2xl shadow-sm flex flex-col justify-between hover:border-slate-300 transition-colors">
-                <div class="flex items-center justify-between">
-                  <span class="font-label-sm text-[11px] uppercase tracking-wider font-bold text-slate-500">Issued Passes</span>
-                  <div class="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center">
-                    <span class="material-symbols-outlined text-[18px]">badge</span>
-                  </div>
-                </div>
-                <div class="flex items-baseline justify-between gap-2 mt-3">
-                  <div>
-                    <div class="flex items-baseline gap-2">
-                      <span id="stat-checkedin-count" class="font-headline-lg text-3xl text-slate-900 font-bold tabular-nums">0</span>
-                      <span class="text-[11px] text-teal-700 font-semibold">Checked-In</span>
-                    </div>
-                    <p class="text-xs text-slate-500 mt-0.5">Grounds entrance admitted</p>
-                  </div>
-                  <span class="px-2 py-0.5 rounded-md bg-teal-50 border border-teal-200 text-[10px] font-bold text-teal-800 uppercase">Gate Live</span>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- SCORING PIPELINE & APPROVAL CONTROL STRIP -->
-          <div id="overview-scoring-pipeline-card" class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-4">
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="px-2.5 py-0.5 rounded-full bg-[#7F011F]/10 text-[#7F011F] border border-[#7F011F]/20 text-[10px] font-extrabold uppercase tracking-wider">Scoring Control Centre</span>
-                  <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-mono font-bold">DRAFT &rarr; SUBMITTED &rarr; APPROVED &rarr; PUBLISHED</span>
-                </div>
-                <h3 class="font-headline-sm text-base sm:text-lg font-bold text-slate-900 mt-1">Live Evaluation, Criteria &amp; Result Approval Pipeline</h3>
-              </div>
+          <!-- Programmes Schedule Table -->
+          <div class="bg-white border border-slate-200 rounded-xl overflow-hidden">
+            <div class="p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100">
               <div class="flex flex-wrap items-center gap-2">
-                <button type="button" id="btn-ov-open-criteria" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition-colors cursor-pointer">
-                  <span class="material-symbols-outlined text-[16px]">tune</span>
-                  <span>Criteria Builder</span>
-                </button>
-                <button type="button" id="btn-ov-open-approvals" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold transition-colors cursor-pointer">
-                  <span class="material-symbols-outlined text-[16px]">approval_delegation</span>
-                  <span>Approvals &amp; Judges</span>
-                </button>
-                <button type="button" onclick="window.switchTab('scoring')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#7F011F] hover:bg-[#660018] text-white text-xs font-bold transition-colors shadow-xs cursor-pointer">
-                  <span class="material-symbols-outlined text-[16px]">gavel</span>
-                  <span>Scoring Desk</span>
-                </button>
-                <button type="button" onclick="window.switchTab('analytics')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors cursor-pointer">
-                  <span class="material-symbols-outlined text-[16px]">analytics</span>
-                  <span>Scoring Analytics</span>
-                </button>
-              </div>
-            </div>
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
-              <div class="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5">
-                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Programmes</div>
-                <div id="ov-sc-programmes" class="text-xl font-extrabold font-mono text-slate-900 mt-0.5 tabular-nums">0</div>
-              </div>
-              <div class="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5">
-                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-500">Pending</div>
-                <div id="ov-sc-pending" class="text-xl font-extrabold font-mono text-slate-700 mt-0.5 tabular-nums">0</div>
-              </div>
-              <div class="rounded-xl bg-amber-50/70 border border-amber-200 px-3.5 py-2.5">
-                <div class="text-[10px] font-bold uppercase tracking-wider text-amber-700">In Progress</div>
-                <div id="ov-sc-drafts" class="text-xl font-extrabold font-mono text-amber-800 mt-0.5 tabular-nums">0</div>
-              </div>
-              <div class="rounded-xl bg-blue-50/70 border border-blue-200 px-3.5 py-2.5">
-                <div class="text-[10px] font-bold uppercase tracking-wider text-blue-700">Submitted</div>
-                <div id="ov-sc-submitted" class="text-xl font-extrabold font-mono text-blue-800 mt-0.5 tabular-nums">0</div>
-              </div>
-              <div class="rounded-xl bg-purple-50/70 border border-purple-200 px-3.5 py-2.5">
-                <div class="text-[10px] font-bold uppercase tracking-wider text-purple-700">Approved</div>
-                <div id="ov-sc-approved" class="text-xl font-extrabold font-mono text-purple-800 mt-0.5 tabular-nums">0</div>
-              </div>
-              <div class="rounded-xl bg-emerald-50/70 border border-emerald-200 px-3.5 py-2.5">
-                <div class="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Published</div>
-                <div id="ov-sc-published" class="text-xl font-extrabold font-mono text-emerald-800 mt-0.5 tabular-nums">0</div>
-              </div>
-            </div>
-          </div>
-
-          <!-- TIER 3: LIVE OPERATIONS SPLIT (7 / 5 Split) -->
-          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-
-            <!-- Left (7 cols): Gate Telemetry & Access Control -->
-            <div class="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between gap-4">
-              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                <div class="flex items-center gap-2">
-                  <div class="w-2.5 h-2.5 rounded-full bg-[#7F011F] animate-pulse"></div>
-                  <h3 class="font-headline-sm text-base text-slate-900 font-bold">Gate Telemetry &amp; Access Control</h3>
-                  <span class="px-2.5 py-0.5 rounded-full bg-[#7F011F]/10 text-[#7F011F] border border-[#7F011F]/20 text-[11px] font-semibold">Live Ingress Feed</span>
-                </div>
-                <span class="text-xs font-bold text-[#7F011F] cursor-pointer hover:underline flex items-center gap-1" onclick="window.switchTab('checkin')">
-                  <span>View Full Scan Log</span>
-                  <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
+                <h2 class="text-base sm:text-lg text-slate-900 font-bold">Programmes Schedule</h2>
+                <span id="overview-schedule-day-pill" class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[11px] font-medium">
+                  Schedule Live Sync
                 </span>
               </div>
 
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-4 flex-1">
-                <!-- Left: Check-in Activity Stream -->
-                <div class="flex flex-col">
-                  <span class="text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-2 block">Recent Gate Admissions</span>
-                  <div class="space-y-2 flex-1" id="overview-telemetry-stream">
-                    <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-center text-xs text-slate-500 font-medium h-full flex items-center justify-center">
-                      No attendees checked in yet today.
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Right: Delegations Representation Summary -->
-                <div class="flex flex-col justify-between gap-3">
-                  <div class="bg-slate-50 border border-slate-200 rounded-xl p-4 flex-1" id="delegation-ingress-container">
-                    <div class="flex items-center justify-between mb-2">
-                      <span class="font-label-sm text-[11px] uppercase tracking-wider text-slate-500 font-bold">Delegation Ingress</span>
-                      <span class="font-label-sm text-[11px] text-[#7F011F] font-bold" id="ingress-summary-stat">0 Checked In</span>
-                    </div>
-                    <div class="space-y-1.5" id="ingress-bars-container">
-                      <div class="text-center text-xs text-slate-400 py-4 font-medium">
-                        Awaiting delegate arrivals.
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                    <button class="flex-1 py-2 px-3 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 font-semibold text-[11px] transition-colors cursor-pointer whitespace-nowrap" onclick="window.switchTab('checkin')">
-                      Incident Log (0)
-                    </button>
-                    <button class="px-3.5 py-2 rounded-xl bg-[#7F011F] hover:bg-[#570018] text-white flex items-center justify-center gap-1.5 font-bold text-[11px] transition-all shadow-sm cursor-pointer whitespace-nowrap" onclick="window.switchTab('checkin')">
-                      <span class="material-symbols-outlined text-[16px]">badge</span>
-                      <span>Accreditation Desk</span>
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Right (5 cols): Event Slot Saturation & Console Launchpad -->
-            <div class="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col justify-between gap-4">
-              <div>
-                <div class="flex items-center justify-between border-b border-slate-100 pb-3 mb-3">
-                  <h4 class="font-headline-sm text-base font-bold text-slate-900 flex items-center gap-2">
-                    <span class="material-symbols-outlined text-[19px] text-[#7F011F]">bar_chart</span>
-                    <span>Slot Saturation</span>
-                  </h4>
-                  <span class="text-[11px] font-semibold text-slate-500">Capacity Monitor</span>
-                </div>
-                <div id="capacity-bars-container" class="max-h-[220px] overflow-y-auto pr-0.5">
-                  <!-- Dynamically populated -->
-                </div>
-              </div>
-
-              <!-- Quick Console Launchpad -->
-              <div class="pt-3 border-t border-slate-100">
-                <span class="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400 block mb-2">Live Consoles &amp; Stage Feeds</span>
-                <div class="grid grid-cols-3 gap-2">
-                  <button type="button" onclick="window.switchTab('stageops')" class="p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-left transition-colors group cursor-pointer">
-                    <span class="material-symbols-outlined text-[18px] text-[#7F011F] block mb-1">theater_comedy</span>
-                    <span class="text-[11px] font-bold text-slate-900 block leading-tight">Stage Ops</span>
-                    <span class="text-[10px] text-slate-500">Run of show</span>
-                  </button>
-                  <a href="kiosk.html" target="_blank" class="p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-left transition-colors group block">
-                    <span class="material-symbols-outlined text-[18px] text-amber-700 block mb-1">tv</span>
-                    <span class="text-[11px] font-bold text-slate-900 block leading-tight">Kiosk Board</span>
-                    <span class="text-[10px] text-slate-500">Auditorium</span>
-                  </a>
-                  <button type="button" onclick="window.switchTab('analytics')" class="p-2.5 rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 text-left transition-colors group cursor-pointer">
-                    <span class="material-symbols-outlined text-[18px] text-emerald-700 block mb-1">emoji_events</span>
-                    <span class="text-[11px] font-bold text-slate-900 block leading-tight">Standings</span>
-                    <span class="text-[10px] text-slate-500">Championship</span>
-                  </button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- TIER 4: FULL-WIDTH PROGRAMME SCHEDULE OPERATIONS DECK -->
-          <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-            <div class="p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-100">
-              <div>
-                <div class="flex flex-wrap items-center gap-2">
-                  <h2 class="font-headline-md text-xl text-slate-900 font-bold">Programme Schedule Operations</h2>
-                  <span id="overview-schedule-day-pill" class="px-2.5 py-0.5 rounded-full bg-[#7F011F]/10 text-[#7F011F] border border-[#7F011F]/20 font-label-sm text-[11px] font-semibold">
-                    Schedule Live Sync
-                  </span>
-                </div>
-                <p class="font-body-md text-xs sm:text-sm text-slate-500 mt-0.5">
-                  Live stage synchronization, time tracking, and room occupancy rates across all festival venues.
-                </p>
-              </div>
-
               <!-- Segmented Filtering Chips -->
-              <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200">
-                <button class="px-3 py-1.5 rounded-lg bg-[#7F011F] text-white font-label-sm text-xs font-semibold shadow-xs transition-colors" onclick="window.filterOverviewSchedule('all', this)">
-                  All Tracks
+              <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-100 border border-slate-200">
+                <button class="px-3 py-1 rounded-md bg-[#7F011F] text-white text-xs font-semibold transition-colors" onclick="window.filterOverviewSchedule('all', this)">
+                  All
                 </button>
-                <button class="px-3 py-1.5 rounded-lg bg-transparent hover:bg-white text-slate-600 font-label-sm text-xs font-medium transition-colors" onclick="window.filterOverviewSchedule('Senior', this)">
+                <button class="px-3 py-1 rounded-md bg-transparent hover:bg-white text-slate-600 text-xs font-medium transition-colors" onclick="window.filterOverviewSchedule('Senior', this)">
                   Senior
                 </button>
-                <button class="px-3 py-1.5 rounded-lg bg-transparent hover:bg-white text-slate-600 font-label-sm text-xs font-medium transition-colors" onclick="window.filterOverviewSchedule('Junior', this)">
+                <button class="px-3 py-1 rounded-md bg-transparent hover:bg-white text-slate-600 text-xs font-medium transition-colors" onclick="window.filterOverviewSchedule('Junior', this)">
                   Junior
                 </button>
-                <button class="px-3 py-1.5 rounded-lg bg-transparent hover:bg-white text-slate-600 font-label-sm text-xs font-medium transition-colors" onclick="window.filterOverviewSchedule('Sub-Junior', this)">
+                <button class="px-3 py-1 rounded-md bg-transparent hover:bg-white text-slate-600 text-xs font-medium transition-colors" onclick="window.filterOverviewSchedule('Sub-Junior', this)">
                   Sub-Junior
                 </button>
-                <button class="px-3 py-1.5 rounded-lg bg-transparent hover:bg-white text-slate-600 font-label-sm text-xs font-medium transition-colors" onclick="window.filterOverviewSchedule('General', this)">
+                <button class="px-3 py-1 rounded-md bg-transparent hover:bg-white text-slate-600 text-xs font-medium transition-colors" onclick="window.filterOverviewSchedule('General', this)">
                   General
                 </button>
               </div>
@@ -928,16 +646,16 @@
 
             <!-- Operations Table -->
             <div class="w-full overflow-x-auto">
-              <table class="w-full text-left font-body-md text-body-md">
-                <thead class="bg-slate-50 border-b border-slate-200 font-label-sm text-[11px] text-slate-500 uppercase tracking-wider">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-50 border-b border-slate-200 text-[11px] text-slate-500 uppercase tracking-wider">
                   <tr>
-                    <th class="py-3 px-5">Time &amp; Track</th>
-                    <th class="py-3 px-4">Programme Title</th>
-                    <th class="py-3 px-4">Venue / Hall</th>
-                    <th class="py-3 px-4">Category / Masters</th>
+                    <th class="py-3 px-4">Time &amp; Track</th>
+                    <th class="py-3 px-4">Programme</th>
+                    <th class="py-3 px-4">Venue</th>
+                    <th class="py-3 px-4">Category</th>
                     <th class="py-3 px-4">Status</th>
                     <th class="py-3 px-4">Occupancy</th>
-                    <th class="py-3 px-5 text-right">Actions</th>
+                    <th class="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody id="overview-programmes-table-body" class="divide-y divide-slate-100">
@@ -947,26 +665,54 @@
             </div>
 
             <!-- Table Footer / Day Filter Bar -->
-            <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <span id="overview-schedule-count" class="font-label-sm text-xs text-slate-500">
-                Showing all curated festival programmes across active hall spaces
+            <div class="px-4 py-3 bg-slate-50 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <span id="overview-schedule-count" class="text-xs text-slate-500">
+                Showing all festival programmes
               </span>
               <div id="overview-day-filter-buttons" class="flex items-center gap-1.5 flex-wrap">
-                <button type="button" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-label-sm text-xs transition-colors" onclick="window.filterOverviewByDay(1, this)">
-                  Day 1
-                </button>
-                <button type="button" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-label-sm text-xs transition-colors" onclick="window.filterOverviewByDay(2, this)">
-                  Day 2
-                </button>
-                <button type="button" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 font-label-sm text-xs transition-colors" onclick="window.filterOverviewByDay(3, this)">
-                  Day 3
-                </button>
-                <button type="button" class="px-3 py-1.5 rounded-lg bg-[#7F011F] text-white font-label-sm text-xs font-bold shadow-xs transition-colors" onclick="window.filterOverviewByDay('all', this)">
-                  All Days
-                </button>
+                <button type="button" class="px-3 py-1 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs transition-colors" onclick="window.filterOverviewByDay(1, this)">Day 1</button>
+                <button type="button" class="px-3 py-1 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs transition-colors" onclick="window.filterOverviewByDay(2, this)">Day 2</button>
+                <button type="button" class="px-3 py-1 rounded-md bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs transition-colors" onclick="window.filterOverviewByDay(3, this)">Day 3</button>
+                <button type="button" class="px-3 py-1 rounded-md bg-[#7F011F] text-white text-xs font-semibold transition-colors" onclick="window.filterOverviewByDay('all', this)">All Days</button>
               </div>
             </div>
           </div>
+
+          <!-- Collapsed Optional Live Gate & Slot Capacity Details -->
+          <details class="bg-white border border-slate-200 rounded-xl p-4">
+            <summary class="text-xs font-semibold text-slate-700 cursor-pointer flex items-center justify-between select-none">
+              <span>Show Live Gate Feed &amp; Slot Capacity Details</span>
+              <span class="material-symbols-outlined text-[16px] text-slate-400">expand_more</span>
+            </summary>
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 pt-4 mt-3 border-t border-slate-100">
+              <div class="lg:col-span-7 space-y-3">
+                <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+                  <div id="overview-admission-progress-bar" class="bg-[#7F011F] h-full rounded-full transition-all duration-500" style="width: 0%;"></div>
+                </div>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2 block">Recent Admissions</span>
+                    <div class="space-y-2" id="overview-telemetry-stream">
+                      <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-center text-xs text-slate-500">No attendees checked in yet.</div>
+                    </div>
+                  </div>
+                  <div class="bg-slate-50 border border-slate-200 rounded-lg p-3" id="delegation-ingress-container">
+                    <div class="flex items-center justify-between mb-2">
+                      <span class="text-[11px] uppercase tracking-wider text-slate-500 font-semibold">Delegation Ingress</span>
+                      <span class="text-[11px] text-[#7F011F] font-semibold" id="ingress-summary-stat">0 Checked In</span>
+                    </div>
+                    <div class="space-y-1.5" id="ingress-bars-container">
+                      <div class="text-center text-xs text-slate-400 py-2">Awaiting arrivals.</div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="lg:col-span-5">
+                <span class="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2 block">Slot Saturation</span>
+                <div id="capacity-bars-container" class="max-h-[200px] overflow-y-auto pr-0.5"></div>
+              </div>
+            </div>
+          </details>
 
         </div>
       </section>
@@ -974,27 +720,27 @@
       <!-- ================= TAB 2: PROGRAMMES & SCHEDULE MANAGER ================= -->
       <section id="tab-events" class="tab-pane hidden">
         <div class="flex flex-col w-full space-y-space-lg text-slate-900 mt-6">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200">
             <div>
-              <h2 class="font-headline-md text-2xl font-bold text-slate-900">Cultural Tracks &amp; Competitions Manager</h2>
-              <p class="text-sm text-slate-500 mt-0.5">Configure schedules, maximum capacity, venues, and competition guidelines</p>
+              <h2 class="text-xl font-bold text-slate-900 tracking-tight">Programmes</h2>
+              <p class="text-xs text-slate-500 mt-1">Manage festival schedule, capacity, venues, and categories.</p>
             </div>
-            <div class="flex items-center gap-2.5 flex-wrap">
-              <button id="btn-open-bulk-events-modal" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 font-semibold text-sm border border-amber-200 transition-all shadow-sm cursor-pointer" type="button" title="Bulk Import Programmes from CSV">
-                <span class="material-symbols-outlined text-[19px] text-amber-700">upload_file</span>
-                <span>Bulk CSV Import</span>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button id="btn-open-bulk-events-modal" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs border border-slate-200 transition-colors cursor-pointer" type="button" title="Bulk Import Programmes from CSV">
+                <span class="material-symbols-outlined text-[16px]">upload_file</span>
+                <span>Bulk CSV</span>
               </button>
-              <button id="btn-events-open-rollcall" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-900 font-semibold text-sm border border-indigo-200 transition-all shadow-sm cursor-pointer" type="button" title="Print Programme Stage Roll-Call Attendance Sheet">
-                <span class="material-symbols-outlined text-[19px] text-indigo-700">fact_check</span>
-                <span>Stage Roll-Call</span>
+              <button id="btn-events-open-rollcall" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs border border-slate-200 transition-colors cursor-pointer" type="button" title="Print Programme Stage Roll-Call Attendance Sheet">
+                <span class="material-symbols-outlined text-[16px]">fact_check</span>
+                <span>Roll-Call</span>
               </button>
-              <button id="btn-open-categories-modal" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold text-sm border border-slate-300 transition-all shadow-sm cursor-pointer" type="button" title="Manage Festival Categories & Sections">
-                <span class="material-symbols-outlined text-[19px] text-red-600">category</span>
-                <span>Manage Categories</span>
+              <button id="btn-open-categories-modal" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs border border-slate-200 transition-colors cursor-pointer" type="button" title="Manage Festival Categories & Sections">
+                <span class="material-symbols-outlined text-[16px]">category</span>
+                <span>Categories</span>
               </button>
-              <button id="btn-open-add-event" class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-semibold text-sm shadow-sm transition-all cursor-pointer" type="button">
-                <span class="material-symbols-outlined text-[20px]">add_circle</span>
-                <span>Add New Programme</span>
+              <button id="btn-open-add-event" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#7F011F] hover:bg-[#640118] text-white font-semibold text-xs transition-colors cursor-pointer" type="button">
+                <span class="material-symbols-outlined text-[16px]">add_circle</span>
+                <span>Add Programme</span>
               </button>
             </div>
           </div>
@@ -1361,23 +1107,23 @@
       <!-- ================= TAB 3: TEAMS & PARTICIPANTS / REGISTRATIONS DESK ================= -->
       <section id="tab-registrations" class="tab-pane hidden">
         <div class="flex flex-col w-full space-y-space-lg text-slate-900 mt-6">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200">
             <div>
-              <h2 class="font-headline-md text-2xl font-bold text-slate-900">Teams &amp; Participants Desk</h2>
-              <p class="text-sm text-slate-500 mt-0.5">Manage attendee credentials, inspect team rosters, and register walk-ins</p>
+              <h2 class="text-xl font-bold text-slate-900 tracking-tight">Participants</h2>
+              <p class="text-xs text-slate-500 mt-1">Manage registrations, team rosters, and on-spot walk-ins.</p>
             </div>
-            <div class="flex items-center gap-3">
-              <button id="btn-open-add-team-modal" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-orange-600 hover:bg-orange-700 text-white font-semibold text-sm shadow-sm transition-all" type="button">
-                <span class="material-symbols-outlined text-[18px]">group_add</span>
-                <span>+ Register Team Delegation</span>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button id="btn-open-add-team-modal" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#7F011F] hover:bg-[#640118] text-white font-semibold text-xs transition-colors cursor-pointer" type="button">
+                <span class="material-symbols-outlined text-[16px]">group_add</span>
+                <span>Add Team</span>
               </button>
-              <button id="btn-open-onspot-modal"  class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-semibold text-sm shadow-sm transition-all" type="button">
-                <span class="material-symbols-outlined text-[18px]">person_add</span>
-                <span>+ On-Spot Walk-In</span>
+              <button id="btn-open-onspot-modal" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 font-semibold text-xs border border-slate-200 transition-colors cursor-pointer" type="button">
+                <span class="material-symbols-outlined text-[16px]">person_add</span>
+                <span>On-Spot Walk-In</span>
               </button>
-              <button id="btn-export-csv" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-sm shadow-sm transition-colors" type="button">
-                <span class="material-symbols-outlined text-[18px] text-slate-500">download</span>
-                <span>Download CSV</span>
+              <button id="btn-export-csv" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 font-semibold text-xs transition-colors cursor-pointer" type="button">
+                <span class="material-symbols-outlined text-[16px] text-slate-500">download</span>
+                <span>Export CSV</span>
               </button>
             </div>
           </div>
@@ -1427,117 +1173,87 @@
       <section id="tab-teamleaders" class="tab-pane hidden">
         <div class="flex flex-col w-full space-y-space-lg text-slate-900 mt-6">
           
-          <!-- Banner & Header -->
-          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div>
-              <div class="flex items-center gap-2">
-                <span class="px-2.5 py-0.5 rounded-full bg-[#7F011F]/10 text-[#7F011F] border border-[#7F011F]/20 text-[11px] font-bold uppercase tracking-wider">
-                  Teams &amp; Delegations
-                </span>
-                <span class="text-xs text-slate-400 font-medium">• Admin Assignment &amp; Token Portal</span>
+          <!-- Simple Header -->
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div>
+                <h2 class="text-xl font-bold text-slate-900 tracking-tight">Teams</h2>
+                <p class="text-xs text-slate-500 mt-1">Add teams or schools, add students, and choose which programmes they join.</p>
               </div>
-              <h2 class="font-headline-md text-2xl font-bold text-slate-900 mt-1">Teams, Leaders &amp; Programme Assignments</h2>
-              <p class="text-sm text-slate-500 mt-0.5">Add new teams, create institutional team leaders, enroll students, and assign teams or participants directly to programmes.</p>
+              <div class="flex items-center gap-2 flex-wrap">
+                <button type="button" id="btn-open-team-leader-add-team" onclick="window.openAddTeamModal()" class="px-3.5 py-2 rounded-lg bg-[#7F011F] hover:bg-[#640118] text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">group_add</span>
+                  <span>+ Add Team</span>
+                </button>
+                <button type="button" id="btn-open-admin-assign-modal" onclick="window.openAdminAssignProgrammeModal()" class="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">assignment_ind</span>
+                  <span>Assign to Programme</span>
+                </button>
+                <button type="button" id="btn-open-assign-leader-modal" onclick="window.openAssignLeaderModal()" class="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-800 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">person_add</span>
+                  <span>+ Add Team Leader</span>
+                </button>
+              </div>
             </div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <button type="button" id="btn-open-team-leader-add-team" onclick="window.openAddTeamModal()" class="px-4 py-2.5 rounded-xl bg-[#7F011F] hover:bg-[#570018] text-white font-bold text-xs flex items-center gap-2 shadow-sm transition-all active:scale-[0.98] cursor-pointer">
-                <span class="material-symbols-outlined text-[18px]">group_add</span>
-                <span>+ Add Team</span>
-              </button>
-              <button type="button" id="btn-open-admin-assign-modal" onclick="window.openAdminAssignProgrammeModal()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-2 shadow-sm transition-all active:scale-[0.98] cursor-pointer">
-                <span class="material-symbols-outlined text-[18px]">assignment_ind</span>
-                <span>+ Assign to Programme</span>
-              </button>
-              <button type="button" id="btn-open-create-squad-modal" onclick="window.openAdminCreateSquadModal()" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center gap-2 shadow-sm transition-all active:scale-[0.98] cursor-pointer">
-                <span class="material-symbols-outlined text-[18px]">groups</span>
-                <span>+ Create Squad</span>
-              </button>
-              <button type="button" id="btn-open-assign-leader-modal" onclick="window.openAssignLeaderModal()" class="px-4 py-2.5 rounded-xl bg-purple-700 hover:bg-purple-800 text-white font-bold text-xs flex items-center gap-2 shadow-sm transition-all active:scale-[0.98] cursor-pointer">
-                <span class="material-symbols-outlined text-[18px]">person_add</span>
-                <span>+ Add Team Leader</span>
-              </button>
-              <button type="button" id="btn-open-team-leader-add-programme" onclick="window.openAddProgrammeModal()" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer">
-                <span class="material-symbols-outlined text-[18px] text-[#7F011F]">add_circle</span>
-                <span>+ Add Programme</span>
-              </button>
-              <button type="button" id="btn-auto-chest-numbers" class="px-3.5 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer" title="Generate clean category-prefixed chest numbers for students without standardized chest codes">
-                <span class="material-symbols-outlined text-[18px]">confirmation_number</span>
-                <span>Auto Chest Nos.</span>
-              </button>
-              <button type="button" id="btn-leaders-print-chest-cards" class="px-3.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer" title="Print Chest Number Cards & QR Badges for all Delegation Students">
-                <span class="material-symbols-outlined text-[18px]">badge</span>
-                <span>Print Chest Cards</span>
-              </button>
-              <a href="leader.html" target="_blank" class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition-colors">
-                <span class="material-symbols-outlined text-[18px]">open_in_new</span>
-                <span>Leader Portal</span>
-              </a>
-            </div>
+
+            <details class="pt-2 border-t border-slate-100">
+              <summary class="cursor-pointer select-none text-xs font-medium text-slate-500 hover:text-slate-900 inline-flex items-center gap-1 list-none">
+                <span>More Tools</span>
+                <span class="material-symbols-outlined text-[16px]">expand_more</span>
+              </summary>
+              <div class="mt-2.5 flex items-center gap-2 flex-wrap">
+                <button type="button" id="btn-open-create-squad-modal" onclick="window.openAdminCreateSquadModal()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">groups</span>
+                  <span>Create Squad</span>
+                </button>
+                <button type="button" id="btn-open-team-leader-add-programme" onclick="window.openAddProgrammeModal()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer">
+                  <span class="material-symbols-outlined text-[16px]">add_circle</span>
+                  <span>Add Programme</span>
+                </button>
+                <button type="button" id="btn-auto-chest-numbers" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer" title="Generate clean category-prefixed chest numbers for students">
+                  <span class="material-symbols-outlined text-[16px]">confirmation_number</span>
+                  <span>Auto Chest Nos.</span>
+                </button>
+                <button type="button" id="btn-leaders-print-chest-cards" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer" title="Print Chest Number Cards &amp; QR Badges">
+                  <span class="material-symbols-outlined text-[16px]">badge</span>
+                  <span>Print Chest Cards</span>
+                </button>
+                <a href="leader.html" target="_blank" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors">
+                  <span class="material-symbols-outlined text-[16px]">open_in_new</span>
+                  <span>Leader Login Page</span>
+                </a>
+              </div>
+            </details>
           </div>
 
-          <!-- 4 Telemetry Metrics -->
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Team Leaders</span>
-                <div class="w-8 h-8 rounded-lg bg-purple-50 text-purple-700 flex items-center justify-center">
-                  <span class="material-symbols-outlined text-[18px]">supervisor_account</span>
-                </div>
-              </div>
-              <div class="mt-3 flex items-baseline gap-2">
-                <span id="stat-total-leaders" class="text-3xl font-extrabold text-slate-900">0</span>
-                <span class="text-xs text-slate-500 font-semibold">Institutions</span>
-              </div>
+          <!-- Compact Team Summary Strip -->
+          <div class="bg-white rounded-2xl border border-slate-200 grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-100">
+            <div class="px-4 py-3">
+              <div class="text-[11px] font-medium text-slate-500">Teams</div>
+              <div id="stat-total-leaders" class="text-xl font-bold text-slate-900 mt-0.5 tabular-nums">0</div>
             </div>
-
-            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Active Tokens</span>
-                <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
-                  <span class="material-symbols-outlined text-[18px]">vpn_key</span>
-                </div>
-              </div>
-              <div class="mt-3 flex items-baseline gap-2">
-                <span id="stat-active-tokens" class="text-3xl font-extrabold text-emerald-700">0</span>
-                <span class="text-xs text-slate-500 font-semibold">Ready to Access</span>
-              </div>
+            <div class="px-4 py-3">
+              <div class="text-[11px] font-medium text-slate-500">Active Logins</div>
+              <div id="stat-active-tokens" class="text-xl font-bold text-emerald-700 mt-0.5 tabular-nums">0</div>
             </div>
-
-            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Enrolled Students</span>
-                <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center">
-                  <span class="material-symbols-outlined text-[18px]">groups</span>
-                </div>
-              </div>
-              <div class="mt-3 flex items-baseline gap-2">
-                <span id="stat-leader-students" class="text-3xl font-extrabold text-slate-900">0</span>
-                <span class="text-xs text-slate-500 font-semibold">Via Delegations</span>
-              </div>
+            <div class="px-4 py-3">
+              <div class="text-[11px] font-medium text-slate-500">Students</div>
+              <div id="stat-leader-students" class="text-xl font-bold text-slate-900 mt-0.5 tabular-nums">0</div>
             </div>
-
-            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Stage Allocations</span>
-                <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
-                  <span class="material-symbols-outlined text-[18px]">theater_comedy</span>
-                </div>
-              </div>
-              <div class="mt-3 flex items-baseline gap-2">
-                <span id="stat-leader-allocations" class="text-3xl font-extrabold text-amber-700">0</span>
-                <span class="text-xs text-slate-500 font-semibold">Programmes</span>
-              </div>
+            <div class="px-4 py-3">
+              <div class="text-[11px] font-medium text-slate-500">Assigned Programmes</div>
+              <div id="stat-leader-allocations" class="text-xl font-bold text-slate-900 mt-0.5 tabular-nums">0</div>
             </div>
           </div>
 
           <!-- Search & Filter Bar -->
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200">
             <div class="relative flex-1 max-w-md">
               <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">search</span>
-              <input type="text" id="search-team-leaders" placeholder="Search by leader name, institution, or token (TL-XXXX)..." class="w-full h-10 pl-9 pr-4 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-purple-600 focus:bg-white"/>
+              <input type="text" id="search-team-leaders" placeholder="Search team, leader name, or login code..." class="w-full h-9 pl-9 pr-4 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#7F011F] focus:bg-white"/>
             </div>
             <div class="flex items-center gap-2">
-              <select id="filter-leader-status" class="h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 font-semibold focus:outline-none focus:border-purple-600">
+              <select id="filter-leader-status" class="h-9 pl-3 pr-8 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 font-semibold focus:outline-none focus:border-[#7F011F]">
                 <option value="">All Statuses</option>
                 <option value="active">Active Only</option>
                 <option value="suspended">Suspended</option>
@@ -1545,16 +1261,16 @@
             </div>
           </div>
 
-          <!-- Table of Team Leaders -->
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <!-- Table of Teams & Leaders -->
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
             <div class="overflow-x-auto">
               <table class="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
-                    <th class="py-3 px-4">Institution &amp; Team</th>
-                    <th class="py-3 px-4">Leader &amp; Contact</th>
-                    <th class="py-3 px-4">Access Token &amp; Link</th>
-                    <th class="py-3 px-4">Students Enrolled</th>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
+                    <th class="py-3 px-4">Team / School</th>
+                    <th class="py-3 px-4">Team Leader</th>
+                    <th class="py-3 px-4">Login Code</th>
+                    <th class="py-3 px-4">Students</th>
                     <th class="py-3 px-4">Status</th>
                     <th class="py-3 px-4 text-right">Actions</th>
                   </tr>
@@ -1566,67 +1282,38 @@
             </div>
 
             <!-- Empty State -->
-            <div id="team-leaders-empty-state" class="hidden p-12 text-center">
-              <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-purple-50 text-purple-700 flex items-center justify-center">
-                <span class="material-symbols-outlined text-[28px]">badge</span>
-              </div>
-              <h3 class="text-sm font-bold text-slate-800">No Team Leaders Assigned Yet</h3>
+            <div id="team-leaders-empty-state" class="hidden p-10 text-center">
+              <h3 class="text-sm font-bold text-slate-800">No Teams Added Yet</h3>
               <p class="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-4">
-                Assign institutional team leaders by generating an access token and invitation link.
+                Click + Add Team to create a team and start adding students.
               </p>
-              <button type="button" class="px-4 py-2 rounded-xl bg-purple-700 text-white text-xs font-bold hover:bg-purple-800 transition-colors inline-flex items-center gap-1.5" onclick="window.openAssignLeaderModal()">
+              <button type="button" class="px-4 py-2 rounded-lg bg-[#7F011F] text-white text-xs font-semibold hover:bg-[#640118] transition-colors inline-flex items-center gap-1.5 cursor-pointer" onclick="window.openAssignLeaderModal()">
                 <span class="material-symbols-outlined text-[16px]">person_add</span>
-                <span>Assign First Team Leader</span>
+                <span>Add Team Leader</span>
               </button>
             </div>
           </div>
 
-          <!-- Admin Direct Team Squads & Programme Assignments -->
-          <div id="admin-teams-assignments-section" class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-            <!-- Left (5 cols): Created Team Squads -->
-            <div class="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col gap-4">
-              <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <!-- Assigned Programmes Table -->
+          <div id="admin-teams-assignments-section" class="space-y-4">
+            <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+              <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h3 class="font-headline-sm text-base font-bold text-slate-900 flex items-center gap-2">
-                    <span class="material-symbols-outlined text-indigo-600 text-[19px]">groups</span>
-                    <span>Delegation Team Squads</span>
-                  </h3>
-                  <p class="text-xs text-slate-500 mt-0.5">Named competition teams created by admin or team leaders.</p>
+                  <h3 class="text-base font-bold text-slate-900">Assigned Programmes</h3>
+                  <p class="text-xs text-slate-500 mt-0.5">Shows which teams and students are entered in each programme.</p>
                 </div>
-                <button type="button" onclick="window.openAdminCreateSquadModal()" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold flex items-center gap-1 cursor-pointer shrink-0">
-                  <span class="material-symbols-outlined text-[15px]">add</span>
-                  <span>New Squad</span>
-                </button>
-              </div>
-              <div id="admin-teams-squads-list" class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
-                <div class="p-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
-                  Loading team squads...
-                </div>
-              </div>
-            </div>
-
-            <!-- Right (7 cols): Direct Admin Programme Assignments -->
-            <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-              <div class="p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h3 class="font-headline-sm text-base font-bold text-slate-900 flex items-center gap-2">
-                    <span class="material-symbols-outlined text-emerald-600 text-[19px]">assignment_ind</span>
-                    <span>Programme Assignments</span>
-                  </h3>
-                  <p class="text-xs text-slate-500 mt-0.5">Directly assign delegation students and squads to competition tracks.</p>
-                </div>
-                <button type="button" onclick="window.openAdminAssignProgrammeModal()" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer shrink-0">
+                <button type="button" onclick="window.openAdminAssignProgrammeModal()" class="px-3.5 py-2 rounded-lg bg-[#7F011F] hover:bg-[#640118] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0">
                   <span class="material-symbols-outlined text-[16px]">add_task</span>
                   <span>Assign to Programme</span>
                 </button>
               </div>
-              <div class="overflow-x-auto flex-1">
+              <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
-                      <th class="py-3 px-4">Institution / Team</th>
+                    <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
+                      <th class="py-3 px-4">Team / School</th>
                       <th class="py-3 px-4">Programme</th>
-                      <th class="py-3 px-4">Assigned Members</th>
+                      <th class="py-3 px-4">Assigned Students</th>
                       <th class="py-3 px-4 text-right">Actions</th>
                     </tr>
                   </thead>
@@ -1638,6 +1325,28 @@
                 </table>
               </div>
             </div>
+
+            <!-- Collapsible Optional Group Squads -->
+            <details class="bg-white rounded-2xl border border-slate-200 p-4">
+              <summary class="cursor-pointer select-none text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center justify-between list-none">
+                <span>Group Teams / Squads (Optional)</span>
+                <span class="material-symbols-outlined text-[18px] text-slate-400">expand_more</span>
+              </summary>
+              <div class="mt-4 space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                  <p class="text-xs text-slate-500">Group multiple students together for team competitions.</p>
+                  <button type="button" onclick="window.openAdminCreateSquadModal()" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold inline-flex items-center gap-1 cursor-pointer shrink-0">
+                    <span class="material-symbols-outlined text-[15px]">add</span>
+                    <span>New Squad</span>
+                  </button>
+                </div>
+                <div id="admin-teams-squads-list" class="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+                  <div class="p-6 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                    Loading team squads...
+                  </div>
+                </div>
+              </div>
+            </details>
           </div>
 
         </div>
@@ -1949,86 +1658,68 @@
       </section>
       <!-- ================= TAB: UNIFIED JURY SCORING & RESULTS CENTER ================= -->
       <section id="tab-scoring" class="tab-pane hidden">
-        <div class="flex flex-col w-full space-y-5 text-slate-900 mt-6">
+        <div class="flex flex-col w-full space-y-5 text-slate-900 mt-4">
 
           <!-- Simple Scoring & Results Header -->
-          <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 shadow-sm space-y-4">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
             <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
-              <div>
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="px-2.5 py-0.5 rounded-full bg-[#7F011F]/10 text-[#7F011F] border border-[#7F011F]/20 text-[10px] font-extrabold uppercase tracking-wider">
-                    Scoring &amp; Results
-                  </span>
-                  <span id="scoring-track-status-pill" class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold uppercase tracking-wider">
-                    Open for Scoring
-                  </span>
-                </div>
-                <h2 class="font-headline-md text-2xl font-bold text-slate-900 mt-1">Competition Scoring, Criteria &amp; Results Control Centre</h2>
-                <p class="text-xs sm:text-sm text-slate-500 mt-0.5">Score individuals or teams with dynamic rubrics, review multi-judge submissions, lock approvals, and publish verified Top 3 winners.</p>
+              <div class="flex items-center gap-3 flex-wrap">
+                <h2 class="text-xl font-bold text-slate-900 tracking-tight">Scoring &amp; Results</h2>
+                <span id="scoring-track-status-pill" class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold">
+                  Open for Scoring
+                </span>
               </div>
 
               <div class="flex flex-wrap items-center gap-2">
-                <div class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5" title="Active Adjudicator Name">
-                  <span class="material-symbols-outlined text-[18px] text-[#7F011F]">gavel</span>
-                  <span class="text-[11px] font-bold uppercase text-slate-500">Judge:</span>
-                  <input type="text" id="scoring-judge-name" class="bg-transparent text-xs font-bold text-slate-900 border-0 focus:outline-none w-28" value="Judge 1" placeholder="Judge Name">
-                </div>
+                <label class="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5" title="Active Adjudicator Name">
+                  <span class="text-xs font-medium text-slate-500">Judge</span>
+                  <input type="text" id="scoring-judge-name" class="bg-transparent text-xs font-semibold text-slate-900 border-0 focus:outline-none w-24" value="Judge 1" placeholder="Judge Name">
+                </label>
 
-                <button type="button" id="toggle-blind-judging" aria-pressed="false" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold transition-colors cursor-pointer" title="Mask institution &amp; college names during live evaluation">
-                  <span class="material-symbols-outlined text-[16px]">visibility_off</span>
+                <button type="button" id="toggle-blind-judging" aria-pressed="false" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold transition-colors cursor-pointer" title="Mask institution &amp; college names during live evaluation">
+                  <span class="material-symbols-outlined text-[15px]">visibility_off</span>
                   <span>Blind Mode: OFF</span>
                 </button>
 
-                <button type="button" id="btn-print-tabulation" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition-colors shadow-xs cursor-pointer">
-                  <span class="material-symbols-outlined text-[16px]">print</span>
-                  <span>Print Sheet</span>
+                <button type="button" id="btn-print-tabulation" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer">
+                  <span class="material-symbols-outlined text-[15px]">print</span>
+                  <span>Print</span>
                 </button>
 
-                <button type="button" id="btn-export-track-scores" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold transition-colors cursor-pointer">
-                  <span class="material-symbols-outlined text-[16px]">download</span>
-                  <span>Export CSV</span>
-                </button>
-
-                <button type="button" id="btn-open-criteria-config-from-scoring" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold transition-colors cursor-pointer">
-                  <span class="material-symbols-outlined text-[16px]">tune</span>
-                  <span>Criteria &amp; Tie-Breakers</span>
-                </button>
-                <button type="button" id="btn-open-approvals-from-scoring" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold transition-colors cursor-pointer">
-                  <span class="material-symbols-outlined text-[16px]">approval_delegation</span>
-                  <span>Approvals &amp; Judges</span>
-                </button>
-                <button type="button" onclick="window.switchTab('analytics')" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 text-xs font-bold transition-colors cursor-pointer">
-                  <span class="material-symbols-outlined text-[16px]">analytics</span>
-                  <span>Analytics</span>
+                <button type="button" id="btn-export-track-scores" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold transition-colors cursor-pointer">
+                  <span class="material-symbols-outlined text-[15px]">download</span>
+                  <span>CSV</span>
                 </button>
               </div>
             </div>
 
-            <!-- Unified Workspace Sub-View Switcher -->
+            <!-- Workspace Switcher & Secondary Links -->
             <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-              <div class="inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200">
-                <button type="button" id="btn-scoring-view-adjudication" onclick="window.setScoringWorkspaceView('adjudication')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#7F011F] text-white text-xs font-bold shadow-xs transition-all cursor-pointer">
-                  <span class="material-symbols-outlined text-[16px]">gavel</span>
+              <div class="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 border border-slate-200">
+                <button type="button" id="btn-scoring-view-adjudication" onclick="window.setScoringWorkspaceView('adjudication')" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-[#7F011F] text-white text-xs font-semibold transition-all cursor-pointer">
+                  <span class="material-symbols-outlined text-[15px]">gavel</span>
                   <span>Score Teams</span>
                 </button>
-                <button type="button" id="btn-scoring-view-results" onclick="window.setScoringWorkspaceView('results')" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-transparent hover:bg-white text-slate-600 text-xs font-semibold transition-all cursor-pointer">
-                  <span class="material-symbols-outlined text-[16px]">military_tech</span>
+                <button type="button" id="btn-scoring-view-results" onclick="window.setScoringWorkspaceView('results')" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-transparent hover:bg-white text-slate-600 text-xs font-medium transition-all cursor-pointer">
+                  <span class="material-symbols-outlined text-[15px]">military_tech</span>
                   <span>Publish Winners</span>
                 </button>
               </div>
-              <span class="text-[11px] font-medium text-slate-500">Enter direct 0–100 marks or switch to Bulk Entry / Detailed Rubric anytime.</span>
-            </div>
 
-            <!-- Live Evaluation Pipeline Bar -->
-            <div id="scoring-tab-pipeline-strip" class="pt-3 border-t border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
-              <div class="flex flex-wrap items-center gap-2 text-[11px]">
-                <span class="px-2.5 py-1 rounded-lg bg-slate-100 border border-slate-200 font-semibold text-slate-700">Pending <strong id="sc-center-pending" class="font-mono text-slate-900 ml-1">0</strong></span>
-                <span class="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 font-semibold text-amber-800">Drafts <strong id="sc-center-drafts" class="font-mono text-amber-950 ml-1">0</strong></span>
-                <span class="px-2.5 py-1 rounded-lg bg-blue-50 border border-blue-200 font-semibold text-blue-800">Submitted <strong id="sc-center-submitted" class="font-mono text-blue-950 ml-1">0</strong></span>
-                <span class="px-2.5 py-1 rounded-lg bg-purple-50 border border-purple-200 font-semibold text-purple-800">Approved <strong id="sc-center-approved" class="font-mono text-purple-950 ml-1">0</strong></span>
-                <span class="px-2.5 py-1 rounded-lg bg-emerald-50 border border-emerald-200 font-semibold text-emerald-800">Published <strong id="sc-center-published" class="font-mono text-emerald-950 ml-1">0</strong></span>
+              <div class="flex flex-wrap items-center gap-1.5 text-xs">
+                <button type="button" id="btn-open-criteria-config-from-scoring" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium transition-colors cursor-pointer">
+                  <span class="material-symbols-outlined text-[15px]">tune</span>
+                  <span>Criteria</span>
+                </button>
+                <button type="button" id="btn-open-approvals-from-scoring" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium transition-colors cursor-pointer">
+                  <span class="material-symbols-outlined text-[15px]">approval_delegation</span>
+                  <span>Approvals &amp; Judges</span>
+                </button>
+                <button type="button" onclick="window.switchTab('analytics')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium transition-colors cursor-pointer">
+                  <span class="material-symbols-outlined text-[15px]">analytics</span>
+                  <span>Analytics</span>
+                </button>
               </div>
-              <span class="text-[11px] font-mono font-semibold text-slate-500">Governance Flow: DRAFT &rarr; SUBMITTED &rarr; APPROVED &rarr; PUBLISHED</span>
             </div>
           </div>
 
@@ -2097,8 +1788,8 @@
           <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm space-y-4">
             <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-end">
               <div class="lg:col-span-6">
-                <label for="scoring-event-select" class="block text-[11px] font-bold uppercase tracking-wider text-slate-600 mb-1">1. Competition Track</label>
-                <select id="scoring-event-select" class="w-full h-11 px-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:border-[#7F011F]">
+                <label for="scoring-event-select" class="block text-xs font-semibold text-slate-700 mb-1">1. Select Programme</label>
+                <select id="scoring-event-select" class="w-full h-11 px-3.5 pr-8 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:border-[#7F011F]">
                   <!-- Populated dynamically -->
                 </select>
               </div>
@@ -2205,26 +1896,26 @@
                 <!-- Competitor Selector + Status -->
                 <div class="space-y-3">
                   <div class="flex items-center justify-between gap-2 flex-wrap">
-                    <label for="scoring-team-select" class="block text-xs font-bold uppercase text-slate-600">2. Competitor / Chest Code</label>
+                    <label for="scoring-team-select" class="block text-xs font-semibold text-slate-700">2. Select Student or Team</label>
                     <div class="flex items-center gap-3">
-                      <select id="scoring-entry-status" class="h-9 py-1 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-[11px] font-bold text-slate-800 focus:outline-none focus:border-[#7F011F]" title="Adjudication Status">
-                        <option value="scored">Status: Scored (Present)</option>
-                        <option value="absent">Status: Absent / Scratch (AB)</option>
-                        <option value="dq">Status: Disqualified (DQ)</option>
+                      <select id="scoring-entry-status" class="h-9 py-1 px-2.5 pr-7 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#7F011F]" title="Attendance / Result Status">
+                        <option value="scored">Present (Scored)</option>
+                        <option value="absent">Absent (AB)</option>
+                        <option value="dq">Disqualified (DQ)</option>
                       </select>
-                      <button type="button" id="btn-toggle-manual-competitor" class="text-[11px] font-bold text-red-600 hover:underline cursor-pointer">
-                        + Manual Entry
+                      <button type="button" id="btn-toggle-manual-competitor" class="text-xs font-semibold text-[#7F011F] hover:underline cursor-pointer">
+                        + Add Name Manually
                       </button>
                     </div>
                   </div>
-                  <select id="scoring-team-select" class="w-full h-11 px-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:border-red-500">
+                  <select id="scoring-team-select" class="w-full h-11 px-3.5 pr-8 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-800 focus:outline-none focus:border-[#7F011F]">
                     <!-- Populated dynamically from registrations & team roster -->
                   </select>
 
                   <div id="scoring-manual-competitor-box" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-2.5 p-3 bg-slate-50 rounded-xl border border-slate-200">
-                    <input type="text" id="scoring-manual-chest" class="h-10 px-3 bg-white border border-slate-200 rounded-lg text-xs font-mono font-bold text-slate-800" placeholder="Chest / Code (opt)">
-                    <input type="text" id="scoring-manual-name" class="h-10 px-3 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800" placeholder="Participant / Team Name *">
-                    <input type="text" id="scoring-manual-college" class="h-10 px-3 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800" placeholder="Institution / Delegation">
+                    <input type="text" id="scoring-manual-chest" class="h-10 px-3 bg-white border border-slate-200 rounded-lg text-xs font-mono font-bold text-slate-800" placeholder="Chest No. (Optional)">
+                    <input type="text" id="scoring-manual-name" class="h-10 px-3 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800" placeholder="Student or Team Name *">
+                    <input type="text" id="scoring-manual-college" class="h-10 px-3 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800" placeholder="Team / School">
                   </div>
                 </div>
 
@@ -2601,56 +2292,44 @@
       <section id="tab-judgments" class="tab-pane hidden">
         <div class="flex flex-col w-full space-y-space-lg text-slate-900 mt-6">
 
-          <!-- Header Banner -->
-          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-            <div>
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 text-[11px] font-bold uppercase tracking-wider">
-                  Scoring Control Centre
-                </span>
-                <span id="judge-live-sync-pill" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold">
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                  <span>Live Judge Sync</span>
-                </span>
+          <!-- Simple Header -->
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div class="flex flex-wrap items-center gap-3">
+              <div>
+                <div class="flex items-center gap-2.5 flex-wrap">
+                  <h2 class="text-xl font-bold text-slate-900 tracking-tight">Judges &amp; Approvals</h2>
+                  <span id="judge-live-sync-pill" class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-medium">
+                    <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span>Live Sync</span>
+                  </span>
+                </div>
+                <p class="text-xs text-slate-500 mt-1">Manage judge access tokens, configure criteria, and approve or publish results.</p>
               </div>
-              <h2 class="font-headline-md text-2xl font-bold text-slate-900 mt-1">Scoring Control Centre, Criteria &amp; Approval Workflow</h2>
-              <p class="text-sm text-slate-500 mt-0.5">Inspect multi-judge evaluations, configure dynamic criteria and tie-breakers, approve and publish official results, and manage judge tokens.</p>
             </div>
             <div class="flex items-center gap-2 flex-wrap">
-              <button type="button" id="btn-refresh-judgments" class="px-3.5 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer">
-                <span class="material-symbols-outlined text-[17px]">sync</span>
-                <span>Refresh Live</span>
+              <button type="button" id="btn-refresh-judgments" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer">
+                <span class="material-symbols-outlined text-[16px]">sync</span>
+                <span>Refresh</span>
               </button>
-              <a href="judge.html" target="_blank" class="px-3.5 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold text-xs flex items-center gap-1.5 transition-colors">
-                <span class="material-symbols-outlined text-[17px]">gavel</span>
-                <span>Open Judge Portal</span>
+              <a href="judge.html" target="_blank" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors">
+                <span class="material-symbols-outlined text-[16px]">gavel</span>
+                <span>Judge Portal</span>
               </a>
-              <a href="judgment.html" target="_blank" class="px-3.5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-colors">
-                <span class="material-symbols-outlined text-[17px]">public</span>
+              <a href="judgment.html" target="_blank" class="px-3 py-1.5 rounded-lg bg-[#7F011F] hover:bg-[#640118] text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-colors">
+                <span class="material-symbols-outlined text-[16px]">public</span>
                 <span>Public Judgments</span>
               </a>
             </div>
           </div>
 
-          <!-- Live Cloud Auth Warning (shown when Supabase Live mode lacks authenticated Admin JWT) -->
-          <div id="admin-cloud-auth-warning" class="hidden p-4 rounded-2xl bg-rose-50 border border-rose-300 text-rose-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
-            <div class="flex items-start gap-3">
-              <span class="material-symbols-outlined text-rose-700 text-[22px] shrink-0 mt-0.5">shield_lock</span>
-              <div class="text-xs space-y-0.5">
-                <div class="font-bold text-sm">Cloud Admin Session Not Authenticated via Supabase Auth</div>
-                <p class="text-rose-900">Backend RLS blocks unauthenticated cloud writes in Live Mode. Sign in with an Admin Supabase Auth account (role in <code class="px-1 py-0.5 rounded bg-rose-100 font-mono">app_metadata</code>) and ensure <code class="px-1 py-0.5 rounded bg-rose-100 font-mono">migrations/20261202_premium_scoring_system.sql</code> is executed.</p>
-              </div>
-            </div>
-          </div>
-
           <!-- Cloud Schema Migration Alert (auto-shown only if tables missing in Supabase) -->
-          <div id="judge-cloud-migration-alert" class="hidden p-4 sm:p-5 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
+          <div id="judge-cloud-migration-alert" class="hidden p-4 rounded-2xl bg-amber-50 border border-amber-300 text-amber-950 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div class="flex items-start gap-3">
               <span class="material-symbols-outlined text-amber-700 text-[22px] shrink-0 mt-0.5">database</span>
               <div class="text-xs space-y-1">
-                <div class="font-bold text-sm">Supabase Migration Required for Multi-Device Cloud Sync</div>
+                <div class="font-bold text-sm">Database Setup Needed for Cloud Sync</div>
                 <p class="text-amber-900 leading-relaxed">
-                  Normalized scoring or judge tables are not yet active in your Supabase project (<code class="font-mono">PGRST205</code>). Execute <code class="px-1 py-0.5 rounded bg-amber-100 font-mono font-bold">migrations/20261128_add_judge_judgment_system.sql</code> and <code class="px-1 py-0.5 rounded bg-amber-100 font-mono font-bold">migrations/20261202_premium_scoring_system.sql</code> in Supabase SQL Editor, then click Re-Check.
+                  Please run <code class="px-1 py-0.5 rounded bg-amber-100 font-mono font-bold">migrations/20261128_add_judge_judgment_system.sql</code> and <code class="px-1 py-0.5 rounded bg-amber-100 font-mono font-bold">migrations/20261202_premium_scoring_system.sql</code> in Supabase SQL Editor, then click Re-Check.
                 </p>
               </div>
             </div>
@@ -2660,94 +2339,86 @@
             </button>
           </div>
 
-          <!-- 8 Scoring Control Centre KPI Cards -->
-          <div id="scoring-control-kpis" class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
-            <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Programmes</div>
-              <div id="sc-kpi-programmes" class="text-2xl font-extrabold font-mono text-slate-900 mt-1 tabular-nums">0</div>
-              <div class="text-[10px] text-slate-500">Configured</div>
+          <!-- Compact Scoring Summary Strip -->
+          <div id="scoring-control-kpis" class="bg-white rounded-2xl border border-slate-200 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
+            <div class="px-4 py-3">
+              <div class="text-[11px] font-medium text-slate-500">Programmes</div>
+              <div id="sc-kpi-programmes" class="text-lg font-bold text-slate-900 mt-0.5 tabular-nums">0</div>
             </div>
-            <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Contenders</div>
-              <div id="sc-kpi-contenders" class="text-2xl font-extrabold font-mono text-slate-900 mt-1 tabular-nums">0</div>
-              <div class="text-[10px] text-slate-500">Teams &amp; Solo</div>
+            <div class="px-4 py-3">
+              <div class="text-[11px] font-medium text-slate-500">Students / Teams</div>
+              <div id="sc-kpi-contenders" class="text-lg font-bold text-slate-900 mt-0.5 tabular-nums">0</div>
             </div>
-            <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Judges</div>
-              <div id="sc-kpi-judges" class="text-2xl font-extrabold font-mono text-indigo-700 mt-1 tabular-nums">0</div>
-              <div class="text-[10px] text-slate-500">Assigned</div>
+            <div class="px-4 py-3">
+              <div class="text-[11px] font-medium text-slate-500">Judges</div>
+              <div id="sc-kpi-judges" class="text-lg font-bold text-slate-900 mt-0.5 tabular-nums">0</div>
             </div>
-            <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Pending</div>
-              <div id="sc-kpi-pending" class="text-2xl font-extrabold font-mono text-slate-700 mt-1 tabular-nums">0</div>
-              <div class="text-[10px] text-slate-500">Awaiting</div>
+            <div class="px-4 py-3">
+              <div class="text-[11px] font-medium text-slate-500">Pending</div>
+              <div id="sc-kpi-pending" class="text-lg font-bold text-slate-700 mt-0.5 tabular-nums">0</div>
             </div>
-            <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">In Progress</div>
-              <div id="sc-kpi-drafts" class="text-2xl font-extrabold font-mono text-amber-700 mt-1 tabular-nums">0</div>
-              <div class="text-[10px] text-slate-500">Drafts / Reopen</div>
+            <div class="px-4 py-3">
+              <div class="text-[11px] font-medium text-slate-500">Saved Drafts</div>
+              <div id="sc-kpi-drafts" class="text-lg font-bold text-amber-700 mt-0.5 tabular-nums">0</div>
             </div>
-            <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Submitted</div>
-              <div id="sc-kpi-submitted" class="text-2xl font-extrabold font-mono text-blue-700 mt-1 tabular-nums">0</div>
-              <div class="text-[10px] text-slate-500">Ready Approval</div>
+            <div class="px-4 py-3">
+              <div class="text-[11px] font-medium text-slate-500">Submitted</div>
+              <div id="sc-kpi-submitted" class="text-lg font-bold text-blue-700 mt-0.5 tabular-nums">0</div>
             </div>
-            <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Approved</div>
-              <div id="sc-kpi-approved" class="text-2xl font-extrabold font-mono text-purple-700 mt-1 tabular-nums">0</div>
-              <div class="text-[10px] text-slate-500">Locked Progs</div>
+            <div class="px-4 py-3">
+              <div class="text-[11px] font-medium text-slate-500">Approved</div>
+              <div id="sc-kpi-approved" class="text-lg font-bold text-slate-900 mt-0.5 tabular-nums">0</div>
             </div>
-            <div class="bg-white p-3.5 rounded-2xl border border-slate-200 shadow-xs">
-              <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Published</div>
-              <div id="sc-kpi-published" class="text-2xl font-extrabold font-mono text-emerald-700 mt-1 tabular-nums">0</div>
-              <div class="text-[10px] text-slate-500">Live Results</div>
+            <div class="px-4 py-3">
+              <div class="text-[11px] font-medium text-slate-500">Published</div>
+              <div id="sc-kpi-published" class="text-lg font-bold text-emerald-700 mt-0.5 tabular-nums">0</div>
             </div>
           </div>
 
-          <!-- Normalized Evaluation Inspector & Approval Workflow (DRAFT -> SUBMITTED -> APPROVED -> PUBLISHED) -->
-          <div id="evaluations-workflow-card" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <!-- 1. Check Marks, Approve & Publish Results -->
+          <div id="evaluations-workflow-card" class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
             <div class="p-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div>
-                <h3 class="font-headline-sm text-base font-bold text-slate-900 flex items-center gap-2">
-                  <span class="material-symbols-outlined text-red-700">approval_delegation</span>
-                  <span>Normalized Evaluations, Approvals &amp; Publication Workflow</span>
+                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <span class="material-symbols-outlined text-[19px] text-[#7F011F]">approval_delegation</span>
+                  <span>1. Approve &amp; Publish Results</span>
                 </h3>
-                <p class="text-xs text-slate-500">Workflow: <span class="font-mono font-bold text-slate-700">DRAFT &rarr; SUBMITTED &rarr; APPROVED &rarr; PUBLISHED</span>. Inspect marks, reopen with reason, approve &amp; lock, or publish verified winners.</p>
+                <p class="text-xs text-slate-500 mt-0.5">Select a programme to review judges' marks, click <strong>Approve &amp; Lock</strong>, then click <strong>Publish Results</strong>.</p>
               </div>
               <div id="programme-workflow-action-bar" class="flex items-center gap-2 flex-wrap">
-                <span id="workflow-prog-status-pill" class="px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-xs font-bold">Select Programme</span>
-                <button type="button" id="btn-workflow-approve-prog" class="px-3.5 py-2 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs disabled:opacity-40 cursor-pointer" disabled>
+                <span id="workflow-prog-status-pill" class="px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-xs font-semibold">Select Programme</span>
+                <button type="button" id="btn-workflow-approve-prog" class="px-3.5 py-2 rounded-lg bg-[#7F011F] hover:bg-[#640118] text-white font-semibold text-xs inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer" disabled>
                   <span class="material-symbols-outlined text-[16px]">lock</span>
                   <span>Approve &amp; Lock</span>
                 </button>
-                <button type="button" id="btn-workflow-publish-prog" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-xs disabled:opacity-40 cursor-pointer" disabled>
+                <button type="button" id="btn-workflow-publish-prog" class="px-3.5 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer" disabled>
                   <span class="material-symbols-outlined text-[16px]">public</span>
                   <span>Publish Results</span>
                 </button>
-                <button type="button" id="btn-workflow-unpublish-prog" class="px-3.5 py-2 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-300 font-bold text-xs flex items-center gap-1.5 disabled:opacity-40 cursor-pointer" disabled>
+                <button type="button" id="btn-workflow-unpublish-prog" class="px-3.5 py-2 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 font-semibold text-xs inline-flex items-center gap-1.5 disabled:opacity-40 cursor-pointer" disabled>
                   <span class="material-symbols-outlined text-[16px]">unpublished</span>
                   <span>Unpublish</span>
                 </button>
               </div>
             </div>
 
-            <!-- 6 Evaluation Filters -->
+            <!-- Filters -->
             <div class="p-4 bg-slate-50 border-b border-slate-200 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
-              <select id="eval-filter-category" class="h-9 px-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-indigo-600">
+              <select id="eval-filter-category" class="h-9 pl-2.5 pr-7 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#7F011F]">
                 <option value="">All Categories</option>
               </select>
-              <select id="eval-filter-event" class="h-9 px-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-indigo-600">
-                <option value="">All Programmes</option>
+              <select id="eval-filter-event" class="h-9 pl-2.5 pr-7 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#7F011F]">
+                <option value="">Select Programme...</option>
               </select>
-              <select id="eval-filter-judge" class="h-9 px-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-indigo-600">
+              <select id="eval-filter-judge" class="h-9 pl-2.5 pr-7 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#7F011F]">
                 <option value="">All Judges</option>
               </select>
-              <select id="eval-filter-team" class="h-9 px-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-indigo-600">
-                <option value="">All Teams / Colleges</option>
+              <select id="eval-filter-team" class="h-9 pl-2.5 pr-7 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#7F011F]">
+                <option value="">All Teams</option>
               </select>
-              <input type="text" id="eval-filter-participant" placeholder="Search participant / chest..." class="h-9 px-3 bg-white border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-indigo-600"/>
-              <select id="eval-filter-status" class="h-9 px-2.5 bg-white border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-indigo-600">
-                <option value="">All States</option>
+              <input type="text" id="eval-filter-participant" placeholder="Search name or chest no..." class="h-9 px-3 bg-white border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#7F011F]"/>
+              <select id="eval-filter-status" class="h-9 pl-2.5 pr-7 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#7F011F]">
+                <option value="">All Statuses</option>
                 <option value="DRAFT">Draft</option>
                 <option value="SUBMITTED">Submitted</option>
                 <option value="REOPENED">Reopened</option>
@@ -2756,55 +2427,55 @@
               </select>
             </div>
 
-            <!-- Computed Deterministic Rankings Preview for Selected Programme -->
+            <!-- Rankings Preview for Selected Programme -->
             <div id="programme-deterministic-rankings-box" class="p-4 border-b border-slate-200 bg-white space-y-2.5">
-              <div class="text-xs text-slate-500">Select a Programme in the filter above to inspect aggregated multi-judge deterministic rankings, winning margins, and tie-breakers.</div>
+              <div class="text-xs text-slate-500">Pick a Programme above to see combined judge scores and winners.</div>
             </div>
 
-            <!-- Individual Evaluations Inspection Table -->
+            <!-- Evaluations Table -->
             <div class="overflow-x-auto">
               <table class="w-full text-left text-xs">
-                <thead class="bg-slate-50 text-slate-500 font-bold uppercase border-b border-slate-200">
+                <thead class="bg-slate-50 text-slate-500 font-semibold uppercase border-b border-slate-200 text-[11px]">
                   <tr>
-                    <th class="py-3 px-4">Programme / Category</th>
-                    <th class="py-3 px-4">Participant / Team</th>
+                    <th class="py-3 px-4">Programme</th>
+                    <th class="py-3 px-4">Student / Team</th>
                     <th class="py-3 px-4">Judge</th>
                     <th class="py-3 px-3 text-center">Marks</th>
                     <th class="py-3 px-3 text-center">Status</th>
                     <th class="py-3 px-4">Updated</th>
-                    <th class="py-3 px-4 text-right">Inspect / Actions</th>
+                    <th class="py-3 px-4 text-right">Actions</th>
                   </tr>
                 </thead>
                 <tbody id="evaluations-workflow-table-body" class="divide-y divide-slate-100"></tbody>
               </table>
             </div>
             <div id="evaluations-workflow-empty" class="hidden py-8 px-6 text-center text-xs text-slate-500">
-              No normalized evaluations match the active filters yet.
+              No submitted marks match your selection yet.
             </div>
           </div>
 
-          <!-- Programme Scoring Configuration & Dynamic Criteria Builder -->
-          <div id="programme-scoring-config-card" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <!-- 2. Set Judging Criteria (Optional) -->
+          <div id="programme-scoring-config-card" class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
             <div class="p-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
               <div>
-                <h3 class="font-headline-sm text-base font-bold text-slate-900 flex items-center gap-2">
-                  <span class="material-symbols-outlined text-indigo-600">tune</span>
-                  <span>Programme Scoring Criteria, Aggregation &amp; Tie-Breaker Rules</span>
+                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <span class="material-symbols-outlined text-[19px] text-slate-700">tune</span>
+                  <span>2. Set Judging Criteria (Optional)</span>
                 </h3>
-                <p class="text-xs text-slate-500">Configure custom weighted criteria, decimal support, judge aggregation method, and deterministic tie-breaker priority per programme without code changes.</p>
+                <p class="text-xs text-slate-500 mt-0.5">Choose how marks are split for each programme (defaults work automatically if unchanged).</p>
               </div>
               <div class="flex items-center gap-2 flex-wrap">
-                <select id="cfg-prog-event" class="h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-900 focus:outline-none focus:border-indigo-600">
+                <select id="cfg-prog-event" class="h-9 pl-3 pr-8 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#7F011F]">
                   <option value="">Select Programme...</option>
                 </select>
-                <select id="cfg-load-preset-select" class="h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-indigo-600">
-                  <option value="standard">Preset: Standard Academic (100)</option>
+                <select id="cfg-load-preset-select" class="h-9 pl-3 pr-8 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#7F011F]">
+                  <option value="standard">Preset: Standard (100)</option>
                   <option value="qiraat">Preset: Qira'at / Hifz (100)</option>
-                  <option value="elocution">Preset: Elocution / Debate (100)</option>
-                  <option value="nasheed">Preset: Nasheed / Burdah (100)</option>
-                  <option value="calligraphy">Preset: Calligraphy / Arts (100)</option>
+                  <option value="elocution">Preset: Speech / Debate (100)</option>
+                  <option value="nasheed">Preset: Song / Nashida (100)</option>
+                  <option value="calligraphy">Preset: Arts / Calligraphy (100)</option>
                 </select>
-                <button type="button" id="btn-cfg-apply-preset" class="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs cursor-pointer">
+                <button type="button" id="btn-cfg-apply-preset" class="h-9 px-3 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs cursor-pointer">
                   Load Preset
                 </button>
               </div>
@@ -2903,121 +2574,66 @@
             </div>
           </div>
 
-          <!-- 4 Telemetry Cards -->
-          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Assigned Judges</span>
-                <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center">
-                  <span class="material-symbols-outlined text-[18px]">badge</span>
-                </div>
-              </div>
-              <div class="mt-3 flex items-baseline gap-2">
-                <span id="stat-judge-tokens-total" class="text-3xl font-extrabold text-slate-900">0</span>
-                <span class="text-xs text-slate-500 font-semibold">Tokens Issued</span>
-              </div>
-            </div>
-
-            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Active Tokens</span>
-                <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
-                  <span class="material-symbols-outlined text-[18px]">verified_user</span>
-                </div>
-              </div>
-              <div class="mt-3 flex items-baseline gap-2">
-                <span id="stat-judge-tokens-active" class="text-3xl font-extrabold text-emerald-700">0</span>
-                <span class="text-xs text-slate-500 font-semibold">Valid Access</span>
-              </div>
-            </div>
-
-            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Updated by Judge</span>
-                <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center">
-                  <span class="material-symbols-outlined text-[18px]">rate_review</span>
-                </div>
-              </div>
-              <div class="mt-3 flex items-baseline gap-2">
-                <span id="stat-judgments-submitted" class="text-3xl font-extrabold text-blue-700">0</span>
-                <span class="text-xs text-slate-500 font-semibold">Awaiting Publish</span>
-              </div>
-            </div>
-
-            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-sm">
-              <div class="flex items-center justify-between">
-                <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Published Public</span>
-                <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
-                  <span class="material-symbols-outlined text-[18px]">public</span>
-                </div>
-              </div>
-              <div class="mt-3 flex items-baseline gap-2">
-                <span id="stat-judgments-published" class="text-3xl font-extrabold text-amber-700">0</span>
-                <span class="text-xs text-slate-500 font-semibold">Live on Website</span>
-              </div>
-            </div>
-          </div>
-
           <!-- Assign Judge & Generate Token Card -->
-          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-5">
             <div class="flex items-center justify-between flex-wrap gap-2 border-b border-slate-100 pb-4">
               <div>
-                <h3 class="font-headline-sm text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <span class="material-symbols-outlined text-indigo-600">vpn_key</span>
-                  <span>Assign Judge &amp; Generate Access Token</span>
+                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <span class="material-symbols-outlined text-[19px] text-[#7F011F]">vpn_key</span>
+                  <span>3. Add a Judge</span>
                 </h3>
-                <p class="text-xs text-slate-500 mt-0.5">Select a Fest / Programme to generate a scoped authentication token locked strictly to that Fest.</p>
+                <p class="text-xs text-slate-500 mt-0.5">Pick a programme and enter the judge's name to create a judge login code.</p>
               </div>
             </div>
 
             <form id="form-assign-judge" class="grid grid-cols-1 md:grid-cols-12 gap-4 items-end">
               <div class="md:col-span-4">
-                <label for="judge-form-fest" class="block text-xs font-bold uppercase text-slate-600 mb-1">Assign to Fest / Programme *</label>
-                <select id="judge-form-fest" required class="w-full h-11 px-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm font-semibold text-slate-900 focus:outline-none focus:border-indigo-600 focus:bg-white">
+                <label for="judge-form-fest" class="block text-xs font-semibold text-slate-700 mb-1">Programme *</label>
+                <select id="judge-form-fest" required class="w-full h-10 pl-3 pr-8 bg-slate-50 border border-slate-200 rounded-lg text-sm font-semibold text-slate-900 focus:outline-none focus:border-[#7F011F] focus:bg-white">
                   <!-- Populated dynamically -->
                 </select>
               </div>
 
               <div class="md:col-span-3">
-                <label for="judge-form-name" class="block text-xs font-bold uppercase text-slate-600 mb-1">Judge Full Name *</label>
-                <input type="text" id="judge-form-name" required placeholder="e.g. Judge Full Name" class="w-full h-11 px-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-indigo-600 focus:bg-white"/>
+                <label for="judge-form-name" class="block text-xs font-semibold text-slate-700 mb-1">Judge Name *</label>
+                <input type="text" id="judge-form-name" required placeholder="Enter judge name" class="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#7F011F] focus:bg-white"/>
               </div>
 
               <div class="md:col-span-3">
-                <label for="judge-form-email" class="block text-xs font-bold uppercase text-slate-600 mb-1">Judge Email (Optional)</label>
-                <input type="email" id="judge-form-email" placeholder="judge@institution.edu" class="w-full h-11 px-3.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-indigo-600 focus:bg-white"/>
+                <label for="judge-form-email" class="block text-xs font-semibold text-slate-700 mb-1">Email (Optional)</label>
+                <input type="email" id="judge-form-email" placeholder="judge@institution.edu" class="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#7F011F] focus:bg-white"/>
               </div>
 
               <div class="md:col-span-2">
-                <label for="judge-form-expires" class="block text-xs font-bold uppercase text-slate-600 mb-1">Expires At (Optional)</label>
-                <input type="datetime-local" id="judge-form-expires" class="w-full h-11 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-indigo-600 focus:bg-white"/>
+                <label for="judge-form-expires" class="block text-xs font-semibold text-slate-700 mb-1">Expires (Optional)</label>
+                <input type="datetime-local" id="judge-form-expires" class="w-full h-10 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 focus:outline-none focus:border-[#7F011F] focus:bg-white"/>
               </div>
 
               <div class="md:col-span-4">
-                <label for="judge-form-token" class="block text-xs font-bold uppercase text-slate-600 mb-1">Generated Access Token</label>
+                <label for="judge-form-token" class="block text-xs font-semibold text-slate-700 mb-1">Judge Login Code</label>
                 <div class="flex items-center gap-2">
-                  <input type="text" id="judge-form-token" required class="flex-1 h-11 px-3.5 bg-indigo-50/70 border border-indigo-200 rounded-xl font-mono font-bold text-indigo-950 text-sm tracking-wider uppercase focus:outline-none focus:border-indigo-600"/>
-                  <button type="button" id="btn-judge-regen-preview-token" class="h-11 px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-xs flex items-center gap-1 transition-colors cursor-pointer" title="Generate Fresh Token">
-                    <span class="material-symbols-outlined text-[16px]">refresh</span>
-                    <span>Random</span>
+                  <input type="text" id="judge-form-token" required class="flex-1 h-10 px-3 bg-slate-50 border border-slate-200 rounded-lg font-mono font-bold text-slate-900 text-sm tracking-wider uppercase focus:outline-none focus:border-[#7F011F]"/>
+                  <button type="button" id="btn-judge-regen-preview-token" class="h-10 px-3 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs inline-flex items-center gap-1 transition-colors cursor-pointer" title="New Random Code">
+                    <span class="material-symbols-outlined text-[15px]">refresh</span>
+                    <span>New</span>
                   </button>
                 </div>
               </div>
 
               <div class="md:col-span-2">
-                <label for="judge-form-weight" class="block text-xs font-bold uppercase text-slate-600 mb-1">Judge Weightage</label>
-                <input type="number" id="judge-form-weight" value="1.0" min="0.1" max="10" step="0.1" class="w-full h-11 px-3 bg-slate-50 border border-slate-200 rounded-xl font-mono font-bold text-sm text-slate-900 focus:outline-none focus:border-indigo-600 focus:bg-white"/>
+                <label for="judge-form-weight" class="block text-xs font-semibold text-slate-700 mb-1">Weight (Default 1)</label>
+                <input type="number" id="judge-form-weight" value="1.0" min="0.1" max="10" step="0.1" class="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-lg font-mono font-bold text-sm text-slate-900 focus:outline-none focus:border-[#7F011F] focus:bg-white"/>
               </div>
 
               <div class="md:col-span-3">
-                <label for="judge-form-instructions" class="block text-xs font-bold uppercase text-slate-600 mb-1">Programme Notes (Optional)</label>
-                <input type="text" id="judge-form-instructions" placeholder="Special rubric instructions..." class="w-full h-11 px-3.5 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-indigo-600 focus:bg-white"/>
+                <label for="judge-form-instructions" class="block text-xs font-semibold text-slate-700 mb-1">Note for Judge (Optional)</label>
+                <input type="text" id="judge-form-instructions" placeholder="Any special note..." class="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-[#7F011F] focus:bg-white"/>
               </div>
 
               <div class="md:col-span-3 flex justify-end">
-                <button type="submit" id="btn-generate-judge-token" class="w-full h-11 px-5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-md shadow-indigo-600/20 transition-all cursor-pointer active:scale-[0.99]">
-                  <span class="material-symbols-outlined text-[18px]">add_moderator</span>
-                  <span>Generate Token &amp; Assign Judge</span>
+                <button type="submit" id="btn-generate-judge-token" class="w-full h-10 px-4 rounded-lg bg-[#7F011F] hover:bg-[#640118] text-white font-semibold text-xs inline-flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
+                  <span class="material-symbols-outlined text-[17px]">add_moderator</span>
+                  <span>Create Judge Login</span>
                 </button>
               </div>
             </form>
@@ -3103,46 +2719,46 @@
           </div>
 
           <!-- Multi-Judge Consensus & Push to Official Podium -->
-          <div id="judgments-consensus-card" class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div id="judgments-consensus-card" class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
             <div class="p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
               <div>
-                <h3 class="font-headline-sm text-base font-bold text-slate-900 flex items-center gap-2">
-                  <span class="material-symbols-outlined text-amber-600">leaderboard</span>
-                  <span>Multi-Judge Consensus &amp; Direct Podium Publisher</span>
+                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <span class="material-symbols-outlined text-[18px] text-amber-600">leaderboard</span>
+                  <span>4. Combined Judge Scores &amp; Top 3</span>
                 </h3>
-                <p class="text-xs text-slate-500">Aggregates scores across all assigned judges for a Fest, detects ties, and pushes the Top 3 directly to Official Results.</p>
+                <p class="text-xs text-slate-500">Pick a programme to combine scores from all its judges and publish Top 3 winners.</p>
               </div>
               <div class="flex items-center gap-2 flex-wrap">
-                <select id="consensus-fest-select" class="h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-indigo-600">
-                  <option value="">Select Fest to Aggregate...</option>
+                <select id="consensus-fest-select" class="h-9 pl-3 pr-8 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#7F011F]">
+                  <option value="">Select Programme...</option>
                 </select>
-                <button type="button" id="btn-push-consensus-podium" class="h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm cursor-pointer disabled:opacity-50" disabled>
+                <button type="button" id="btn-push-consensus-podium" class="h-9 px-3.5 rounded-lg bg-[#7F011F] hover:bg-[#640118] text-white font-semibold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50" disabled>
                   <span class="material-symbols-outlined text-[16px]">award_star</span>
-                  <span>Push Top 3 to Podium</span>
+                  <span>Publish Top 3</span>
                 </button>
               </div>
             </div>
-            <div id="consensus-standings-body" class="p-5 text-xs text-slate-500">
-              Select a Fest with judge scoring grid submissions to inspect combined rankings.
+            <div id="consensus-standings-body" class="p-4 text-xs text-slate-500">
+              Select a programme with judge scores above to view combined rankings.
             </div>
           </div>
 
           <!-- Live Judgment & Rules Review Panel -->
-          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
             <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h3 class="font-headline-sm text-base font-bold text-slate-900 flex items-center gap-2">
-                  <span class="material-symbols-outlined text-emerald-600">fact_check</span>
-                  <span>Live Judgment &amp; Rules Review Panel</span>
+                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <span class="material-symbols-outlined text-[18px] text-emerald-600">fact_check</span>
+                  <span>Judge Score Sheets</span>
                 </h3>
-                <p class="text-xs text-slate-500">Real-time view of rules, criteria, and remarks submitted by judges. Nothing appears publicly until published below.</p>
+                <p class="text-xs text-slate-500">Preview and publish each judge's submitted rules and score sheets.</p>
               </div>
               <div class="flex items-center gap-2 flex-wrap">
-                <select id="filter-judgment-fest" class="h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-indigo-600">
-                  <option value="">All Fests</option>
+                <select id="filter-judgment-fest" class="h-9 pl-3 pr-8 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#7F011F]">
+                  <option value="">All Programmes</option>
                 </select>
-                <select id="filter-judgment-status" class="h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-indigo-600">
-                  <option value="">All States</option>
+                <select id="filter-judgment-status" class="h-9 pl-3 pr-8 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#7F011F]">
+                  <option value="">All Statuses</option>
                   <option value="DRAFT">Pending</option>
                   <option value="SUBMITTED">Updated by Judge</option>
                   <option value="PUBLISHED">Published</option>
@@ -3150,10 +2766,46 @@
               </div>
             </div>
 
-            <div id="judgments-review-list" class="p-5 grid grid-cols-1 lg:grid-cols-2 gap-4 bg-slate-50/50">
+            <div id="judgments-review-list" class="p-5 grid grid-cols-1 lg:grid-cols-2 gap-4 bg-slate-50/40">
               <!-- Populated dynamically -->
             </div>
           </div>
+
+          <!-- Collapsible System Status & Counters -->
+          <details class="bg-white rounded-2xl border border-slate-200 p-4">
+            <summary class="cursor-pointer select-none text-xs font-semibold text-slate-600 hover:text-slate-900 flex items-center justify-between list-none">
+              <span>Show Technical Counters &amp; Session Status</span>
+              <span class="material-symbols-outlined text-[18px] text-slate-400">expand_more</span>
+            </summary>
+
+            <div class="mt-3 space-y-3">
+              <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <div>
+                  <span class="text-[11px] font-medium text-slate-500 block">Assigned Judges</span>
+                  <span id="stat-judge-tokens-total" class="text-lg font-bold text-slate-900 tabular-nums">0</span>
+                </div>
+                <div>
+                  <span class="text-[11px] font-medium text-slate-500 block">Active Logins</span>
+                  <span id="stat-judge-tokens-active" class="text-lg font-bold text-emerald-700 tabular-nums">0</span>
+                </div>
+                <div>
+                  <span class="text-[11px] font-medium text-slate-500 block">Updated by Judge</span>
+                  <span id="stat-judgments-submitted" class="text-lg font-bold text-blue-700 tabular-nums">0</span>
+                </div>
+                <div>
+                  <span class="text-[11px] font-medium text-slate-500 block">Published Public</span>
+                  <span id="stat-judgments-published" class="text-lg font-bold text-slate-900 tabular-nums">0</span>
+                </div>
+              </div>
+
+              <div id="admin-cloud-auth-warning" class="hidden p-3 rounded-xl bg-slate-50 border border-slate-200 text-slate-600 flex items-start gap-2 text-xs">
+                <span class="material-symbols-outlined text-slate-500 text-[18px] shrink-0 mt-0.5">info</span>
+                <div>
+                  <strong class="text-slate-800">Signed in with Admin PIN:</strong> Cloud Auth JWT is optional while PIN &amp; public RPC sync are active.
+                </div>
+              </div>
+            </div>
+          </details>
 
         </div>
       </section>
@@ -3164,21 +2816,18 @@
         <div class="flex flex-col w-full space-y-space-lg text-slate-900 mt-6">
           
           <!-- Header -->
-          <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-              <div class="flex items-center gap-2">
-                
-                <h2 class="font-headline-md text-2xl font-bold text-slate-900">Institutional Championship Intelligence</h2>
-              </div>
-              <p class="text-sm text-slate-500 mt-1">Institutional championship points calculation, automated medal tables, and 1-click comprehensive exports.</p>
+              <h2 class="text-xl font-bold text-slate-900 tracking-tight">Analytics &amp; Leaderboard</h2>
+              <p class="text-xs text-slate-500 mt-1">Championship points, category performance, judge statistics, and trophy reports.</p>
             </div>
-            
+
             <div class="flex items-center gap-2 flex-wrap">
-              <a href="kiosk.html" target="_blank" class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all">
+              <a href="kiosk.html" target="_blank" class="px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors">
                 <span class="material-symbols-outlined text-[16px]">tv</span>
                 <span>Auditorium Kiosk</span>
               </a>
-              <button type="button" id="btn-export-trophy-report" class="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all">
+              <button type="button" id="btn-export-trophy-report" class="px-3.5 py-1.5 rounded-lg bg-[#7F011F] hover:bg-[#640118] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer">
                 <span class="material-symbols-outlined text-[16px]">print</span>
                 <span>Print Trophy Standings</span>
               </button>
@@ -3186,65 +2835,54 @@
           </div>
 
           
-          <!-- Interactive 3D Visual Championship Podium Pedestal -->
-          <div class="bg-gradient-to-b from-slate-900 via-neutral-900 to-[#1F0712] p-6 sm:p-8 rounded-3xl border border-slate-800 shadow-2xl relative overflow-hidden">
-            <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-[#C88A3C]/20 via-transparent to-transparent pointer-events-none"></div>
-
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-6 border-b border-white/10 mb-8 relative z-10 gap-3">
+          <!-- Clean Light Championship Podium Card -->
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 space-y-6">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-3">
               <div>
-                <span class="text-[10px] font-mono uppercase tracking-[0.2em] text-amber-400 font-bold block mb-1">
-                  OFFICIAL FESTIVAL TROPHY ARENA
-                </span>
-                <h3 class="font-headline text-xl sm:text-2xl font-extrabold text-white tracking-tight">
-                  Grand Championship Podium Stage
-                </h3>
+                <h3 class="text-base font-bold text-slate-900">Top 3 Overall Standings</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Live championship points calculated from published results.</p>
               </div>
-              <div class="flex items-center gap-2">
-                <span class="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">
-                  Live Recalculating
-                </span>
-              </div>
+              <span class="px-2.5 py-1 rounded-full text-xs font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                Live Updating
+              </span>
             </div>
 
-            <!-- 3 Architectural Illuminated Pedestals -->
-            <div class="grid grid-cols-3 gap-3 sm:gap-6 items-end max-w-2xl mx-auto pt-6 pb-2 relative z-10 text-center">
-              
-              <!-- 2nd Place Silver Pedestal (Left, Medium Height) -->
+            <div class="grid grid-cols-3 gap-3 sm:gap-5 items-end max-w-2xl mx-auto pt-2 text-center">
+              <!-- 2nd Place -->
               <div class="flex flex-col items-center">
-                <div class="w-10 h-10 sm:w-14 sm:h-14 rounded-2xl bg-slate-200 border-2 border-white text-slate-800 flex items-center justify-center font-bold font-mono text-sm sm:text-lg shadow-lg mb-3">
-                  2ND
+                <div class="w-10 h-10 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 flex items-center justify-center font-bold text-sm mb-2">
+                  2nd
                 </div>
-                <strong id="podium-2-college" class="text-white text-xs sm:text-sm font-bold block truncate max-w-full px-1">Silver Contender</strong>
-                <span id="podium-2-pts" class="text-slate-400 font-mono text-xs font-semibold mt-0.5 block">0 Pts</span>
-                <div class="w-full h-28 sm:h-36 bg-gradient-to-t from-slate-800 to-slate-700/80 rounded-t-2xl border-t-2 border-slate-400 shadow-xl mt-3 flex flex-col justify-end pb-3 text-slate-300 font-mono text-xs">
-                  <span class="font-bold text-slate-200">SILVER</span>
+                <strong id="podium-2-college" class="text-slate-900 text-xs sm:text-sm font-bold block truncate max-w-full px-1">Silver Contender</strong>
+                <span id="podium-2-pts" class="text-slate-500 font-mono text-xs font-semibold mt-0.5 block">0 Pts</span>
+                <div class="w-full h-24 sm:h-28 bg-slate-50 rounded-t-xl border border-b-0 border-slate-200 mt-3 flex flex-col justify-end pb-2.5 text-slate-500 font-semibold text-xs">
+                  <span>2nd Place</span>
                 </div>
               </div>
 
-              <!-- 1st Place Gold Pedestal (Center, Tallest, Glowing) -->
+              <!-- 1st Place -->
               <div class="flex flex-col items-center">
-                <div class="w-14 h-14 sm:w-18 sm:h-18 rounded-3xl bg-gradient-to-br from-amber-300 via-amber-400 to-[#C88A3C] border-2 border-white text-[#2D101A] flex items-center justify-center font-extrabold font-mono text-lg sm:text-2xl shadow-2xl mb-3 gold-pedestal-glow">
-                  1ST
+                <div class="w-12 h-12 rounded-xl bg-[#7F011F] text-white flex items-center justify-center font-bold text-base mb-2">
+                  1st
                 </div>
-                <strong id="podium-1-college" class="text-amber-300 text-sm sm:text-base font-extrabold block truncate max-w-full px-1 drop-shadow-sm">Grand Champion</strong>
-                <span id="podium-1-pts" class="text-amber-400/90 font-mono text-xs sm:text-sm font-bold mt-0.5 block">0 Pts</span>
-                <div class="w-full h-36 sm:h-48 bg-gradient-to-t from-[#4A0E1F] via-[#7F011F] to-[#C88A3C]/70 rounded-t-2xl border-t-4 border-amber-300 shadow-2xl mt-3 flex flex-col justify-end pb-4 text-white font-mono text-xs sm:text-sm">
-                  <span class="font-extrabold tracking-wider text-amber-200 uppercase">CHAMPION</span>
+                <strong id="podium-1-college" class="text-[#7F011F] text-sm sm:text-base font-bold block truncate max-w-full px-1">Grand Champion</strong>
+                <span id="podium-1-pts" class="text-slate-700 font-mono text-xs sm:text-sm font-bold mt-0.5 block">0 Pts</span>
+                <div class="w-full h-32 sm:h-36 bg-amber-50/70 rounded-t-xl border border-b-0 border-amber-200 mt-3 flex flex-col justify-end pb-3 text-[#7F011F] font-bold text-xs sm:text-sm">
+                  <span>1st Place</span>
                 </div>
               </div>
 
-              <!-- 3rd Place Bronze Pedestal (Right, Lower Height) -->
+              <!-- 3rd Place -->
               <div class="flex flex-col items-center">
-                <div class="w-10 h-10 sm:w-14 sm:h-14 rounded-2xl bg-amber-900/80 border-2 border-amber-600/60 text-amber-200 flex items-center justify-center font-bold font-mono text-sm sm:text-lg shadow-lg mb-3">
-                  3RD
+                <div class="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 flex items-center justify-center font-bold text-sm mb-2">
+                  3rd
                 </div>
-                <strong id="podium-3-college" class="text-white text-xs sm:text-sm font-bold block truncate max-w-full px-1">Bronze Contender</strong>
-                <span id="podium-3-pts" class="text-slate-400 font-mono text-xs font-semibold mt-0.5 block">0 Pts</span>
-                <div class="w-full h-20 sm:h-28 bg-gradient-to-t from-neutral-900 to-[#3F1B0B] rounded-t-2xl border-t-2 border-amber-700 shadow-xl mt-3 flex flex-col justify-end pb-3 text-amber-400/80 font-mono text-xs">
-                  <span class="font-bold text-amber-500">BRONZE</span>
+                <strong id="podium-3-college" class="text-slate-900 text-xs sm:text-sm font-bold block truncate max-w-full px-1">Bronze Contender</strong>
+                <span id="podium-3-pts" class="text-slate-500 font-mono text-xs font-semibold mt-0.5 block">0 Pts</span>
+                <div class="w-full h-20 sm:h-24 bg-slate-50 rounded-t-xl border border-b-0 border-slate-200 mt-3 flex flex-col justify-end pb-2.5 text-slate-500 font-semibold text-xs">
+                  <span>3rd Place</span>
                 </div>
               </div>
-
             </div>
           </div>
 
@@ -3497,21 +3135,32 @@
       <!-- ================= TAB 7: EMERGENCY & SETTINGS ================= -->
       <section id="tab-settings" class="tab-pane hidden">
         <div class="flex flex-col w-full space-y-space-lg text-slate-900 mt-6">
-          <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
-            <h2 class="font-headline-md text-2xl font-bold text-slate-900">System Switches &amp; Global Configuration</h2>
-            <p class="text-sm text-slate-500 mt-0.5">Master kill-switches, connectivity diagnostic, and emergency maintenance controls</p>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200">
+            <h2 class="text-xl font-bold text-slate-900 tracking-tight">Settings</h2>
+            <p class="text-xs text-slate-500 mt-1">Console preferences, festival schedule window, categories, and system controls.</p>
           </div>
 
-          <div class="p-6 bg-white border border-slate-200 rounded-xl shadow-sm">
-            <h3 class="font-headline-sm text-lg font-bold text-slate-900 mb-2">Live Cloud Architecture</h3>
-            <p class="text-sm text-slate-600 mb-4">
-              The command center communicates with Supabase with automated fallback to persistent offline cache.
-            </p>
-            <div class="flex items-center gap-3 p-4 bg-slate-50 rounded-xl border border-slate-200">
-              <div class="w-3 h-3 rounded-full bg-emerald-500 animate-pulse"></div>
+          <div class="p-5 bg-white border border-slate-200 rounded-2xl space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div>
-                <strong class="text-sm text-slate-900 block">Supabase Row-Level Security Enforced</strong>
-                <span class="text-xs text-slate-500">Public visitors can only view published events; authenticated admins hold complete operational control.</span>
+                <h3 class="text-sm font-bold text-slate-900">Console Preferences</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Operator role view and console tactile audio feedback.</p>
+              </div>
+              <div class="flex flex-wrap items-center gap-3">
+                <label class="flex items-center gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5">
+                  <span class="text-xs font-medium text-slate-500">View Role</span>
+                  <select id="admin-role-selector" class="bg-transparent text-xs font-semibold text-slate-900 border-0 focus:outline-none cursor-pointer">
+                    <option value="superadmin">Executive Admin</option>
+                    <option value="jury">Adjudicator</option>
+                    <option value="marshal">Accreditation</option>
+                    <option value="stageops">Stage Director</option>
+                  </select>
+                </label>
+                <span id="admin-role-badge" class="inline-flex px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#7F011F]/10 text-[#7F011F] border border-[#7F011F]/20">Executive Admin</span>
+                <button type="button" id="btn-global-audio-toggle" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold cursor-pointer" title="Toggle Console Sound Effects">
+                  <span id="icon-global-audio" class="material-symbols-outlined text-[16px]">volume_up</span>
+                  <span>Sound Effects</span>
+                </button>
               </div>
             </div>
           </div>

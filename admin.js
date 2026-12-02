@@ -486,10 +486,10 @@ function switchTab(tabId) {
     btn.classList.toggle('active', isTarget);
     if (isTarget) {
       btn.setAttribute('aria-current', 'page');
-      btn.className = 'nav-item flex items-center gap-2.5 px-3 py-2 transition-all duration-150 group bg-gradient-to-r from-[#8E1635] to-[#6B0621] text-[#FFFDF9] font-semibold rounded-xl border border-[#D4AF37]/40 shadow-[0_6px_16px_rgba(0,0,0,0.3)] w-full text-left active';
+      btn.className = 'nav-item flex items-center gap-2.5 px-3 py-2 rounded-lg bg-[#7F011F] text-white font-semibold transition-colors w-full text-left active';
     } else {
       btn.removeAttribute('aria-current');
-      btn.className = 'nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-xl text-[#EAD8DC]/75 hover:bg-white/[0.08] hover:text-[#FFFDF9] border border-transparent transition-all duration-150 group w-full text-left';
+      btn.className = 'nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium transition-colors w-full text-left';
     }
   });
 
@@ -2822,7 +2822,7 @@ function updateRoleBadge(role) {
 
   const current = roleStyles[role] || roleStyles.superadmin;
   badge.textContent = current.text;
-  badge.className = `hidden 2xl:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide ${current.class}`;
+  badge.className = `inline-flex px-2.5 py-1 rounded-full text-[11px] font-semibold ${current.class}`;
 }
 
 async function logAudit(action, details) {
@@ -8472,26 +8472,26 @@ function updateAdminLiveDateBadges() {
   const days = getConfiguredFestDates();
   const status = evaluateFestLiveStatus(days);
 
-  // 1. Overview Top Banner Live Badge (Dark Oxblood Hero Compatible)
+  // 1. Overview Live Status Badge (Clean White Header Compatible)
   const overviewBadge = document.getElementById('admin-overview-live-badge');
   const overviewDot = document.getElementById('admin-overview-live-dot');
   const overviewText = document.getElementById('admin-overview-live-text');
   if (overviewBadge && overviewDot && overviewText) {
     if (!status.configured) {
-      overviewBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-[#FFFDF9] border border-white/20 font-label-sm text-[11px] font-medium backdrop-blur-xs';
-      overviewDot.className = 'w-2 h-2 rounded-full bg-[#E5B869]';
+      overviewBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-xs font-medium';
+      overviewDot.className = 'w-2 h-2 rounded-full bg-amber-500';
       overviewText.textContent = 'Schedule Dates Not Set';
     } else if (status.isLive) {
-      overviewBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-400/20 text-emerald-100 border border-emerald-300/35 font-label-sm text-[11px] font-bold backdrop-blur-xs';
-      overviewDot.className = 'w-2 h-2 rounded-full bg-emerald-300 animate-pulse';
+      overviewBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold';
+      overviewDot.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
       overviewText.textContent = `LIVE • Day ${status.activeDay.day_number} of ${status.totalDays} (${status.activeDay.shortDate})`;
     } else if (status.state === 'upcoming' || status.state === 'between') {
-      overviewBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#E5B869]/20 text-[#FCEBC4] border border-[#E5B869]/40 font-label-sm text-[11px] font-semibold backdrop-blur-xs';
-      overviewDot.className = 'w-2 h-2 rounded-full bg-[#E5B869]';
+      overviewBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 text-xs font-medium';
+      overviewDot.className = 'w-2 h-2 rounded-full bg-amber-500';
       overviewText.textContent = `${status.countdownText} (${status.nextDay.shortDate})`;
     } else {
-      overviewBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-white/10 text-[#EAD8DC] border border-white/20 font-label-sm text-[11px] font-medium backdrop-blur-xs';
-      overviewDot.className = 'w-2 h-2 rounded-full bg-[#EAD8DC]/70';
+      overviewBadge.className = 'inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200 text-xs font-medium';
+      overviewDot.className = 'w-2 h-2 rounded-full bg-slate-400';
       overviewText.textContent = `Concluded (${status.dateRangeText})`;
     }
   }
