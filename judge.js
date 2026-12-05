@@ -30,6 +30,7 @@ let workspaceCompetitors = [];
 let workspaceEvaluations = [];
 let selectedSubjectKey = '';
 let pendingSubmitClientSubId = '';
+let advanceAfterSubmit = false;
 let lastFailedSaveArgs = null;
 let rulesState = [];
 let remarksState = [];
@@ -1445,6 +1446,16 @@ function renderScorecardForm() {
 
   document.getElementById('btn-judge-save-draft')?.toggleAttribute('disabled', isLocked);
   document.getElementById('btn-judge-submit-eval')?.toggleAttribute('disabled', isLocked);
+  document.getElementById('btn-judge-submit-next')?.toggleAttribute('disabled', isLocked);
+  const quickTotalEl = document.getElementById('judge-sc-quick-total');
+  if (quickTotalEl) {
+    quickTotalEl.disabled = isLocked || !isScored;
+    const sumSaved = savedMarksList.reduce((s, m) => s + (Number(m?.marks_awarded) || 0), 0);
+    quickTotalEl.value = savedMarksList.length > 0 && isScored ? String(Math.round(sumSaved * 100) / 100) : '';
+  }
+  document.querySelectorAll('.btn-judge-sc-preset').forEach((btn) => {
+    btn.disabled = isLocked || !isScored;
+  });
 
   if (recoveryDraft) {
     setScorecardSaveState('Recovered local draft (unsynced)', 'draft');
@@ -1485,6 +1496,7 @@ function recomputeScorecardSummary() {
   const val = validateCriteriaMarks(marks, criteria, { allowDecimals, penaltyMarks: penalty });
   const errBox = document.getElementById('judge-sc-validation-errors');
   const submitBtn = document.getElementById('btn-judge-submit-eval');
+  const submitNextBtn = document.getElementById('btn-judge-submit-next');
   const draftBtn = document.getElementById('btn-judge-save-draft');
 
   if (entryStatus === 'scored' && !val.valid) {
@@ -1493,6 +1505,7 @@ function recomputeScorecardSummary() {
       errBox.classList.remove('hidden');
     }
     submitBtn?.setAttribute('disabled', 'true');
+    submitNextBtn?.setAttribute('disabled', 'true');
     draftBtn?.setAttribute('disabled', 'true');
   } else {
     errBox?.classList.add('hidden');
@@ -1501,17 +1514,29 @@ function recomputeScorecardSummary() {
     const isLocked = programmeLocked || ['SUBMITTED', 'APPROVED', 'PUBLISHED'].includes(existingEval?.workflow_status);
     if (!isLocked) {
       submitBtn?.removeAttribute('disabled');
+      submitNextBtn?.removeAttribute('disabled');
       draftBtn?.removeAttribute('disabled');
     }
   }
 
   const maxEl = document.getElementById('judge-sc-max-total');
+  const quickMaxEl = document.getElementById('judge-sc-quick-total-max');
+  const quickTotalInput = document.getElementById('judge-sc-quick-total');
   const rawEl = document.getElementById('judge-sc-awarded-total');
   const remEl = document.getElementById('judge-sc-remaining-marks');
   const netEl = document.getElementById('judge-sc-net-final');
   const gradeEl = document.getElementById('judge-sc-grade-pill');
 
   if (maxEl) maxEl.textContent = String(val.maxPossible || 100);
+  if (quickMaxEl) quickMaxEl.textContent = `/ ${val.maxPossible || 100}`;
+  if (quickTotalInput) {
+    quickTotalInput.max = String(val.maxPossible || 100);
+    quickTotalInput.step = allowDecimals ? '0.5' : '1';
+    if (document.activeElement !== quickTotalInput) {
+      const hasTypedAny = marks.some((m) => !m._isBlank);
+      quickTotalInput.value = entryStatus === 'scored' && hasTypedAny ? String(val.rawTotal) : '';
+    }
+  }
   if (rawEl) rawEl.textContent = entryStatus === 'absent' ? 'AB' : entryStatus === 'dq' ? 'DQ' : String(val.rawTotal);
   if (remEl) remEl.textContent = entryStatus === 'scored' ? `${val.remainingMarks} pts left` : '—';
   if (netEl) netEl.textContent = entryStatus === 'absent' ? 'AB' : entryStatus === 'dq' ? 'DQ' : `${val.finalTotal} / ${val.maxPossible || 100}`;
@@ -1603,7 +1628,69 @@ async function persistScorecardEvaluation(action, clientSubId = '') {
     const isLocked = ['SUBMITTED', 'APPROVED', 'PUBLISHED'].includes(postEval?.workflow_status);
     if (draftBtn) draftBtn.disabled = isLocked;
     if (submitBtn) submitBtn.disabled = isLocked;
+    const submitNextBtn = document.getElementById('btn-judge-submit-next');
+    if (submitNextBtn) submitNextBtn.disabled = isLocked;
   }
+
+  if (action === 'submit' && advanceAfterSubmit) {
+    advanceAfterSubmit = false;
+    const evalByKey = new Map((workspaceEvaluations || []).map((e) => [e.subject_key, e]));
+    const nextPending = (workspaceCompetitors || []).find((c) => {
+      if (c.subject_key === subject.subject_key) return false;
+      const ev = evalByKey.get(c.subject_key);
+      return !ev || !['SUBMITTED', 'APPROVED', 'PUBLISHED'].includes(ev.workflow_status);
+    });
+    if (nextPending) {
+      selectScorecardSubject(nextPending.subject_key);
+    } else {
+      showToast('All listed participants in this programme have been submitted!', 'success');
+    }
+  }
+}
+
+function distributeTotalAcrossCriteria(rawTotalVal) {
+  const inputs = Array.from(document.querySelectorAll('#judge-sc-criteria-tbody .input-sc-criterion'));
+  if (inputs.length === 0) return;
+  const maxes = inputs.map((inp) => Math.max(0, Number(inp.getAttribute('data-crit-max') || 100)));
+  const maxSum = maxes.reduce((a, b) => a + b, 0) || 100;
+  const allowDec = workspaceConfig?.allow_decimals !== false;
+  const step = allowDec ? 0.5 : 1;
+  const parsed = parseFloat(rawTotalVal);
+  if (!Number.isFinite(parsed)) return;
+  const clampedTotal = Math.max(0, Math.min(maxSum, Math.round(parsed / step) * step));
+
+  let remaining = clampedTotal;
+  const vals = maxes.map((m, idx) => {
+    if (idx === maxes.length - 1) {
+      return Math.max(0, Math.min(m, Math.round(remaining / step) * step));
+    }
+    const share = Math.round(((clampedTotal * m) / maxSum) / step) * step;
+    const bounded = Math.max(0, Math.min(m, share));
+    remaining -= bounded;
+    return bounded;
+  });
+
+  // Re-balance any tiny remainder onto rows with headroom
+  let diff = Math.round((clampedTotal - vals.reduce((a, b) => a + b, 0)) / step) * step;
+  for (let i = 0; i < vals.length && Math.abs(diff) >= step / 2; i++) {
+    const roomUp = maxes[i] - vals[i];
+    const roomDown = vals[i];
+    if (diff > 0 && roomUp > 0) {
+      const add = Math.min(diff, roomUp);
+      vals[i] = Math.round((vals[i] + add) * 100) / 100;
+      diff = Math.round((diff - add) * 100) / 100;
+    } else if (diff < 0 && roomDown > 0) {
+      const sub = Math.min(Math.abs(diff), roomDown);
+      vals[i] = Math.round((vals[i] - sub) * 100) / 100;
+      diff = Math.round((diff + sub) * 100) / 100;
+    }
+  }
+
+  inputs.forEach((inp, idx) => {
+    inp.value = String(vals[idx]);
+  });
+  recomputeScorecardSummary();
+  saveScorecardRecoveryDraft();
 }
 
 function bindScorecardEvents() {
@@ -1649,8 +1736,27 @@ function bindScorecardEvents() {
     });
     const penEl = document.getElementById('judge-sc-penalty');
     if (penEl) penEl.disabled = !isScored;
+    const qtEl = document.getElementById('judge-sc-quick-total');
+    if (qtEl) qtEl.disabled = !isScored;
+    document.querySelectorAll('.btn-judge-sc-preset').forEach((btn) => { btn.disabled = !isScored; });
     recomputeScorecardSummary();
     saveScorecardRecoveryDraft();
+  });
+
+  document.getElementById('judge-sc-quick-total')?.addEventListener('input', (e) => {
+    if (String(e.target.value || '').trim() === '') return;
+    distributeTotalAcrossCriteria(e.target.value);
+  });
+
+  document.querySelectorAll('.btn-judge-sc-preset').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const score = Number(btn.getAttribute('data-score') || 85);
+      const maxTot = Number(document.getElementById('judge-sc-max-total')?.textContent || 100) || 100;
+      const target = Math.min(maxTot, score);
+      const qtEl = document.getElementById('judge-sc-quick-total');
+      if (qtEl) qtEl.value = String(target);
+      distributeTotalAcrossCriteria(target);
+    });
   });
 
   ['judge-sc-penalty', 'judge-sc-penalty-reason', 'judge-sc-remarks'].forEach((id) => {
@@ -1670,15 +1776,20 @@ function bindScorecardEvents() {
     }
   });
 
-  document.getElementById('btn-judge-submit-eval')?.addEventListener('click', () => {
+  const openSubmitConfirmModal = (advanceNext = false) => {
+    advanceAfterSubmit = Boolean(advanceNext);
     const val = recomputeScorecardSummary();
     const entryStatus = document.getElementById('judge-sc-entry-status')?.value || 'scored';
     if (entryStatus === 'scored' && !val.valid) {
+      advanceAfterSubmit = false;
       showToast(val.errors[0], 'error');
       return;
     }
     const subject = getActiveSubjectObject();
-    if (!subject) return;
+    if (!subject) {
+      advanceAfterSubmit = false;
+      return;
+    }
     pendingSubmitClientSubId = generateUuid();
     const summaryEl = document.getElementById('confirm-submit-summary');
     if (summaryEl) {
@@ -1703,7 +1814,10 @@ function bindScorecardEvents() {
       modal.classList.remove('hidden');
       modal.classList.add('flex');
     }
-  });
+  };
+
+  document.getElementById('btn-judge-submit-next')?.addEventListener('click', () => openSubmitConfirmModal(true));
+  document.getElementById('btn-judge-submit-eval')?.addEventListener('click', () => openSubmitConfirmModal(false));
 
   const closeConfirm = () => {
     const modal = document.getElementById('modal-confirm-judge-submit');
@@ -1712,8 +1826,8 @@ function bindScorecardEvents() {
       modal.classList.remove('flex');
     }
   };
-  document.getElementById('btn-close-confirm-submit')?.addEventListener('click', closeConfirm);
-  document.getElementById('btn-cancel-confirm-submit')?.addEventListener('click', closeConfirm);
+  document.getElementById('btn-close-confirm-submit')?.addEventListener('click', () => { advanceAfterSubmit = false; closeConfirm(); });
+  document.getElementById('btn-cancel-confirm-submit')?.addEventListener('click', () => { advanceAfterSubmit = false; closeConfirm(); });
   document.getElementById('btn-confirm-final-submit')?.addEventListener('click', async () => {
     closeConfirm();
     await persistScorecardEvaluation('submit', pendingSubmitClientSubId);

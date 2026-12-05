@@ -225,6 +225,14 @@ function sanitizeJudgmentRemarks(items) {
         max_total,
         criteria_scores: cleanCriteria,
         remarks,
+        ...(item?.subject_key ? { subject_key: sanitizePlainText(item.subject_key, 120) } : {}),
+        ...(item?.subject_type ? { subject_type: item.subject_type === 'team' ? 'team' : 'individual' } : {}),
+        ...(item?.workflow_status ? { workflow_status: sanitizePlainText(item.workflow_status, 24) } : {}),
+        ...(item?.reopen_reason ? { reopen_reason: sanitizePlainText(item.reopen_reason, 400) } : {}),
+        ...(Number.isFinite(Number(item?.version)) ? { version: Number(item.version) } : {}),
+        ...(item?.client_submission_id ? { client_submission_id: sanitizePlainText(item.client_submission_id, 100) } : {}),
+        ...(Array.isArray(item?.marks) ? { marks: item.marks } : {}),
+        ...(item?.updated_at ? { updated_at: sanitizePlainText(item.updated_at, 64) } : {}),
       };
     })
     .filter(Boolean);
@@ -4229,10 +4237,7 @@ export const db = {
       updated_at: new Date().toISOString(),
     };
 
-    if (!this.isOfflineTestMode() && this.isLive()) {
-      if (!(await this._ensureNormalizedSchemaReady(true))) {
-        throw this._buildMigrationError('Execute migrations/20261202_premium_scoring_system.sql in Supabase first.');
-      }
+    if (!this.isOfflineTestMode() && this.isLive() && (await this._ensureNormalizedSchemaReady(true))) {
       const client = await getSupabaseClient(3500);
       const { data, error } = client
         ? await client.from('programme_scoring_config').upsert([payload], { onConflict: 'event_id' }).select().single()
@@ -4301,7 +4306,7 @@ export const db = {
     });
     if (clean.length === 0) throw new Error('At least one scoring criterion is required.');
 
-    if (!this.isOfflineTestMode() && this.isLive()) {
+    if (!this.isOfflineTestMode() && this.isLive() && (await this._ensureNormalizedSchemaReady())) {
       const client = await getSupabaseClient(3500);
       if (!client) throw new Error('Supabase client unavailable.');
       const { error: delErr } = await client.from('scoring_criteria').delete().eq('event_id', eventId);
@@ -4548,36 +4553,141 @@ export const db = {
     }
 
     if (!this.isOfflineTestMode() && this.isLive()) {
-      const client = await getSupabaseClient(3500);
-      const rpcParams = {
-        p_token: cleanToken,
-        p_event_id: evalPayload.event_id,
-        p_subject_key: String(evalPayload.subject_key),
-        p_subject_type: evalPayload.subject_type === 'team' ? 'team' : 'individual',
-        p_participant_name: sanitizePlainText(evalPayload.participant_name, 200),
-        p_team_or_institution: sanitizePlainText(evalPayload.team_or_institution || '', 200),
-        p_chest_number: sanitizePlainText(evalPayload.chest_number || '', 60),
-        p_entry_status: ['scored', 'absent', 'dq'].includes(evalPayload.entry_status) ? evalPayload.entry_status : 'scored',
-        p_marks: marksInput,
-        p_penalty_marks: Number(evalPayload.penalty_marks || 0),
-        p_penalty_reason: sanitizePlainText(evalPayload.penalty_reason || '', 300),
-        p_remarks: sanitizePlainText(evalPayload.remarks || '', 1500),
-        p_action: action,
-        p_expected_version: evalPayload.expected_version ?? null,
-        p_client_submission_id: sanitizePlainText(evalPayload.client_submission_id || '', 100),
-        p_registration_id: isUuid(evalPayload.registration_id) ? evalPayload.registration_id : null,
-        p_team_student_id: isUuid(evalPayload.team_student_id) ? evalPayload.team_student_id : null,
-        p_team_group_id: isUuid(evalPayload.team_group_id) ? evalPayload.team_group_id : null,
-      };
-      const { data, error } = client
-        ? await client.rpc('rpc_judge_upsert_evaluation', rpcParams)
-        : await restRpc('rpc_judge_upsert_evaluation', rpcParams);
+      if (await this._ensureNormalizedSchemaReady()) {
+        const client = await getSupabaseClient(3500);
+        const rpcParams = {
+          p_token: cleanToken,
+          p_event_id: evalPayload.event_id,
+          p_subject_key: String(evalPayload.subject_key),
+          p_subject_type: evalPayload.subject_type === 'team' ? 'team' : 'individual',
+          p_participant_name: sanitizePlainText(evalPayload.participant_name, 200),
+          p_team_or_institution: sanitizePlainText(evalPayload.team_or_institution || '', 200),
+          p_chest_number: sanitizePlainText(evalPayload.chest_number || '', 60),
+          p_entry_status: ['scored', 'absent', 'dq'].includes(evalPayload.entry_status) ? evalPayload.entry_status : 'scored',
+          p_marks: marksInput,
+          p_penalty_marks: Number(evalPayload.penalty_marks || 0),
+          p_penalty_reason: sanitizePlainText(evalPayload.penalty_reason || '', 300),
+          p_remarks: sanitizePlainText(evalPayload.remarks || '', 1500),
+          p_action: action,
+          p_expected_version: evalPayload.expected_version ?? null,
+          p_client_submission_id: sanitizePlainText(evalPayload.client_submission_id || '', 100),
+          p_registration_id: isUuid(evalPayload.registration_id) ? evalPayload.registration_id : null,
+          p_team_student_id: isUuid(evalPayload.team_student_id) ? evalPayload.team_student_id : null,
+          p_team_group_id: isUuid(evalPayload.team_group_id) ? evalPayload.team_group_id : null,
+        };
+        const { data, error } = client
+          ? await client.rpc('rpc_judge_upsert_evaluation', rpcParams)
+          : await restRpc('rpc_judge_upsert_evaluation', rpcParams);
 
-      if (error) {
-        if (isMissingRelationOrFnError(error)) throw this._buildMigrationError(error.message);
-        throw new Error(error.message || 'Database rejected evaluation save.');
+        if (error) {
+          if (isMissingRelationOrFnError(error)) throw this._buildMigrationError(error.message);
+          throw new Error(error.message || 'Database rejected evaluation save.');
+        }
+        return data;
       }
-      return data;
+
+      // Live legacy cloud bridge: persist scorecard directly into judgment_entries (works without 20261202 migration)
+      const verified = await this.verifyJudgeToken(cleanToken, { touchActivity: false });
+      const tok = verified?.tokenRecord;
+      if (!tok || tok.fest_id !== evalPayload.event_id) {
+        throw new Error('Unauthorized scope: wrong programme.');
+      }
+      const aps = await this.getResultApprovals();
+      const ap = aps.find((a) => a.event_id === evalPayload.event_id);
+      if (ap && (ap.is_locked || ['APPROVED', 'PUBLISHED'].includes(ap.status))) {
+        throw new Error('Results for this programme are approved/locked and cannot be edited.');
+      }
+
+      const cleanEntryStatus = ['scored', 'absent', 'dq'].includes(evalPayload?.entry_status) ? evalPayload.entry_status : 'scored';
+      const cfg = (await this.getProgrammeScoringConfig(evalPayload.event_id)) || { allow_decimals: true, max_total_marks: 100 };
+      let criteria = await this.getScoringCriteria(evalPayload.event_id);
+      if (!criteria || criteria.length === 0) {
+        criteria = marksInput.map((m, idx) => ({
+          id: m.criterion_id || `crit_${idx + 1}`,
+          title: m.criterion_title || `Criterion ${idx + 1}`,
+          max_marks: Number(m.max_marks || 100),
+          display_order: m.criterion_order || idx + 1,
+        }));
+      }
+      const valRes = validateCriteriaMarks(marksInput, criteria, {
+        allowDecimals: cfg.allow_decimals !== false,
+        penaltyMarks: Number(evalPayload.penalty_marks || 0),
+      });
+      if (cleanEntryStatus === 'scored' && valRes.errors.length > 0) {
+        throw new Error(valRes.errors[0]);
+      }
+
+      const entries = await this.getJudgmentEntries(evalPayload.event_id);
+      const existingEntry = entries.find((e) => e.judge_token_id === tok.id) || null;
+      const prevRows = Array.isArray(existingEntry?.scores_or_remarks) ? existingEntry.scores_or_remarks : [];
+      const rowMatch = (r) => (r?.subject_key && r.subject_key === evalPayload.subject_key) ||
+        (String(r?.contestant_name || '').trim().toLowerCase() === String(evalPayload.participant_name || '').trim().toLowerCase());
+      const prevRow = prevRows.find(rowMatch) || null;
+
+      if (prevRow) {
+        if (evalPayload.client_submission_id && prevRow.client_submission_id === evalPayload.client_submission_id && prevRow.workflow_status === 'SUBMITTED') {
+          return this._expandSingleJudgmentRow(existingEntry, prevRow, tok);
+        }
+        if (['SUBMITTED', 'APPROVED', 'PUBLISHED'].includes(prevRow.workflow_status)) {
+          throw new Error('Evaluation already submitted and locked. Ask an administrator to reopen it for corrections.');
+        }
+      }
+
+      const nowIso = new Date().toISOString();
+      const nextStatus = action === 'submit' ? 'SUBMITTED' : 'DRAFT';
+      const critMap = {};
+      const normMarks = marksInput.map((m, idx) => {
+        const cid = m.criterion_id || `crit_${idx + 1}`;
+        const awarded = cleanEntryStatus === 'scored' ? Number(m.marks_awarded || 0) : 0;
+        critMap[cid] = awarded;
+        return {
+          criterion_id: cid,
+          criterion_title: m.criterion_title || `Criterion ${idx + 1}`,
+          criterion_order: m.criterion_order || idx + 1,
+          max_marks: Number(m.max_marks || 100),
+          marks_awarded: awarded,
+        };
+      });
+
+      const updatedRow = {
+        id: prevRow?.id || sanitizePlainText(evalPayload.subject_key, 80),
+        subject_key: evalPayload.subject_key,
+        subject_type: evalPayload.subject_type === 'team' ? 'team' : 'individual',
+        contestant_name: sanitizePlainText(evalPayload.participant_name, 200),
+        institution: sanitizePlainText(evalPayload.team_or_institution || '', 200),
+        chest_number: sanitizePlainText(evalPayload.chest_number || '', 60),
+        status: cleanEntryStatus,
+        penalty_points: cleanEntryStatus === 'scored' ? valRes.penaltyMarks : 0,
+        penalty_reason: sanitizePlainText(evalPayload.penalty_reason || '', 240),
+        score: cleanEntryStatus === 'scored' ? valRes.finalTotal : null,
+        max_total: valRes.maxPossible || cfg.max_total_marks || 100,
+        criteria_scores: critMap,
+        marks: normMarks,
+        remarks: sanitizePlainText(evalPayload.remarks || '', 1500),
+        workflow_status: nextStatus,
+        version: (prevRow?.version || 0) + 1,
+        client_submission_id: sanitizePlainText(evalPayload.client_submission_id || '', 100),
+        updated_at: nowIso,
+      };
+
+      const nextRows = prevRows.filter((r) => !rowMatch(r));
+      nextRows.push(updatedRow);
+
+      const fallbackRules = (Array.isArray(existingEntry?.rules) && existingEntry.rules.length > 0)
+        ? existingEntry.rules
+        : normMarks.map((m, idx) => ({
+            id: m.criterion_id || `rule_${idx + 1}`,
+            title: m.criterion_title || `Criterion ${idx + 1}`,
+            description: '',
+            max_points: m.max_marks,
+          }));
+
+      const savedEntry = await this.saveJudgeJudgment(cleanToken, evalPayload.event_id, {
+        rules: fallbackRules,
+        rules_summary: existingEntry?.rules_summary || 'Official competition scorecard criteria',
+        scores_or_remarks: nextRows,
+      });
+      return this._expandSingleJudgmentRow(savedEntry, updatedRow, tok);
     }
 
     // Offline / local unit engine (serialized queue prevents parallel read-modify-write races)
@@ -4705,21 +4815,89 @@ export const db = {
     return nextQ;
   },
 
+  _expandSingleJudgmentRow(entry, row, tok = null) {
+    if (!entry || !row) return null;
+    const name = String(row.contestant_name || '').trim();
+    if (!name || name === 'General Jury Note') return null;
+    const judgeInfo = tok || entry.judge_tokens || {};
+    const status = ['scored', 'absent', 'dq'].includes(row.status) ? row.status : 'scored';
+    const pen = Math.max(0, Number(row.penalty_points || 0) || 0);
+    const maxTotal = Number(row.max_total || 100) || 100;
+    const finalTotal = status === 'scored' ? Number(row.score ?? 0) : 0;
+    const rawTotal = status === 'scored' ? Math.round((finalTotal + pen) * 100) / 100 : 0;
+    const wfStatus = entry.is_published === true
+      ? 'PUBLISHED'
+      : (row.workflow_status || (entry.status === 'PUBLISHED' ? 'PUBLISHED' : 'SUBMITTED'));
+    const subjKey = row.subject_key || `${row.subject_type === 'team' ? 'team' : 'individual'}::${name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
+    const entryRules = Array.isArray(entry.rules) ? entry.rules : [];
+    const marksArr = Array.isArray(row.marks) && row.marks.length > 0
+      ? row.marks
+      : entryRules.filter((r) => Number(r?.max_points) > 0).map((r, idx) => ({
+          criterion_id: r.id || `rule_${idx + 1}`,
+          criterion_title: r.title || `Criterion ${idx + 1}`,
+          criterion_order: idx + 1,
+          max_marks: Number(r.max_points || 100),
+          marks_awarded: Number(row.criteria_scores?.[r.id] ?? 0),
+        }));
+    return {
+      id: `legacy::${entry.id}::${subjKey}`,
+      event_id: entry.fest_id,
+      judge_token_id: entry.judge_token_id,
+      judge_name: judgeInfo.judge_name || 'Assigned Judge',
+      subject_type: row.subject_type === 'team' ? 'team' : 'individual',
+      subject_key: subjKey,
+      participant_name: name,
+      team_or_institution: row.institution || '',
+      chest_number: row.chest_number || '',
+      entry_status: status,
+      workflow_status: wfStatus,
+      raw_total_marks: rawTotal,
+      penalty_marks: pen,
+      final_total_marks: finalTotal,
+      max_possible_marks: maxTotal,
+      remarks: row.remarks || '',
+      penalty_reason: row.penalty_reason || '',
+      reopen_reason: row.reopen_reason || '',
+      version: Number(row.version || 1),
+      marks: marksArr,
+      updated_at: row.updated_at || entry.updated_at || new Date().toISOString(),
+      _legacyEntryId: entry.id,
+    };
+  },
+
   async getAllEvaluations({ eventId = null } = {}) {
-    if (!this.isOfflineTestMode() && this.isLive() && (await this._ensureNormalizedSchemaReady())) {
-      try {
-        const client = await getSupabaseClient(3000);
-        const { data, error } = client
-          ? await (eventId
-              ? client.from('evaluations').select('*, marks:evaluation_marks(*)').eq('event_id', eventId).order('updated_at', { ascending: false })
-              : client.from('evaluations').select('*, marks:evaluation_marks(*)').order('updated_at', { ascending: false }))
-          : await restSelect('evaluations', `select=*,marks:evaluation_marks(*)&order=updated_at.desc${eventId ? `&event_id=eq.${encodeURIComponent(eventId)}` : ''}`);
-        if (!error && Array.isArray(data)) {
-          if (!eventId) try { localStorage.setItem(STORAGE_KEYS.EVALUATIONS, JSON.stringify(data)); } catch (_) {}
-          return data;
+    if (!this.isOfflineTestMode() && this.isLive()) {
+      if (await this._ensureNormalizedSchemaReady()) {
+        try {
+          const client = await getSupabaseClient(3000);
+          const { data, error } = client
+            ? await (eventId
+                ? client.from('evaluations').select('*, marks:evaluation_marks(*)').eq('event_id', eventId).order('updated_at', { ascending: false })
+                : client.from('evaluations').select('*, marks:evaluation_marks(*)').order('updated_at', { ascending: false }))
+            : await restSelect('evaluations', `select=*,marks:evaluation_marks(*)&order=updated_at.desc${eventId ? `&event_id=eq.${encodeURIComponent(eventId)}` : ''}`);
+          if (!error && Array.isArray(data)) {
+            if (!eventId) try { localStorage.setItem(STORAGE_KEYS.EVALUATIONS, JSON.stringify(data)); } catch (_) {}
+            return data;
+          }
+        } catch (err) {
+          console.warn('[getAllEvaluations]', err?.message || err);
         }
-      } catch (err) {
-        console.warn('[getAllEvaluations]', err?.message || err);
+      } else {
+        const [entries, tokens] = await Promise.all([
+          this.getJudgmentEntries(eventId || null),
+          this.getJudgeTokens(),
+        ]);
+        const tokMap = new Map((tokens || []).map((t) => [t.id, t]));
+        const expanded = [];
+        (entries || []).forEach((entry) => {
+          const tok = entry.judge_tokens || tokMap.get(entry.judge_token_id);
+          const rows = Array.isArray(entry.scores_or_remarks) ? entry.scores_or_remarks : [];
+          rows.forEach((r) => {
+            const evObj = this._expandSingleJudgmentRow(entry, r, tok);
+            if (evObj) expanded.push(evObj);
+          });
+        });
+        return expanded;
       }
     }
     const list = safeParseJson(typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.EVALUATIONS) : null, []) || [];
@@ -4740,18 +4918,39 @@ export const db = {
   },
 
   async getResultApprovals() {
-    if (!this.isOfflineTestMode() && this.isLive() && (await this._ensureNormalizedSchemaReady())) {
-      try {
-        const client = await getSupabaseClient(3000);
-        const { data, error } = client
-          ? await client.from('result_approvals').select('*').order('updated_at', { ascending: false })
-          : await restSelect('result_approvals', 'select=*&order=updated_at.desc');
-        if (!error && Array.isArray(data)) {
-          try { localStorage.setItem(STORAGE_KEYS.RESULT_APPROVALS, JSON.stringify(data)); } catch (_) {}
-          return data;
+    if (!this.isOfflineTestMode() && this.isLive()) {
+      if (await this._ensureNormalizedSchemaReady()) {
+        try {
+          const client = await getSupabaseClient(3000);
+          const { data, error } = client
+            ? await client.from('result_approvals').select('*').order('updated_at', { ascending: false })
+            : await restSelect('result_approvals', 'select=*&order=updated_at.desc');
+          if (!error && Array.isArray(data)) {
+            try { localStorage.setItem(STORAGE_KEYS.RESULT_APPROVALS, JSON.stringify(data)); } catch (_) {}
+            return data;
+          }
+        } catch (err) {
+          console.warn('[getResultApprovals]', err?.message || err);
         }
-      } catch (err) {
-        console.warn('[getResultApprovals]', err?.message || err);
+      } else {
+        const entries = await this.getJudgmentEntries();
+        const localAps = safeParseJson(typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.RESULT_APPROVALS) : null, []) || [];
+        const byEvent = new Map(localAps.map((a) => [String(a.event_id), a]));
+        (entries || []).forEach((e) => {
+          const eid = String(e.fest_id || '');
+          if (!eid) return;
+          const prev = byEvent.get(eid);
+          if (e.is_published === true) {
+            byEvent.set(eid, { ...(prev || {}), event_id: eid, status: 'PUBLISHED', is_locked: true, updated_at: e.updated_at });
+          } else if (!prev) {
+            const rows = Array.isArray(e.scores_or_remarks) ? e.scores_or_remarks : [];
+            const hasSub = rows.some((r) => r?.workflow_status === 'SUBMITTED') || e.status === 'SUBMITTED';
+            const hasAppr = rows.some((r) => r?.workflow_status === 'APPROVED');
+            if (hasAppr) byEvent.set(eid, { event_id: eid, status: 'APPROVED', is_locked: true, updated_at: e.updated_at });
+            else if (hasSub) byEvent.set(eid, { event_id: eid, status: 'SUBMITTED', is_locked: false, updated_at: e.updated_at });
+          }
+        });
+        return Array.from(byEvent.values());
       }
     }
     return safeParseJson(typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.RESULT_APPROVALS) : null, []) || [];
@@ -4762,15 +4961,49 @@ export const db = {
     if (!cleanReason) throw new Error('Please provide a reason for reopening the evaluation.');
 
     if (!this.isOfflineTestMode() && this.isLive()) {
-      const client = await getSupabaseClient(3500);
-      const { data, error } = client
-        ? await client.rpc('rpc_admin_reopen_evaluation', { p_evaluation_id: evaluationId, p_reason: cleanReason })
-        : await restRpc('rpc_admin_reopen_evaluation', { p_evaluation_id: evaluationId, p_reason: cleanReason });
-      if (error) {
-        if (isMissingRelationOrFnError(error)) throw this._buildMigrationError(error.message);
-        throw new Error(error.message || 'Failed to reopen evaluation.');
+      if (await this._ensureNormalizedSchemaReady()) {
+        const client = await getSupabaseClient(3500);
+        const { data, error } = client
+          ? await client.rpc('rpc_admin_reopen_evaluation', { p_evaluation_id: evaluationId, p_reason: cleanReason })
+          : await restRpc('rpc_admin_reopen_evaluation', { p_evaluation_id: evaluationId, p_reason: cleanReason });
+        if (error) {
+          if (isMissingRelationOrFnError(error)) throw this._buildMigrationError(error.message);
+          throw new Error(error.message || 'Failed to reopen evaluation.');
+        }
+        return data;
       }
-      return data;
+
+      // Live legacy cloud reopen on judgment_entries
+      const parts = String(evaluationId || '').split('::');
+      const entryId = parts[0] === 'legacy' ? parts[1] : null;
+      const subjKey = parts[0] === 'legacy' ? parts.slice(2).join('::') : null;
+      const entries = await this.getJudgmentEntries();
+      const targetEntry = entryId ? entries.find((e) => e.id === entryId) : null;
+      if (!targetEntry) throw new Error('Evaluation record not found.');
+      const nowIso = new Date().toISOString();
+      const rows = Array.isArray(targetEntry.scores_or_remarks) ? targetEntry.scores_or_remarks : [];
+      let updatedRow = null;
+      const nextRows = rows.map((r) => {
+        const rKey = r.subject_key || `${r.subject_type === 'team' ? 'team' : 'individual'}::${String(r.contestant_name || '').trim().toLowerCase().replace(/[^a-z0-9]+/g, '_')}`;
+        if (rKey === subjKey) {
+          updatedRow = { ...r, workflow_status: 'REOPENED', reopen_reason: cleanReason, version: (Number(r.version) || 1) + 1, updated_at: nowIso };
+          return updatedRow;
+        }
+        return r;
+      });
+      if (!updatedRow) throw new Error('Participant scorecard row not found.');
+      const { error } = await patchTableRowById('judgment_entries', targetEntry.id, '*, events(*), judge_tokens(*)', {
+        scores_or_remarks: nextRows,
+        is_published: false,
+        status: 'SUBMITTED',
+        updated_at: nowIso,
+      });
+      if (error) throw new Error(error.message || 'Failed to reopen scorecard.');
+      const aps = (await this.getResultApprovals()).map((a) =>
+        String(a.event_id) === String(targetEntry.fest_id) ? { ...a, is_locked: false, status: 'SUBMITTED', reopen_reason: cleanReason, updated_at: nowIso } : a
+      );
+      localStorage.setItem(STORAGE_KEYS.RESULT_APPROVALS, JSON.stringify(aps));
+      return this._expandSingleJudgmentRow(targetEntry, updatedRow);
     }
 
     const all = await this.getAllEvaluations();
@@ -4820,16 +5053,72 @@ export const db = {
     const cleanAction = ['approve', 'publish', 'unpublish'].includes(action) ? action : 'approve';
 
     if (!this.isOfflineTestMode() && this.isLive()) {
-      const client = await getSupabaseClient(4000);
-      const params = { p_event_id: eventId, p_action: cleanAction, p_notes: sanitizePlainText(notes || '', 500), p_show_marks: Boolean(showMarks) };
-      const { data, error } = client
-        ? await client.rpc('rpc_admin_approve_and_publish', params)
-        : await restRpc('rpc_admin_approve_and_publish', params);
-      if (error) {
-        if (isMissingRelationOrFnError(error)) throw this._buildMigrationError(error.message);
-        throw new Error(error.message || 'Database rejected workflow transition.');
+      if (await this._ensureNormalizedSchemaReady()) {
+        const client = await getSupabaseClient(4000);
+        const params = { p_event_id: eventId, p_action: cleanAction, p_notes: sanitizePlainText(notes || '', 500), p_show_marks: Boolean(showMarks) };
+        const { data, error } = client
+          ? await client.rpc('rpc_admin_approve_and_publish', params)
+          : await restRpc('rpc_admin_approve_and_publish', params);
+        if (error) {
+          if (isMissingRelationOrFnError(error)) throw this._buildMigrationError(error.message);
+          throw new Error(error.message || 'Database rejected workflow transition.');
+        }
+        return data;
       }
-      return data;
+
+      // Live legacy workflow bridge over judgment_entries + winners
+      const entries = await this.getJudgmentEntries(eventId);
+      const nowIso = new Date().toISOString();
+      const aps = await this.getResultApprovals();
+      const prevAp = aps.find((a) => String(a.event_id) === String(eventId));
+
+      if (cleanAction === 'approve') {
+        const evals = await this.getAllEvaluations({ eventId });
+        if (evals.length === 0 && entries.length === 0) {
+          throw new Error('Cannot approve: no submitted evaluations exist for this programme.');
+        }
+        for (const entry of entries) {
+          const rows = (Array.isArray(entry.scores_or_remarks) ? entry.scores_or_remarks : []).map((r) =>
+            ['DRAFT', 'SUBMITTED', 'REOPENED', undefined].includes(r?.workflow_status)
+              ? { ...r, workflow_status: 'APPROVED', updated_at: nowIso }
+              : r
+          );
+          await patchTableRowById('judgment_entries', entry.id, 'id', { scores_or_remarks: rows, updated_at: nowIso });
+        }
+        const apObj = { ...(prevAp || { id: generateUuid(), event_id: eventId }), status: 'APPROVED', approved_at: nowIso, is_locked: true, updated_at: nowIso };
+        localStorage.setItem(STORAGE_KEYS.RESULT_APPROVALS, JSON.stringify([apObj, ...aps.filter((a) => String(a.event_id) !== String(eventId))]));
+        return apObj;
+      }
+
+      if (cleanAction === 'publish') {
+        for (const entry of entries) {
+          const rows = (Array.isArray(entry.scores_or_remarks) ? entry.scores_or_remarks : []).map((r) => ({ ...r, workflow_status: 'PUBLISHED', updated_at: nowIso }));
+          await patchTableRowById('judgment_entries', entry.id, 'id', {
+            scores_or_remarks: rows,
+            is_published: true,
+            status: 'PUBLISHED',
+            published_at: nowIso,
+            updated_at: nowIso,
+          });
+        }
+        const ranked = await this._localRecalculateEventResults(eventId);
+        const winnersArr = ranked.filter((c) => [1, 2, 3].includes(c.position)).map((c) => ({
+          position: c.position,
+          winner_name: c.participant_name,
+          college_name: c.team_or_institution || 'Contender',
+        }));
+        if (winnersArr.length > 0) await this.saveWinners(eventId, winnersArr, true);
+        const apObj = { ...(prevAp || { id: generateUuid(), event_id: eventId }), status: 'PUBLISHED', published_at: nowIso, is_locked: true, updated_at: nowIso };
+        localStorage.setItem(STORAGE_KEYS.RESULT_APPROVALS, JSON.stringify([apObj, ...aps.filter((a) => String(a.event_id) !== String(eventId))]));
+        return apObj;
+      }
+
+      for (const entry of entries) {
+        await patchTableRowById('judgment_entries', entry.id, 'id', { is_published: false, status: 'SUBMITTED', published_at: null, updated_at: nowIso });
+      }
+      const apObj = { ...(prevAp || { id: generateUuid(), event_id: eventId }), status: 'APPROVED', published_at: null, is_locked: true, updated_at: nowIso };
+      localStorage.setItem(STORAGE_KEYS.RESULT_APPROVALS, JSON.stringify([apObj, ...aps.filter((a) => String(a.event_id) !== String(eventId))]));
+      return apObj;
     }
 
     const nowIso = new Date().toISOString();

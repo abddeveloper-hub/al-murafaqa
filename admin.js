@@ -2800,13 +2800,71 @@ function populatePlacesDropdowns(eventId) {
   });
 }
 
+function isProgrammeCompleted(eventId, checkType = 'winners') {
+  const hasWinner = (cachedWinners || []).some((w) => String(w.event_id) === String(eventId));
+  if (checkType === 'winners') return hasWinner;
+  const hasScore = (cachedScores || []).some((s) => String(s.event_id) === String(eventId))
+    || (cachedNormalizedEvaluations || []).some((e) => String(e.event_id) === String(eventId));
+  return hasWinner || hasScore;
+}
+
+function syncZoneFilterSelect(zoneSelectEl) {
+  if (!zoneSelectEl) return '';
+  const prev = zoneSelectEl.value || '';
+  const seen = new Map();
+  (cachedEvents || []).forEach((ev) => {
+    const cat = String(ev?.category || '').trim();
+    if (cat && !seen.has(cat.toLowerCase())) seen.set(cat.toLowerCase(), cat);
+  });
+  zoneSelectEl.innerHTML = '<option value="">All Zones</option>' +
+    Array.from(seen.values()).map((z) => `<option value="${escapeHtml(z)}">${escapeHtml(z)}</option>`).join('');
+  if (prev) {
+    const matched = Array.from(seen.values()).find((z) => z.toLowerCase() === prev.toLowerCase());
+    if (matched) zoneSelectEl.value = matched;
+  }
+  return zoneSelectEl.value || '';
+}
+
+function getZoneFilteredEvents(zoneFilterVal = '', sortAlpha = false) {
+  const events = sortAlpha
+    ? [...(cachedEvents || [])].sort((a, b) => (a.title || '').localeCompare(b.title || ''))
+    : (cachedEvents || []);
+  const normZone = String(zoneFilterVal || '').trim().toLowerCase();
+  if (!normZone) return events;
+  return events.filter((ev) => String(ev?.category || '').trim().toLowerCase() === normZone);
+}
+
+function jumpToNextPendingProgramme(selectEl, zoneSelectEl, checkType = 'winners') {
+  if (!selectEl) return;
+  const list = getZoneFilteredEvents(zoneSelectEl?.value || '');
+  if (list.length === 0) return;
+  const curIdx = Math.max(0, list.findIndex((e) => String(e.id) === String(selectEl.value)));
+  let next = null;
+  for (let offset = 1; offset <= list.length; offset++) {
+    const candidate = list[(curIdx + offset) % list.length];
+    if (!isProgrammeCompleted(candidate.id, checkType)) {
+      next = candidate;
+      break;
+    }
+  }
+  if (!next) {
+    showToast('All programmes in this zone already have results!', 'success');
+    return;
+  }
+  selectEl.value = next.id;
+  selectEl.dispatchEvent(new Event('change'));
+}
+
 function renderWinnersTab() {
+  const zoneSel = document.getElementById('winner-zone-filter');
+  const activeZone = syncZoneFilterSelect(zoneSel);
   const select = document.getElementById('winner-event-select');
   if (select) {
     const selectedEventId = select.value;
+    const filteredEvents = getZoneFilteredEvents(activeZone);
     select.innerHTML = '';
 
-    if (cachedEvents.length === 0) {
+    if (filteredEvents.length === 0) {
       const opt = document.createElement('option');
       opt.value = '';
       opt.textContent = 'No programmes available';
@@ -2815,15 +2873,17 @@ function renderWinnersTab() {
       select.appendChild(opt);
     }
 
-    cachedEvents.forEach((evt) => {
+    filteredEvents.forEach((evt) => {
       const opt = document.createElement('option');
       opt.value = evt.id;
-      opt.textContent = `${evt.title} (${evt.category})`;
+      const doneTag = isProgrammeCompleted(evt.id, 'winners') ? '✓ ' : '';
+      const codeTag = evt.code ? `[${evt.code}] ` : '';
+      opt.textContent = `${doneTag}${codeTag}${evt.title} (${evt.category})`;
       select.appendChild(opt);
     });
 
-    if (cachedEvents.length > 0) {
-      select.value = cachedEvents.some((evt) => evt.id === selectedEventId) ? selectedEventId : cachedEvents[0].id;
+    if (filteredEvents.length > 0) {
+      select.value = filteredEvents.some((evt) => evt.id === selectedEventId) ? selectedEventId : filteredEvents[0].id;
       select.dispatchEvent(new Event('change'));
     }
   }
@@ -2893,7 +2953,12 @@ function renderWinnersTab() {
 function setupWinnersControls() {
   const form = document.getElementById('winners-form');
   const select = document.getElementById('winner-event-select');
+  const winnerZoneSel = document.getElementById('winner-zone-filter');
+  const btnWinnersNext = document.getElementById('btn-winners-next-pending');
   const btnAutoFill = document.getElementById('btn-autofill-winners-from-scores');
+
+  winnerZoneSel?.addEventListener('change', () => renderWinnersTab());
+  btnWinnersNext?.addEventListener('click', () => jumpToNextPendingProgramme(select, winnerZoneSel, 'winners'));
 
   if (select) {
     select.addEventListener('change', () => {
@@ -3995,6 +4060,11 @@ function setScoringMode(mode) {
 
 function setupScoringControls() {
   const evSelect = document.getElementById('scoring-event-select');
+  const scoringZoneSel = document.getElementById('scoring-zone-filter');
+  scoringZoneSel?.addEventListener('change', () => renderScoringTab());
+  document.getElementById('btn-scoring-next-pending')?.addEventListener('click', () => {
+    jumpToNextPendingProgramme(evSelect, scoringZoneSel, 'scores');
+  });
   if (evSelect) {
     evSelect.addEventListener('change', () => {
       bulkExtraRows = [];
@@ -4239,9 +4309,14 @@ function setupScoringControls() {
   });
 
   // Submit / Cancel Edit / Bulk Grid Controls / Push to Podium
-  document.getElementById('btn-submit-score')?.addEventListener('click', submitScorecard);
+  document.getElementById('btn-submit-score')?.addEventListener('click', () => submitScorecard(false));
+  document.getElementById('btn-submit-score-next')?.addEventListener('click', () => submitScorecard(true));
   document.getElementById('btn-cancel-edit-score')?.addEventListener('click', resetScoreEditState);
-  document.getElementById('btn-save-bulk-scores')?.addEventListener('click', saveBulkScores);
+  document.getElementById('btn-save-bulk-scores')?.addEventListener('click', () => saveBulkScores({ autoPublish: false }));
+  document.getElementById('btn-save-and-publish-bulk')?.addEventListener('click', () => saveBulkScores({ autoPublish: true }));
+  document.getElementById('toggle-bulk-criteria-cols')?.addEventListener('change', () => {
+    renderBulkScoringSheet(document.getElementById('scoring-event-select')?.value);
+  });
   document.getElementById('btn-add-bulk-row')?.addEventListener('click', () => {
     bulkExtraRows.push({
       key: `extra_${Date.now()}_${bulkExtraRows.length}`,
@@ -4339,7 +4414,9 @@ async function renderScoringTab() {
   const evSelect = document.getElementById('scoring-event-select');
   if (!evSelect) return;
 
-  const events = cachedEvents || [];
+  const zoneSel = document.getElementById('scoring-zone-filter');
+  const activeZone = syncZoneFilterSelect(zoneSel);
+  const events = getZoneFilteredEvents(activeZone);
   if (events.length === 0) {
     evSelect.innerHTML = '<option value="">No competition tracks created yet</option>';
     populateScoringTeams('');
@@ -4352,9 +4429,10 @@ async function renderScoringTab() {
   }
 
   const prevSelected = evSelect.value;
-  evSelect.innerHTML = events.map((e) => `
-    <option value="${e.id}">${e.scoring_locked ? '🔒 ' : ''}${e.code ? `[${escapeHtml(e.code)}] ` : ''}${escapeHtml(e.title)} (${escapeHtml(e.category)})</option>
-  `).join('');
+  evSelect.innerHTML = events.map((e) => {
+    const doneTag = isProgrammeCompleted(e.id, 'scores') ? '✓ ' : '';
+    return `<option value="${e.id}">${doneTag}${e.scoring_locked ? '🔒 ' : ''}${e.code ? `[${escapeHtml(e.code)}] ` : ''}${escapeHtml(e.title)} (${escapeHtml(e.category)})</option>`;
+  }).join('');
 
   const activeEventId = events.some((e) => e.id === prevSelected) ? prevSelected : events[0].id;
   evSelect.value = activeEventId;
@@ -4501,6 +4579,9 @@ function renderBulkScoringSheet(eventId) {
   const judgeName = (document.getElementById('scoring-judge-name')?.value || 'Judge 1').trim().toLowerCase();
   const existingScores = (cachedScores || []).filter((s) => s.event_id === eventId);
 
+  const showCriteriaCols = Boolean(document.getElementById('toggle-bulk-criteria-cols')?.checked);
+  const critColCls = showCriteriaCols ? '' : 'hidden';
+
   const rowsHtml = combined.map((c) => {
     const matchedScore = !c.isManual ? existingScores.find((s) =>
       (s.judge_name || '').trim().toLowerCase() === judgeName &&
@@ -4538,7 +4619,7 @@ function renderBulkScoringSheet(eventId) {
 
     const critVals = [c1, c2, c3, c4];
     const critCells = rubric.criteria.map((crit, idx) => `
-      <td class="py-2 px-1.5 border-l border-slate-200 text-center">
+      <td class="${critColCls} py-2 px-1.5 border-l border-slate-200 text-center">
         <input type="number" min="0" max="${crit.max}" step="0.5" data-col="c${idx + 1}" data-max="${crit.max}" value="${escapeHtml(String(critVals[idx]))}" placeholder="0–${crit.max}" ${status !== 'scored' ? 'disabled' : ''} class="bulk-crit-val w-14 h-8 px-1 bg-white border border-slate-300 focus:border-red-600 rounded-lg font-mono text-xs font-bold text-center text-slate-900 focus:outline-none disabled:bg-slate-100">
       </td>
     `).join('');
@@ -4555,12 +4636,12 @@ function renderBulkScoringSheet(eventId) {
           <span class="bulk-rank-badge font-mono text-[11px] text-slate-400">—</span>
         </td>
         <td class="py-2 px-2.5">${identityCell}</td>
-        ${critCells}
-        <td class="py-2 px-1.5 border-l border-slate-200 text-center">
-          <input type="number" min="0" max="50" step="1" data-col="pen" value="${pen > 0 ? escapeHtml(String(pen)) : ''}" placeholder="0" ${status !== 'scored' ? 'disabled' : ''} class="bulk-pen-val w-12 h-8 px-1 bg-red-50/60 border border-red-200 focus:border-red-600 rounded-lg font-mono text-xs font-bold text-center text-red-700 focus:outline-none disabled:bg-slate-100">
-        </td>
         <td class="py-2 px-2 border-l border-slate-200 text-center bg-slate-50/70">
           <input type="number" min="0" max="100" step="0.5" data-col="total" value="${escapeHtml(String(total))}" placeholder="0–100" ${status !== 'scored' ? 'disabled' : ''} class="bulk-score-val w-16 h-9 px-1.5 bg-white border-2 border-red-200 focus:border-red-600 rounded-lg font-mono text-sm font-extrabold text-center text-red-700 focus:outline-none disabled:bg-slate-100">
+        </td>
+        ${critCells}
+        <td class="${critColCls} py-2 px-1.5 border-l border-slate-200 text-center">
+          <input type="number" min="0" max="50" step="1" data-col="pen" value="${pen > 0 ? escapeHtml(String(pen)) : ''}" placeholder="0" ${status !== 'scored' ? 'disabled' : ''} class="bulk-pen-val w-12 h-8 px-1 bg-red-50/60 border border-red-200 focus:border-red-600 rounded-lg font-mono text-xs font-bold text-center text-red-700 focus:outline-none disabled:bg-slate-100">
         </td>
         <td class="py-2 px-2 border-l border-slate-200 text-center whitespace-nowrap">
           <span class="bulk-grade-badge font-mono text-[11px] text-slate-400">—</span>
@@ -4585,9 +4666,9 @@ function renderBulkScoringSheet(eventId) {
         <tr>
           <th class="py-2.5 px-2 text-center w-14">Rank</th>
           <th class="py-2.5 px-2.5">Competitor</th>
-          ${rubric.criteria.map((c) => `<th class="py-2.5 px-1.5 text-center border-l border-slate-200" title="${escapeHtml(c.label)}">${escapeHtml(c.short)}<span class="block text-[9px] text-slate-400 font-mono">/${c.max}</span></th>`).join('')}
-          <th class="py-2.5 px-1.5 text-center border-l border-slate-200 text-red-700">Pen<span class="block text-[9px] text-red-400 font-mono">-pts</span></th>
-          <th class="py-2.5 px-2 text-center border-l border-slate-200">Net<span class="block text-[9px] text-red-600 font-mono">/100</span></th>
+          <th class="py-2.5 px-2 text-center border-l border-slate-200">Score<span class="block text-[9px] text-red-600 font-mono">/100</span></th>
+          ${rubric.criteria.map((c) => `<th class="${critColCls} py-2.5 px-1.5 text-center border-l border-slate-200" title="${escapeHtml(c.label)}">${escapeHtml(c.short)}<span class="block text-[9px] text-slate-400 font-mono">/${c.max}</span></th>`).join('')}
+          <th class="${critColCls} py-2.5 px-1.5 text-center border-l border-slate-200 text-red-700">Pen<span class="block text-[9px] text-red-400 font-mono">-pts</span></th>
           <th class="py-2.5 px-2 text-center border-l border-slate-200">Grade</th>
           <th class="py-2.5 px-1.5 text-center border-l border-slate-200">Status</th>
           <th class="py-2.5 px-2 border-l border-slate-200">Remarks</th>
@@ -4692,7 +4773,7 @@ function renderBulkScoringSheet(eventId) {
   updateBulkGridRanks();
 }
 
-async function saveBulkScores() {
+async function saveBulkScores({ autoPublish = false } = {}) {
   const eventId = document.getElementById('scoring-event-select')?.value;
   const judgeName = (document.getElementById('scoring-judge-name')?.value || 'Judge 1').trim() || 'Judge 1';
   if (!eventId) {
@@ -4773,7 +4854,9 @@ async function saveBulkScores() {
   }
 
   const btn = document.getElementById('btn-save-bulk-scores');
+  const btnPub = document.getElementById('btn-save-and-publish-bulk');
   if (btn) btn.disabled = true;
+  if (btnPub) btnPub.disabled = true;
 
   try {
     for (const scoreObj of toSave) {
@@ -4787,14 +4870,18 @@ async function saveBulkScores() {
     renderScoringLeaderboard(eventId);
     updateScoringTrackKpis(eventId);
     renderAnalyticsTab();
+    if (autoPublish) {
+      await pushLeaderboardToPodium();
+    }
   } catch (err) {
     showToast('Failed to save tabulation: ' + err.message, 'error');
   } finally {
     if (btn) btn.disabled = false;
+    if (btnPub) btnPub.disabled = false;
   }
 }
 
-async function submitScorecard() {
+async function submitScorecard(advanceNext = false) {
   const evSelect = document.getElementById('scoring-event-select');
   const teamSelect = document.getElementById('scoring-team-select');
   const judgeInput = document.getElementById('scoring-judge-name');
@@ -4913,6 +5000,24 @@ async function submitScorecard() {
     renderScoringLeaderboard(eventId);
     updateScoringTrackKpis(eventId);
     renderAnalyticsTab();
+
+    if (advanceNext && teamSelect && teamSelect.options.length > 1) {
+      const scoredNames = new Set(
+        (cachedScores || [])
+          .filter((s) => String(s.event_id) === String(eventId) && (s.judge_name || '').trim().toLowerCase() === judgeName.toLowerCase())
+          .map((s) => (s.team_name || '').trim().toLowerCase())
+      );
+      const nextOpt = Array.from(teamSelect.options).find(
+        (o) => o.value && o.value !== '__manual__' && !scoredNames.has((o.getAttribute('data-name') || '').trim().toLowerCase())
+      );
+      if (nextOpt) {
+        teamSelect.value = nextOpt.value;
+        teamSelect.dispatchEvent(new Event('change'));
+        document.getElementById('quick-score-input')?.focus();
+      } else {
+        showToast('All listed participants in this programme are scored!', 'info');
+      }
+    }
   } catch (err) {
     showToast('Failed to save scorecard: ' + err.message, 'error');
   }
@@ -9274,6 +9379,8 @@ function getJudgmentReviewStatus(entry) {
 }
 
 function populateJudgmentFestDropdowns() {
+  const assignZoneSel = document.getElementById('judge-form-zone-filter');
+  const assignZone = syncZoneFilterSelect(assignZoneSel);
   const assignSelect = document.getElementById('judge-form-fest');
   const filterSelect = document.getElementById('filter-judgment-fest');
   const consensusSelect = document.getElementById('consensus-fest-select');
@@ -9283,18 +9390,20 @@ function populateJudgmentFestDropdowns() {
   const evalFilterJudge = document.getElementById('eval-filter-judge');
   const evalFilterTeam = document.getElementById('eval-filter-team');
 
-  const events = [...(cachedEvents || [])].sort((a, b) => (a.title || '').localeCompare(b.title || ''));
+  const events = getZoneFilteredEvents('', false);
+  const assignEvents = getZoneFilteredEvents(assignZone, false);
 
   if (assignSelect) {
     const prev = assignSelect.value;
-    if (events.length === 0) {
+    if (assignEvents.length === 0) {
       assignSelect.innerHTML = '<option value="">No Fests / Events Created Yet</option>';
     } else {
-      assignSelect.innerHTML = '<option value="">Select Fest / Programme...</option>' + events.map((ev) => {
-        const label = `${ev.code ? `[${ev.code}] ` : ''}${ev.title || 'Untitled Fest'}${ev.category ? ` (${ev.category})` : ''}`;
+      assignSelect.innerHTML = '<option value="">Select Fest / Programme...</option>' + assignEvents.map((ev) => {
+        const hasTok = (cachedJudgeTokens || []).some((t) => String(t.fest_id) === String(ev.id) && t.is_active !== false);
+        const label = `${hasTok ? '✓ ' : ''}${ev.code ? `[${ev.code}] ` : ''}${ev.title || 'Untitled Fest'}${ev.category ? ` (${ev.category})` : ''}`;
         return `<option value="${escapeHtml(ev.id)}">${escapeHtml(label)}</option>`;
       }).join('');
-      if (prev && events.some((e) => e.id === prev)) assignSelect.value = prev;
+      if (prev && assignEvents.some((e) => e.id === prev)) assignSelect.value = prev;
     }
   }
 
@@ -9335,23 +9444,33 @@ function populateJudgmentFestDropdowns() {
     }
   }
 
-  if (evalFilterEvent) {
-    const prev = evalFilterEvent.value;
-    evalFilterEvent.innerHTML = '<option value="">All Programmes</option>' + events.map((ev) => {
-      return `<option value="${escapeHtml(ev.id)}">${escapeHtml(ev.title || 'Untitled')} (${escapeHtml(ev.category || 'General')})</option>`;
-    }).join('');
-    if (prev && events.some((e) => e.id === prev)) evalFilterEvent.value = prev;
-  }
-
   if (evalFilterCat) {
     const prev = evalFilterCat.value;
-    const cats = Array.from(new Set([
+    const seenCat = new Map();
+    [
       ...(cachedCategories || []).map((c) => c.name || c),
       ...events.map((e) => e.category || 'General'),
       'General',
-    ].filter(Boolean)));
+    ].filter(Boolean).forEach((c) => {
+      const k = String(c).trim().toLowerCase();
+      if (k && !seenCat.has(k)) seenCat.set(k, String(c).trim());
+    });
+    const cats = Array.from(seenCat.values());
     evalFilterCat.innerHTML = '<option value="">All Categories</option>' + cats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
-    if (prev && cats.includes(prev)) evalFilterCat.value = prev;
+    if (prev) {
+      const m = cats.find((c) => c.toLowerCase() === prev.toLowerCase());
+      if (m) evalFilterCat.value = m;
+    }
+  }
+
+  if (evalFilterEvent) {
+    const prev = evalFilterEvent.value;
+    const activeCat = (evalFilterCat?.value || '').trim().toLowerCase();
+    const listEvts = activeCat ? events.filter((ev) => String(ev.category || 'General').trim().toLowerCase() === activeCat) : events;
+    evalFilterEvent.innerHTML = '<option value="">All Programmes</option>' + listEvts.map((ev) => {
+      return `<option value="${escapeHtml(ev.id)}">${ev.code ? `[${escapeHtml(ev.code)}] ` : ''}${escapeHtml(ev.title || 'Untitled')} (${escapeHtml(ev.category || 'General')})</option>`;
+    }).join('');
+    if (prev && listEvts.some((e) => e.id === prev)) evalFilterEvent.value = prev;
   }
 
   if (evalFilterJudge) {
@@ -10409,7 +10528,7 @@ function renderNormalizedEvaluationsWorkflow() {
     const evt = eventsById.get(String(ev.event_id));
     const cat = evt?.category || 'General';
     const wfState = ev.workflow_status || 'DRAFT';
-    if (filterCat && cat !== filterCat) return false;
+    if (filterCat && cat.toLowerCase().trim() !== filterCat.toLowerCase().trim()) return false;
     if (filterEvt && String(ev.event_id) !== String(filterEvt)) return false;
     if (filterJudge && (ev.judge_name || '') !== filterJudge) return false;
     if (filterTeam && (ev.team_or_institution || '') !== filterTeam) return false;
@@ -10767,7 +10886,11 @@ function setupJudgmentsControls() {
   });
   document.getElementById('btn-cfg-save-config')?.addEventListener('click', saveProgrammeScoringConfigFromUI);
 
-  ['eval-filter-category', 'eval-filter-event', 'eval-filter-judge', 'eval-filter-team', 'eval-filter-status'].forEach((id) => {
+  document.getElementById('eval-filter-category')?.addEventListener('change', () => {
+    populateJudgmentFestDropdowns();
+    renderNormalizedEvaluationsWorkflow();
+  });
+  ['eval-filter-event', 'eval-filter-judge', 'eval-filter-team', 'eval-filter-status'].forEach((id) => {
     document.getElementById(id)?.addEventListener('change', renderNormalizedEvaluationsWorkflow);
   });
   document.getElementById('eval-filter-participant')?.addEventListener('input', renderNormalizedEvaluationsWorkflow);
@@ -10877,6 +11000,7 @@ function setupJudgmentsControls() {
     });
   }
 
+  document.getElementById('judge-form-zone-filter')?.addEventListener('change', () => populateJudgmentFestDropdowns());
   document.getElementById('search-judge-tokens')?.addEventListener('input', renderJudgeTokensTable);
   document.getElementById('filter-judge-token-status')?.addEventListener('change', renderJudgeTokensTable);
   document.getElementById('filter-judgment-fest')?.addEventListener('change', renderJudgmentsReviewPanel);
@@ -10966,7 +11090,10 @@ function setupJudgmentsControls() {
         }
         banner?.classList.remove('hidden');
 
+        const prevZone = document.getElementById('judge-form-zone-filter')?.value || '';
         form.reset();
+        const zEl = document.getElementById('judge-form-zone-filter');
+        if (zEl && prevZone) zEl.value = prevZone;
         fillFreshJudgeToken();
 
         if (created._cloudSyncWarning) {
