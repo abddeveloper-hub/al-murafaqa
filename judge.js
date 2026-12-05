@@ -22,6 +22,8 @@ let activeToken = '';
 let activeTokenRecord = null;
 let activeFest = null;
 let activeEntry = null;
+let assignedFestsList = [];
+let assignedEntriesList = [];
 let workspaceConfig = null;
 let workspaceAssignment = null;
 let workspaceApproval = null;
@@ -132,6 +134,8 @@ function showAuthGate(errorMsg = '') {
   activeTokenRecord = null;
   activeFest = null;
   activeEntry = null;
+  assignedFestsList = [];
+  assignedEntriesList = [];
   if (heartbeatTimer) {
     clearInterval(heartbeatTimer);
     heartbeatTimer = null;
@@ -216,11 +220,116 @@ function computeRowTotal(row, scoredRules = getScoredCriterionRules()) {
   return null;
 }
 
+function renderAssignedProgrammeSwitcher() {
+  const switcher = document.getElementById('judge-programme-switcher');
+  const countPill = document.getElementById('judge-assigned-count-pill');
+  const selectEl = document.getElementById('judge-assigned-fest-select');
+  const pillsEl = document.getElementById('judge-assigned-pills-list');
+  const scopeChip = document.getElementById('judge-scope-chip');
+
+  const count = assignedFestsList.length;
+  if (scopeChip) {
+    scopeChip.textContent = count > 1 ? `${count} Assigned Programmes` : count === 1 ? 'Assigned Programme Desk' : 'Judge Account Active';
+  }
+  if (!switcher) return;
+  if (count === 0) {
+    switcher.classList.add('hidden');
+    return;
+  }
+
+  switcher.classList.remove('hidden');
+  if (countPill) countPill.textContent = `${count} programme${count === 1 ? '' : 's'}`;
+
+  const entryStatusMap = new Map();
+  (assignedEntriesList || []).forEach((e) => {
+    if (e?.fest_id) entryStatusMap.set(e.fest_id, e);
+  });
+
+  if (selectEl) {
+    selectEl.innerHTML = assignedFestsList.map((f) => {
+      const hasSaved = entryStatusMap.has(f.id);
+      const codeStr = f.code ? `[${f.code}] ` : '';
+      return `<option value="${escapeHtml(f.id)}">${hasSaved ? '✓ ' : ''}${escapeHtml(codeStr + (f.title || 'Programme'))} (${escapeHtml(f.category || 'General')})</option>`;
+    }).join('');
+    if (activeFest?.id) selectEl.value = activeFest.id;
+  }
+
+  if (pillsEl) {
+    pillsEl.innerHTML = assignedFestsList.map((f) => {
+      const isCur = activeFest?.id === f.id;
+      const ent = entryStatusMap.get(f.id);
+      const isSubmitted = ent && (ent.status === 'SUBMITTED' || ent.is_published);
+      const cls = isCur
+        ? 'bg-indigo-700 text-white border-indigo-700 shadow-xs'
+        : 'bg-slate-50 hover:bg-indigo-50 text-slate-700 border-slate-200 hover:border-indigo-300';
+      return `
+        <button type="button" class="btn-switch-judge-programme px-3 py-1.5 rounded-xl border text-xs font-bold inline-flex items-center gap-1.5 transition-colors cursor-pointer ${cls}" data-fest-id="${escapeHtml(f.id)}">
+          ${f.code ? `<span class="font-mono text-[10px] opacity-80">${escapeHtml(f.code)}</span>` : ''}
+          <span>${escapeHtml(f.title || 'Programme')}</span>
+          ${isSubmitted ? `<span class="material-symbols-outlined text-[14px] ${isCur ? 'text-emerald-200' : 'text-emerald-600'}">check_circle</span>` : ''}
+        </button>
+      `;
+    }).join('');
+
+    pillsEl.querySelectorAll('.btn-switch-judge-programme').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const fid = btn.getAttribute('data-fest-id');
+        if (fid && fid !== activeFest?.id) switchJudgeProgramme(fid);
+      });
+    });
+  }
+}
+
+async function switchJudgeProgramme(targetFestId) {
+  if (!activeToken || !targetFestId) return;
+  try {
+    if (isDirty) saveLocalDraft();
+    selectedSubjectKey = '';
+    const ws = await db.loadJudgeWorkspace(activeToken, { touchActivity: false, festId: targetFestId });
+    populateWorkspace(ws);
+    if (ws?.fest?.title) {
+      showToast(`Switched to Programme: ${ws.fest.title}`, 'info');
+    }
+  } catch (err) {
+    showToast('Could not switch programme: ' + (err?.message || err), 'error');
+  }
+}
+
 function populateWorkspace(verified) {
   activeTokenRecord = verified.tokenRecord;
-  activeFest = verified.programme || verified.fest;
+  assignedFestsList = Array.isArray(verified.assignedFests)
+    ? verified.assignedFests
+    : (verified.programme || verified.fest ? [verified.programme || verified.fest] : []);
+  assignedEntriesList = Array.isArray(verified.assignedEntries) ? verified.assignedEntries : [];
+  activeFest = verified.programme || verified.fest || assignedFestsList[0] || null;
   activeEntry = verified.legacyEntry || verified.entry || null;
   activeToken = activeTokenRecord.token;
+
+  try { sessionStorage.setItem(SESSION_KEY, activeToken); } catch (_) {}
+
+  document.getElementById('view-judge-auth')?.classList.add('hidden');
+  document.getElementById('view-judge-dashboard')?.classList.remove('hidden');
+  document.getElementById('badge-judge-token-chip').textContent = activeToken;
+
+  renderAssignedProgrammeSwitcher();
+
+  const emptyStateEl = document.getElementById('judge-no-programmes-state');
+  const activeContainerEl = document.getElementById('judge-active-workspace-container');
+
+  if (!activeFest) {
+    emptyStateEl?.classList.remove('hidden');
+    activeContainerEl?.classList.add('hidden');
+    const emptyTitle = document.getElementById('judge-empty-title');
+    if (emptyTitle) emptyTitle.textContent = `Welcome, ${activeTokenRecord.judge_name || 'Judge'} — No Programmes Assigned Yet`;
+    document.getElementById('header-fest-title').textContent = 'Waiting for Programme Assignment';
+    document.getElementById('header-judge-meta').textContent = `Judge: ${activeTokenRecord.judge_name} • Code: ${activeToken}`;
+    updatePublicationStatusPill(null);
+    startSessionSecurityWatch();
+    return;
+  }
+
+  emptyStateEl?.classList.add('hidden');
+  activeContainerEl?.classList.remove('hidden');
 
   workspaceConfig = verified.config || {
     event_id: activeFest.id,
@@ -238,11 +347,6 @@ function populateWorkspace(verified) {
   workspaceCriteria = Array.isArray(verified.criteria) ? verified.criteria : [];
   workspaceCompetitors = Array.isArray(verified.competitors) ? verified.competitors : [];
   workspaceEvaluations = Array.isArray(verified.evaluations) ? verified.evaluations : [];
-
-  try { sessionStorage.setItem(SESSION_KEY, activeToken); } catch (_) {}
-
-  document.getElementById('view-judge-auth')?.classList.add('hidden');
-  document.getElementById('view-judge-dashboard')?.classList.remove('hidden');
 
   const presetSel = document.getElementById('select-judge-rubric-preset');
   if (presetSel) presetSel.value = inferRubricPresetForEvent(activeFest);
@@ -820,7 +924,18 @@ async function validateActiveSessionStillValid(force = false) {
   _validatingSession = true;
   _lastValidatedAt = now;
   try {
-    const ws = await db.loadJudgeWorkspace(activeToken, { touchActivity: false });
+    const ws = await db.loadJudgeWorkspace(activeToken, { touchActivity: false, festId: activeFest?.id || null });
+    const prevCount = assignedFestsList.length;
+    const prevFestId = activeFest?.id || null;
+    if (Array.isArray(ws?.assignedFests)) {
+      assignedFestsList = ws.assignedFests;
+      assignedEntriesList = Array.isArray(ws?.assignedEntries) ? ws.assignedEntries : assignedEntriesList;
+      renderAssignedProgrammeSwitcher();
+      if ((prevCount === 0 && assignedFestsList.length > 0) || (prevFestId && !assignedFestsList.some((f) => f.id === prevFestId))) {
+        populateWorkspace(ws);
+        return;
+      }
+    }
     if (ws?.legacyEntry || ws?.entry) {
       activeEntry = ws.legacyEntry || ws.entry;
       updatePublicationStatusPill(activeEntry);
@@ -854,7 +969,7 @@ function startSessionSecurityWatch() {
   if (!_storageWatchBound) {
     _storageWatchBound = true;
     window.addEventListener('storage', (e) => {
-      if ((e.key === 'almurafaqa_judge_tokens' || e.key === 'almurafaqa_judgment_entries') && activeToken) {
+      if (['almurafaqa_judge_tokens', 'almurafaqa_judgment_entries', 'almurafaqa_judge_assignments'].includes(e.key) && activeToken) {
         validateActiveSessionStillValid(false);
       }
     });
@@ -883,6 +998,9 @@ function startSessionSecurityWatch() {
         })
         .on('postgres_changes', { event: '*', schema: 'public', table: 'judgment_entries' }, () => {
           if (activeToken) validateActiveSessionStillValid(false);
+        })
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'judge_fest_assignments' }, () => {
+          if (activeToken) validateActiveSessionStillValid(false);
         });
       realtimeChannel = ch.subscribe();
     }).catch(() => {});
@@ -900,7 +1018,11 @@ async function authenticateWithToken(rawToken) {
   try {
     const verified = await db.loadJudgeWorkspace(rawToken);
     populateWorkspace(verified);
-    showToast(`Authenticated for Programme: ${(verified.programme || verified.fest).title}`, 'success');
+    const progTitle = (verified.programme || verified.fest)?.title;
+    showToast(
+      progTitle ? `Authenticated for Programme: ${progTitle}` : `Welcome ${verified.tokenRecord.judge_name}! Waiting for programme assignments.`,
+      'success'
+    );
   } catch (err) {
     showAuthGate(err?.message || 'This token is invalid or has been revoked by the admin');
   } finally {
@@ -999,6 +1121,24 @@ function bindEvents() {
     showAuthGate('');
     showToast('Signed out from Judge Portal.', 'info');
   });
+
+  document.getElementById('judge-assigned-fest-select')?.addEventListener('change', (e) => {
+    if (e.target.value && e.target.value !== activeFest?.id) {
+      switchJudgeProgramme(e.target.value);
+    }
+  });
+
+  const refreshJudgeAssignments = async () => {
+    if (!activeToken) return;
+    await validateActiveSessionStillValid(true);
+    if (assignedFestsList.length === 0) {
+      showToast('No programmes assigned to your account yet.', 'info');
+    } else {
+      showToast(`Loaded ${assignedFestsList.length} assigned programme(s)!`, 'success');
+    }
+  };
+  document.getElementById('btn-refresh-judge-assignments')?.addEventListener('click', refreshJudgeAssignments);
+  document.getElementById('btn-refresh-judge-assignments-bar')?.addEventListener('click', refreshJudgeAssignments);
 
   document.getElementById('btn-judge-blind-mode')?.addEventListener('click', () => {
     judgeBlindMode = !judgeBlindMode;
@@ -1106,6 +1246,8 @@ function bindEvents() {
         scores_or_remarks: preparedRemarks,
       });
       activeEntry = saved;
+      assignedEntriesList = [saved, ...(assignedEntriesList || []).filter((e) => e.fest_id !== activeFest.id)];
+      renderAssignedProgrammeSwitcher();
       clearLocalDraft();
       updatePublicationStatusPill(saved);
       if (saved._cloudSyncWarning) {

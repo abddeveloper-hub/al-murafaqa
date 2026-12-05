@@ -38,6 +38,11 @@ import {
   buildQrImageUrl,
   buildWhatsAppShareUrl,
   PRODUCTION_BASE_URL,
+  getStudentDivisionCategories,
+  checkStudentProgrammeEligibility,
+  getProgrammeEligibilityBadgeText,
+  normalizeZoneBucket,
+  isGeneralTrackCategory,
 } from './supabase-config.js';
 
 // Global State
@@ -59,7 +64,35 @@ let cachedTeamStudents = [];
 let cachedTeamGroups = [];
 let cachedTeamAssignments = [];
 let cachedJudgeTokens = [];
+let cachedJudgeProgrammeAssignments = [];
 let cachedJudgmentEntries = [];
+
+function getJudgeAssignedEventIdsLocal(tok) {
+  if (!tok) return [];
+  const ids = new Set();
+  if (tok.fest_id) ids.add(String(tok.fest_id));
+  (cachedJudgeProgrammeAssignments || []).forEach((link) => {
+    if (link && String(link.judge_token_id) === String(tok.id) && link.event_id) {
+      ids.add(String(link.event_id));
+    }
+  });
+  return Array.from(ids);
+}
+
+function getEventAssignedJudgeIdsLocal(eventId) {
+  if (!eventId) return [];
+  const eid = String(eventId);
+  const ids = new Set();
+  (cachedJudgeTokens || []).forEach((tok) => {
+    if (tok.fest_id && String(tok.fest_id) === eid) ids.add(String(tok.id));
+  });
+  (cachedJudgeProgrammeAssignments || []).forEach((link) => {
+    if (link && String(link.event_id) === eid && link.judge_token_id) {
+      ids.add(String(link.judge_token_id));
+    }
+  });
+  return Array.from(ids);
+}
 let cachedProgrammeConfigs = {};
 let cachedScoringCriteria = [];
 let cachedNormalizedEvaluations = [];
@@ -522,7 +555,7 @@ window.switchTab = switchTab;
 
 async function loadAllData() {
   try {
-    const [settings, events, registrations, announcements, winners, scores, stageOps, auditLogs, restrictions, teamLeaders, categories, teamStudents, teamGroups, teamAssignments, judgeTokens, judgmentEntries, progConfigs, scoringCriteria, normalizedEvals, resultApprovals, hasCloudSession] = await Promise.all([
+    const [settings, events, registrations, announcements, winners, scores, stageOps, auditLogs, restrictions, teamLeaders, categories, teamStudents, teamGroups, teamAssignments, judgeTokens, judgeProgrammeLinks, judgmentEntries, progConfigs, scoringCriteria, normalizedEvals, resultApprovals, hasCloudSession] = await Promise.all([
       db.getSettings(),
       db.getEvents(),
       db.getRegistrations(),
@@ -538,6 +571,7 @@ async function loadAllData() {
       db.getTeamGroups ? db.getTeamGroups() : [],
       db.getTeamAssignments ? db.getTeamAssignments() : [],
       db.getJudgeTokens ? db.getJudgeTokens() : [],
+      db.getJudgeProgrammeAssignments ? db.getJudgeProgrammeAssignments() : [],
       db.getJudgmentEntries ? db.getJudgmentEntries() : [],
       db.getProgrammeScoringConfig ? db.getProgrammeScoringConfig() : [],
       db.getScoringCriteria ? db.getScoringCriteria() : [],
@@ -561,6 +595,7 @@ async function loadAllData() {
     cachedTeamGroups = teamGroups || [];
     cachedTeamAssignments = teamAssignments || [];
     cachedJudgeTokens = judgeTokens || [];
+    cachedJudgeProgrammeAssignments = judgeProgrammeLinks || [];
     cachedJudgmentEntries = judgmentEntries || [];
     cachedProgrammeConfigs = (progConfigs && typeof progConfigs === 'object' && !Array.isArray(progConfigs)) ? progConfigs : {};
     cachedScoringCriteria = scoringCriteria || [];
@@ -1693,6 +1728,13 @@ function renderEventsTab() {
         <!-- 8. Actions -->
         <td class="py-3.5 px-6 text-right whitespace-nowrap">
           <div class="inline-flex items-center gap-1.5 justify-end">
+            ${(() => {
+              const jCount = getEventAssignedJudgeIdsLocal(evt.id).length;
+              const jCls = jCount > 0
+                ? 'bg-indigo-50 border-indigo-200 text-indigo-800 hover:bg-indigo-100'
+                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50';
+              return `<button type="button" class="h-8 px-2.5 rounded-lg border ${jCls} text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer" title="Assign Judges to this Programme" onclick="window.openAssignJudgesToProgrammeModal('${evt.id}')"><span class="material-symbols-outlined text-[15px]">gavel</span><span>Judges (${jCount})</span></button>`;
+            })()}
             <button class="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 flex items-center justify-center transition-colors" title="Edit Restrictions &amp; Embargo" onclick="window.openEventRestrictionsModal('${evt.id}')">
               <span class="material-symbols-outlined text-[16px]">shield_lock</span>
             </button>
@@ -1722,6 +1764,10 @@ function setupEventControls() {
   const btnAdd = document.getElementById('btn-open-add-event');
   if (btnAdd) {
     btnAdd.addEventListener('click', window.openAddProgrammeModal);
+  }
+  const btnAssignJudgesProg = document.getElementById('btn-open-assign-judges-programmes');
+  if (btnAssignJudgesProg) {
+    btnAssignJudgesProg.addEventListener('click', () => window.openAssignJudgesToProgrammeModal(''));
   }
   const btnAddLeader = document.getElementById('btn-open-team-leader-add-programme');
   if (btnAddLeader) {
@@ -8046,6 +8092,27 @@ function renderAdminAssignChecklist(preselectIds = null) {
   }
 
   if (!box) return;
+  const evtObj = (cachedEvents || []).find((e) => String(e.id) === String(eventId));
+  const eligTextEl = document.getElementById('admin-assign-eligibility-text');
+  if (eligTextEl) {
+    eligTextEl.textContent = evtObj
+      ? `Eligibility (${evtObj.category || 'Programme'}): ${getProgrammeEligibilityBadgeText(evtObj.category)}`
+      : 'Select a programme to view zone eligibility.';
+  }
+
+  // Sync quick-add zone selector default cleanly to the chosen programme's eligible zone
+  const quickCatEl = document.getElementById('admin-quick-student-cat');
+  if (quickCatEl && evtObj) {
+    const divisions = getStudentDivisionCategories(cachedCategories);
+    if (divisions.length > 0) {
+      const progBucket = normalizeZoneBucket(evtObj.category);
+      const preferred = progBucket === 'track:general_b'
+        ? divisions.find((d) => ['zone:mid', 'zone:low'].includes(normalizeZoneBucket(d.name)))
+        : divisions.find((d) => normalizeZoneBucket(d.name) === (progBucket === 'track:general_a' ? 'zone:high' : progBucket));
+      if (preferred) quickCatEl.value = preferred.name;
+    }
+  }
+
   const students = (cachedTeamStudents || []).filter((s) => s.team_leader_id === leaderId);
   if (students.length === 0) {
     box.innerHTML = '<div class="sm:col-span-2 p-4 text-center text-xs text-slate-400 bg-slate-50 border border-dashed border-slate-200 rounded-xl">No students enrolled in this delegation yet. Use <strong>Quick Enroll Student</strong> above to add members directly!</div>';
@@ -8060,14 +8127,31 @@ function renderAdminAssignChecklist(preselectIds = null) {
     selectedSet = new Set(existing?.student_ids || []);
   }
 
-  box.innerHTML = students.map((s) => {
+  const evaluated = students.map((s) => ({
+    s,
+    elig: evtObj
+      ? checkStudentProgrammeEligibility(s.category, evtObj.category, cachedCategories)
+      : { eligible: true, reason: '' },
+  }));
+  evaluated.sort((a, b) => Number(b.elig.eligible) - Number(a.elig.eligible));
+
+  box.innerHTML = evaluated.map(({ s, elig }) => {
     const checked = selectedSet.has(s.id) ? 'checked' : '';
+    const disabled = !elig.eligible && !checked ? 'disabled' : '';
+    const rowCls = elig.eligible
+      ? 'bg-white border-slate-200 hover:border-[#7F011F]/40 cursor-pointer'
+      : 'bg-slate-50 border-slate-200/80 opacity-65 ' + (disabled ? 'cursor-not-allowed' : 'cursor-pointer');
     return `
-      <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-white border border-slate-200 hover:border-[#7F011F]/40 cursor-pointer text-xs">
-        <input type="checkbox" class="admin-assign-stu-cb w-4 h-4 rounded text-[#7F011F] border-slate-300" value="${escapeHtml(s.id)}" ${checked}>
+      <label class="flex items-center gap-2.5 p-2.5 rounded-xl border text-xs ${rowCls}">
+        <input type="checkbox" class="admin-assign-stu-cb w-4 h-4 rounded text-[#7F011F] border-slate-300" value="${escapeHtml(s.id)}" ${checked} ${disabled}>
         <div class="min-w-0 flex-1">
           <div class="font-bold text-slate-900 truncate">${escapeHtml(s.student_name)}</div>
-          <div class="text-[10px] text-slate-500 font-mono">${escapeHtml(s.student_code || 'STU')} • ${escapeHtml(s.category || 'Senior')}</div>
+          <div class="text-[10px] text-slate-500 font-mono flex items-center gap-1.5 flex-wrap">
+            <span>${escapeHtml(s.student_code || 'STU')} • ${escapeHtml(s.category || 'Senior')}</span>
+            ${elig.eligible
+              ? '<span class="px-1 py-0.2 rounded bg-emerald-100 text-emerald-800 font-sans font-bold text-[9px]">Eligible</span>'
+              : `<span class="px-1 py-0.2 rounded bg-amber-100 text-amber-900 font-sans font-bold text-[9px]">${escapeHtml(elig.reason)}</span>`}
+          </div>
         </div>
       </label>
     `;
@@ -8207,14 +8291,29 @@ function setupAdminAssignmentControls() {
     const sq = (cachedTeamGroups || []).find((g) => g.id === sqId);
     if (sq?.student_ids) {
       const sqSet = new Set(sq.student_ids);
+      let skipped = 0;
       document.querySelectorAll('.admin-assign-stu-cb').forEach((cb) => {
-        cb.checked = sqSet.has(cb.value);
+        if (!sqSet.has(cb.value)) {
+          cb.checked = false;
+          return;
+        }
+        if (cb.disabled) {
+          cb.checked = false;
+          skipped++;
+          return;
+        }
+        cb.checked = true;
       });
+      if (skipped > 0) {
+        showToast(`Skipped ${skipped} squad member(s) ineligible for this programme's zone.`, 'warning');
+      }
     }
   });
 
   document.getElementById('btn-admin-assign-select-all')?.addEventListener('click', () => {
-    document.querySelectorAll('.admin-assign-stu-cb').forEach((cb) => { cb.checked = true; });
+    document.querySelectorAll('.admin-assign-stu-cb').forEach((cb) => {
+      if (!cb.disabled) cb.checked = true;
+    });
   });
   document.getElementById('btn-admin-assign-clear')?.addEventListener('click', () => {
     document.querySelectorAll('.admin-assign-stu-cb').forEach((cb) => { cb.checked = false; });
@@ -8260,6 +8359,18 @@ function setupAdminAssignmentControls() {
     if (studentIds.length === 0) {
       showToast('Select at least one student (or use Quick Enroll above).', 'warning');
       return;
+    }
+    const evtObj = (cachedEvents || []).find((ev) => String(ev.id) === String(eventId));
+    if (evtObj) {
+      for (const sid of studentIds) {
+        const stu = (cachedTeamStudents || []).find((s) => s.id === sid);
+        if (!stu) continue;
+        const elig = checkStudentProgrammeEligibility(stu.category, evtObj.category, cachedCategories);
+        if (!elig.eligible) {
+          showToast(`${stu.student_name} (${stu.category}) is not eligible for "${evtObj.title}": ${elig.reason}.`, 'warning');
+          return;
+        }
+      }
     }
     if (btn) btn.disabled = true;
     try {
@@ -8620,6 +8731,35 @@ function populateCategoryDropdowns(selectedCategory = null) {
       if (matchOpt) selectFilter.value = matchOpt.value;
     }
   }
+
+  // Keep Admin Quick-Enroll Student dropdown synced strictly to Student Divisions / Zones
+  const quickStuCat = document.getElementById('admin-quick-student-cat');
+  if (quickStuCat) {
+    const prev = quickStuCat.value;
+    const divs = getStudentDivisionCategories(cachedCategories);
+    quickStuCat.innerHTML = divs.map((c) => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
+    if (prev && divs.some((c) => c.name.toLowerCase() === prev.toLowerCase())) {
+      const m = divs.find((c) => c.name.toLowerCase() === prev.toLowerCase());
+      if (m) quickStuCat.value = m.name;
+    }
+  }
+
+  // Keep Admin Squad Category synced to configured categories & General tracks
+  const adminSquadCat = document.getElementById('admin-squad-category');
+  if (adminSquadCat) {
+    const prev = adminSquadCat.value;
+    const allCats = (cachedCategories && cachedCategories.length > 0) ? cachedCategories : [
+      { name: 'General', code: 'GEN' },
+      { name: 'Senior', code: 'SNR' },
+      { name: 'Junior', code: 'JNR' },
+      { name: 'Sub-Junior', code: 'SBJ' },
+    ];
+    adminSquadCat.innerHTML = allCats.map((c) => `<option value="${escapeHtml(c.name)}">${escapeHtml(c.name)}</option>`).join('');
+    if (prev && allCats.some((c) => c.name.toLowerCase() === prev.toLowerCase())) {
+      const m = allCats.find((c) => c.name.toLowerCase() === prev.toLowerCase());
+      if (m) adminSquadCat.value = m.name;
+    }
+  }
 }
 
 function renderCategoriesManager(searchTerm = '') {
@@ -8673,7 +8813,7 @@ function renderCategoriesManager(searchTerm = '') {
         </td>
         <td class="py-3 px-2">
           <span class="text-[11px] font-semibold text-slate-600 capitalize">
-            ${isDivision ? 'Division' : 'Track'}
+            ${isDivision && !isGeneralTrackCategory(c.name, list) ? 'Student Zone' : 'General Track'}
           </span>
         </td>
         <td class="py-3 px-2 text-center">
@@ -9380,7 +9520,7 @@ function getJudgmentReviewStatus(entry) {
 
 function populateJudgmentFestDropdowns() {
   const assignZoneSel = document.getElementById('judge-form-zone-filter');
-  const assignZone = syncZoneFilterSelect(assignZoneSel);
+  const assignZone = assignZoneSel ? syncZoneFilterSelect(assignZoneSel) : '';
   const assignSelect = document.getElementById('judge-form-fest');
   const filterSelect = document.getElementById('filter-judgment-fest');
   const consensusSelect = document.getElementById('consensus-fest-select');
@@ -9399,7 +9539,7 @@ function populateJudgmentFestDropdowns() {
       assignSelect.innerHTML = '<option value="">No Fests / Events Created Yet</option>';
     } else {
       assignSelect.innerHTML = '<option value="">Select Fest / Programme...</option>' + assignEvents.map((ev) => {
-        const hasTok = (cachedJudgeTokens || []).some((t) => String(t.fest_id) === String(ev.id) && t.is_active !== false);
+        const hasTok = (cachedJudgeTokens || []).some((t) => getJudgeAssignedEventIdsLocal(t).includes(String(ev.id)) && t.is_active !== false);
         const label = `${hasTok ? '✓ ' : ''}${ev.code ? `[${ev.code}] ` : ''}${ev.title || 'Untitled Fest'}${ev.category ? ` (${ev.category})` : ''}`;
         return `<option value="${escapeHtml(ev.id)}">${escapeHtml(label)}</option>`;
       }).join('');
@@ -9514,8 +9654,9 @@ async function refreshJudgmentsDataOnly() {
       judgmentsRefreshQueued = false;
       const refreshGeneration = ++judgmentRefreshGeneration;
       try {
-        const [tokens, entries, progConfigs, criteria, evals, approvals, hasCloudSession] = await Promise.all([
+        const [tokens, links, entries, progConfigs, criteria, evals, approvals, hasCloudSession] = await Promise.all([
           db.getJudgeTokens ? db.getJudgeTokens() : [],
+          db.getJudgeProgrammeAssignments ? db.getJudgeProgrammeAssignments() : [],
           db.getJudgmentEntries ? db.getJudgmentEntries() : [],
           db.getProgrammeScoringConfig ? db.getProgrammeScoringConfig() : [],
           db.getScoringCriteria ? db.getScoringCriteria() : [],
@@ -9527,6 +9668,7 @@ async function refreshJudgmentsDataOnly() {
         if (refreshGeneration !== judgmentRefreshGeneration) continue;
 
         cachedJudgeTokens = tokens || [];
+        cachedJudgeProgrammeAssignments = links || [];
         cachedJudgmentEntries = entries || [];
         cachedProgrammeConfigs = (progConfigs && typeof progConfigs === 'object' && !Array.isArray(progConfigs)) ? progConfigs : {};
         cachedScoringCriteria = criteria || [];
@@ -9534,6 +9676,7 @@ async function refreshJudgmentsDataOnly() {
         cachedResultApprovals = approvals || [];
         cachedHasCloudAdminSession = Boolean(hasCloudSession);
         renderJudgmentsTab();
+        if (currentTab === 'events') renderEventsTab();
         if (currentTab === 'analytics') renderAnalyticsTab();
         updateJudgePortalImportBanner(document.getElementById('scoring-event-select')?.value || '');
         if (activePreviewEntryId) {
@@ -9559,6 +9702,7 @@ function initJudgmentsRealtimeSync() {
   window.addEventListener('storage', (e) => {
     if ([
       'almurafaqa_judge_tokens',
+      'almurafaqa_judge_assignments',
       'almurafaqa_judgment_entries',
       'almurafaqa_evaluations',
       'almurafaqa_scoring_criteria',
@@ -9578,6 +9722,9 @@ function initJudgmentsRealtimeSync() {
         scheduleJudgmentsRealtimeRefresh(250);
       })
       .on('postgres_changes', { event: '*', schema: 'public', table: 'judge_tokens' }, () => {
+        scheduleJudgmentsRealtimeRefresh(250);
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'judge_fest_assignments' }, () => {
         scheduleJudgmentsRealtimeRefresh(250);
       });
     if (db._normalizedSchemaReady === true) {
@@ -9763,13 +9910,14 @@ function renderJudgeTokensTable() {
   const eventsById = new Map((cachedEvents || []).map((e) => [e.id, e]));
 
   const filtered = (cachedJudgeTokens || []).filter((t) => {
-    const fest = t.events || eventsById.get(t.fest_id);
+    const assignedIds = getJudgeAssignedEventIdsLocal(t);
+    const assignedEvents = assignedIds.map((id) => eventsById.get(id)).filter(Boolean);
     const state = getEffectiveTokenState(t);
     const matchesSearch = !searchVal ||
       (t.judge_name || '').toLowerCase().includes(searchVal) ||
       (t.judge_email || '').toLowerCase().includes(searchVal) ||
       (t.token || '').toLowerCase().includes(searchVal) ||
-      (fest?.title || '').toLowerCase().includes(searchVal);
+      assignedEvents.some((ev) => (ev.title || '').toLowerCase().includes(searchVal) || (ev.code || '').toLowerCase().includes(searchVal));
     const matchesStatus = !statusVal || state === statusVal;
     return matchesSearch && matchesStatus;
   });
@@ -9782,7 +9930,12 @@ function renderJudgeTokensTable() {
 
   emptyState?.classList.add('hidden');
   tbody.innerHTML = filtered.map((tok) => {
-    const fest = tok.events || eventsById.get(tok.fest_id);
+    const assignedIds = getJudgeAssignedEventIdsLocal(tok);
+    const assignedEvents = sortEventsList(
+      assignedIds.map((id) => eventsById.get(id)).filter(Boolean),
+      { byDayFirst: false }
+    );
+    const primaryFest = assignedEvents[0] || tok.events || eventsById.get(tok.fest_id) || null;
     const state = getEffectiveTokenState(tok);
     const shareUrl = getShareablePortalUrl(tok.token, 'judge.html');
     const localPortalHref = `judge.html?token=${encodeURIComponent(tok.token || '')}`;
@@ -9804,15 +9957,31 @@ function renderJudgeTokensTable() {
       ? 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
       : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200';
 
+    const progChipsHtml = assignedEvents.length > 0
+      ? `<div class="flex flex-wrap gap-1 mb-1.5">
+          ${assignedEvents.slice(0, 3).map((ev) => `<span class="inline-flex items-center px-2 py-0.5 rounded bg-indigo-50 text-indigo-900 border border-indigo-200 text-[10px] font-semibold">${ev.code ? `${escapeHtml(ev.code)} • ` : ''}${escapeHtml(ev.title)}</span>`).join('')}
+          ${assignedEvents.length > 3 ? `<span class="inline-flex items-center px-2 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200 text-[10px] font-bold">+${assignedEvents.length - 3} more</span>` : ''}
+        </div>`
+      : '<div class="text-[11px] text-amber-700 font-medium mb-1.5">No programmes assigned yet</div>';
+
+    const waMessage = assignedEvents.length === 1
+      ? `Assalamu Alaikum ${tok.judge_name}, you are assigned as Judge for "${primaryFest?.title || 'Fest Competition'}".\nToken: ${tok.token}\nDirect Judge Portal Link: ${shareUrl}`
+      : assignedEvents.length > 1
+      ? `Assalamu Alaikum ${tok.judge_name}, you have been assigned ${assignedEvents.length} programmes to judge.\nToken: ${tok.token}\nDirect Judge Portal Link: ${shareUrl}`
+      : `Assalamu Alaikum ${tok.judge_name}, here is your Judge Portal login.\nToken: ${tok.token}\nDirect Judge Portal Link: ${shareUrl}`;
+
     return `
       <tr class="hover:bg-slate-50 transition-colors">
         <td class="py-3 px-4">
           <div class="font-bold text-slate-900">${escapeHtml(tok.judge_name)}</div>
-          <div class="text-[11px] text-slate-500">${escapeHtml(tok.judge_email || 'No email specified')}</div>
+          <div class="text-[11px] text-slate-500">${escapeHtml(tok.judge_email || 'No contact specified')}</div>
         </td>
         <td class="py-3 px-4">
-          <div class="font-semibold text-slate-900">${escapeHtml(fest?.title || 'Assigned Fest')}</div>
-          <div class="text-[11px] text-slate-500">${escapeHtml(fest?.category || 'Programme')}${fest?.code ? ` • ${escapeHtml(fest.code)}` : ''}</div>
+          ${progChipsHtml}
+          <button type="button" class="btn-assign-judge-programmes inline-flex items-center gap-1 px-2 py-1 rounded-md bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 font-bold text-[10px] cursor-pointer" data-id="${escapeHtml(tok.id)}">
+            <span class="material-symbols-outlined text-[13px]">event_note</span>
+            <span>${assignedEvents.length > 0 ? `Edit Programmes (${assignedEvents.length})` : 'Assign Programmes'}</span>
+          </button>
         </td>
         <td class="py-3 px-4">
           <button type="button" class="btn-edit-judge-weight inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-indigo-50 text-slate-800 hover:text-indigo-800 border border-slate-200 font-mono font-bold text-xs cursor-pointer" data-id="${escapeHtml(tok.id)}" data-weight="${Number(tok.weight ?? 1)}" data-notes="${escapeHtml(tok.programme_instructions || '')}" title="Edit Judge Weightage &amp; Instructions">
@@ -9828,7 +9997,7 @@ function renderJudgeTokensTable() {
             <button type="button" class="btn-copy-judge-link p-1.5 rounded-lg text-indigo-700 hover:bg-indigo-100 cursor-pointer" data-url="${escapeHtml(shareUrl)}" title="Copy Direct Login Link">
               <span class="material-symbols-outlined text-[16px]">link</span>
             </button>
-            <a href="${escapeHtml(buildWhatsAppShareUrl(`Assalamu Alaikum ${tok.judge_name}, you are assigned as Judge for "${fest?.title || 'Fest Competition'}".\nToken: ${tok.token}\nDirect Judge Portal Link: ${shareUrl}`))}" target="_blank" rel="noopener" class="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50" title="Share via WhatsApp">
+            <a href="${escapeHtml(buildWhatsAppShareUrl(waMessage))}" target="_blank" rel="noopener" class="p-1.5 rounded-lg text-emerald-700 hover:bg-emerald-50" title="Share via WhatsApp">
               <span class="material-symbols-outlined text-[16px]">share</span>
             </a>
           </div>
@@ -9859,6 +10028,13 @@ function renderJudgeTokensTable() {
       </tr>
     `;
   }).join('');
+
+  tbody.querySelectorAll('.btn-assign-judge-programmes').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const id = btn.getAttribute('data-id');
+      if (id) window.openAssignProgrammesToJudgeModal(id);
+    });
+  });
 
   tbody.querySelectorAll('.btn-edit-judge-weight').forEach((btn) => {
     btn.addEventListener('click', async () => {
@@ -9982,19 +10158,22 @@ function renderJudgmentsReviewPanel() {
   });
 
   (cachedJudgeTokens || []).forEach((tok) => {
-    const key = `${tok.fest_id}::${tok.id}`;
-    if (!coveredPairs.has(key)) {
-      items.push({
-        entry: null,
-        token: tok,
-        fest: tok.events || eventsById.get(tok.fest_id) || null,
-        reviewState: 'DRAFT',
-      });
-    }
+    getJudgeAssignedEventIdsLocal(tok).forEach((fid) => {
+      const key = `${fid}::${tok.id}`;
+      if (!coveredPairs.has(key)) {
+        coveredPairs.add(key);
+        items.push({
+          entry: null,
+          token: tok,
+          fest: eventsById.get(fid) || (tok.events?.id === fid ? tok.events : null),
+          reviewState: 'DRAFT',
+        });
+      }
+    });
   });
 
   const filtered = items.filter((it) => {
-    const fid = it.entry?.fest_id || it.token?.fest_id || '';
+    const fid = it.entry?.fest_id || it.fest?.id || it.token?.fest_id || '';
     const matchFest = !filterFest || fid === filterFest;
     const matchStatus = !filterStatus || it.reviewState === filterStatus;
     return matchFest && matchStatus;
@@ -10579,7 +10758,7 @@ function renderNormalizedEvaluationsWorkflow() {
       const cfg = (cachedProgrammeConfigs && !Array.isArray(cachedProgrammeConfigs) ? cachedProgrammeConfigs[filterEvt] : null)
         || { aggregation_method: 'average', tie_breaker_rules: ['highest_total', 'primary_criterion', 'secondary_criterion', 'shared_rank'] };
       const critList = (cachedScoringCriteria || []).filter((c) => String(c.event_id) === String(filterEvt));
-      const judgeWeightsMap = new Map((cachedJudgeTokens || []).filter((t) => String(t.fest_id) === String(filterEvt)).map((t) => [t.id, Number(t.weight ?? 1)]));
+      const judgeWeightsMap = new Map((cachedJudgeTokens || []).filter((t) => getJudgeAssignedEventIdsLocal(t).includes(String(filterEvt))).map((t) => [t.id, Number(t.weight ?? 1)]));
       const progEvals = (cachedNormalizedEvaluations || []).filter((e) => String(e.event_id) === String(filterEvt) && ['SUBMITTED', 'APPROVED', 'PUBLISHED'].includes(e.workflow_status));
       const grouped = new Map();
       progEvals.forEach((ev) => {
@@ -11000,7 +11179,14 @@ function setupJudgmentsControls() {
     });
   }
 
-  document.getElementById('judge-form-zone-filter')?.addEventListener('change', () => populateJudgmentFestDropdowns());
+  let lastCreatedJudgeId = '';
+  document.getElementById('btn-open-assign-programmes-from-judges')?.addEventListener('click', () => {
+    window.openAssignJudgesToProgrammeModal('');
+  });
+  document.getElementById('btn-assign-programmes-new-judge')?.addEventListener('click', () => {
+    if (lastCreatedJudgeId) window.openAssignProgrammesToJudgeModal(lastCreatedJudgeId);
+  });
+
   document.getElementById('search-judge-tokens')?.addEventListener('input', renderJudgeTokensTable);
   document.getElementById('filter-judge-token-status')?.addEventListener('change', renderJudgeTokensTable);
   document.getElementById('filter-judgment-fest')?.addEventListener('change', renderJudgmentsReviewPanel);
@@ -11040,7 +11226,6 @@ function setupJudgmentsControls() {
   if (form) {
     form.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const festId = document.getElementById('judge-form-fest')?.value || '';
       const judgeName = document.getElementById('judge-form-name')?.value?.trim() || '';
       const judgeEmail = document.getElementById('judge-form-email')?.value?.trim() || '';
       const expiresAt = document.getElementById('judge-form-expires')?.value || '';
@@ -11049,10 +11234,6 @@ function setupJudgmentsControls() {
       const tokenVal = (document.getElementById('judge-form-token')?.value || '').trim().toUpperCase();
       const submitBtn = document.getElementById('btn-generate-judge-token');
 
-      if (!festId) {
-        showToast('Please select a Fest / Programme first.', 'warning');
-        return;
-      }
       if (!judgeName) {
         showToast('Please enter the Judge full name.', 'warning');
         return;
@@ -11061,7 +11242,7 @@ function setupJudgmentsControls() {
       if (submitBtn) submitBtn.disabled = true;
       try {
         const created = await db.createJudgeToken({
-          fest_id: festId,
+          fest_id: null,
           judge_name: judgeName,
           judge_email: judgeEmail,
           expires_at: expiresAt || null,
@@ -11073,43 +11254,345 @@ function setupJudgmentsControls() {
         const shareUrl = getShareablePortalUrl(created.token, 'judge.html');
         lastGeneratedJudgeToken = created.token;
         lastGeneratedJudgeLink = shareUrl;
+        lastCreatedJudgeId = created.id;
 
         const banner = document.getElementById('judge-generated-banner');
         const tokText = document.getElementById('judge-generated-token-text');
         const linkText = document.getElementById('judge-generated-link-text');
         const openLink = document.getElementById('judge-generated-open-link');
         const waLink = document.getElementById('btn-whatsapp-generated-judge');
-        const festTitle = (cachedEvents || []).find((ev) => ev.id === festId)?.title || 'Fest Competition';
+        const assignNewBtn = document.getElementById('btn-assign-programmes-new-judge');
         if (tokText) tokText.textContent = created.token;
         if (linkText) linkText.textContent = shareUrl;
         if (openLink) openLink.href = `judge.html?token=${encodeURIComponent(created.token)}`;
+        if (assignNewBtn) assignNewBtn.classList.remove('hidden');
         if (waLink) {
           waLink.href = buildWhatsAppShareUrl(
-            `Assalamu Alaikum ${judgeName}, you have been assigned as Judge for "${festTitle}".\nToken: ${created.token}\nDirect Judge Portal: ${shareUrl}`
+            `Assalamu Alaikum ${judgeName}, your Judge Portal login is ready.\nToken: ${created.token}\nDirect Judge Portal: ${shareUrl}`
           );
         }
         banner?.classList.remove('hidden');
 
-        const prevZone = document.getElementById('judge-form-zone-filter')?.value || '';
         form.reset();
-        const zEl = document.getElementById('judge-form-zone-filter');
-        if (zEl && prevZone) zEl.value = prevZone;
         fillFreshJudgeToken();
 
         if (created._cloudSyncWarning) {
           showToast(created._cloudSyncWarning, 'warning');
         } else {
-          showToast(`Judge token "${created.token}" generated for ${judgeName}!`, 'success');
+          showToast(`Added Judge "${judgeName}" (Code: ${created.token}). Assign programmes anytime from Programmes or the table below!`, 'success');
         }
-        logAudit('JUDGE_TOKEN_GENERATED', `Assigned Judge ${judgeName} to "${festTitle}" (Token: ${created.token})`);
+        logAudit('JUDGE_TOKEN_GENERATED', `Added standalone Judge ${judgeName} (Token: ${created.token})`);
         await refreshJudgmentsDataOnly();
       } catch (err) {
-        showToast('Failed to generate judge token: ' + err.message, 'error');
+        showToast('Failed to add judge: ' + err.message, 'error');
       } finally {
         if (submitBtn) submitBtn.disabled = false;
       }
     });
   }
+
+  initJudgeProgrammeAssignModal();
+}
+
+let assignModalState = {
+  mode: 'by-programme', // 'by-programme' | 'by-judge'
+  targetProgrammeId: '',
+  targetJudgeId: '',
+  draftSelectedIds: new Set(),
+};
+
+function updateAssignModalSelectedBadge() {
+  const badge = document.getElementById('assign-selected-count');
+  if (badge) badge.textContent = `${assignModalState.draftSelectedIds.size} selected`;
+}
+
+function renderAssignModalChecklist() {
+  const container = document.getElementById('assign-modal-checklist');
+  if (!container) return;
+  const search = (document.getElementById('assign-checklist-search')?.value || '').trim().toLowerCase();
+
+  if (assignModalState.mode === 'by-programme') {
+    const judges = [...(cachedJudgeTokens || [])].sort((a, b) => (a.judge_name || '').localeCompare(b.judge_name || ''));
+    const filtered = judges.filter((j) =>
+      !search ||
+      (j.judge_name || '').toLowerCase().includes(search) ||
+      (j.judge_email || '').toLowerCase().includes(search) ||
+      (j.token || '').toLowerCase().includes(search)
+    );
+    if (filtered.length === 0) {
+      container.innerHTML = '<div class="py-8 px-4 text-center text-xs text-slate-400">No judges added yet. Add judges first in Judges &amp; Approvals &rarr; Add a Judge.</div>';
+      updateAssignModalSelectedBadge();
+      return;
+    }
+    container.innerHTML = filtered.map((j) => {
+      const checked = assignModalState.draftSelectedIds.has(String(j.id));
+      const count = getJudgeAssignedEventIdsLocal(j).length;
+      const state = getEffectiveTokenState(j);
+      return `
+        <label class="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-slate-50 cursor-pointer">
+          <div class="flex items-center gap-3 min-w-0">
+            <input type="checkbox" class="assign-modal-item-cb w-4 h-4 accent-[#7F011F] rounded cursor-pointer" data-item-id="${escapeHtml(j.id)}" ${checked ? 'checked' : ''}/>
+            <div class="min-w-0">
+              <div class="font-bold text-slate-900 truncate">${escapeHtml(j.judge_name)}</div>
+              <div class="text-[11px] text-slate-500 font-mono">${escapeHtml(j.token)}${j.judge_email ? ` • ${escapeHtml(j.judge_email)}` : ''}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-semibold">${count} prog(s)</span>
+            ${state !== 'active' ? `<span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800 text-[10px] font-bold uppercase">${escapeHtml(state)}</span>` : ''}
+          </div>
+        </label>
+      `;
+    }).join('');
+  } else {
+    const zoneFilter = document.getElementById('assign-judge-zone-filter')?.value || '';
+    const events = getZoneFilteredEvents(zoneFilter, false);
+    const filtered = events.filter((ev) =>
+      !search ||
+      (ev.title || '').toLowerCase().includes(search) ||
+      (ev.code || '').toLowerCase().includes(search) ||
+      (ev.category || '').toLowerCase().includes(search)
+    );
+    if (filtered.length === 0) {
+      container.innerHTML = '<div class="py-8 px-4 text-center text-xs text-slate-400">No programmes match this Zone or search filter.</div>';
+      updateAssignModalSelectedBadge();
+      return;
+    }
+    container.innerHTML = filtered.map((ev) => {
+      const checked = assignModalState.draftSelectedIds.has(String(ev.id));
+      const jCount = getEventAssignedJudgeIdsLocal(ev.id).length;
+      return `
+        <label class="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-slate-50 cursor-pointer">
+          <div class="flex items-center gap-3 min-w-0">
+            <input type="checkbox" class="assign-modal-item-cb w-4 h-4 accent-[#7F011F] rounded cursor-pointer" data-item-id="${escapeHtml(ev.id)}" ${checked ? 'checked' : ''}/>
+            <div class="min-w-0">
+              <div class="font-bold text-slate-900 truncate">${ev.code ? `<span class="font-mono text-indigo-800 mr-1">[${escapeHtml(ev.code)}]</span>` : ''}${escapeHtml(ev.title || 'Untitled Programme')}</div>
+              <div class="text-[11px] text-slate-500">${escapeHtml(ev.category || 'General')} • Day ${ev.day_number || 1}${ev.time_slot ? ` • ${escapeHtml(ev.time_slot)}` : ''}</div>
+            </div>
+          </div>
+          <span class="px-2 py-0.5 rounded ${jCount > 0 ? 'bg-indigo-50 text-indigo-800 border border-indigo-200' : 'bg-slate-100 text-slate-500'} text-[10px] font-bold shrink-0">${jCount} judge(s)</span>
+        </label>
+      `;
+    }).join('');
+  }
+
+  container.querySelectorAll('.assign-modal-item-cb').forEach((cb) => {
+    cb.addEventListener('change', () => {
+      const id = cb.getAttribute('data-item-id');
+      if (!id) return;
+      if (cb.checked) assignModalState.draftSelectedIds.add(id);
+      else assignModalState.draftSelectedIds.delete(id);
+      updateAssignModalSelectedBadge();
+    });
+  });
+  updateAssignModalSelectedBadge();
+}
+
+function loadAssignModalTargetSelection() {
+  if (assignModalState.mode === 'by-programme') {
+    const eid = assignModalState.targetProgrammeId;
+    assignModalState.draftSelectedIds = new Set(eid ? getEventAssignedJudgeIdsLocal(eid) : []);
+  } else {
+    const jid = assignModalState.targetJudgeId;
+    const tok = (cachedJudgeTokens || []).find((t) => String(t.id) === String(jid));
+    assignModalState.draftSelectedIds = new Set(tok ? getJudgeAssignedEventIdsLocal(tok) : []);
+  }
+  renderAssignModalChecklist();
+}
+
+function syncAssignModalUi({ resetSelection = true } = {}) {
+  const byProg = assignModalState.mode === 'by-programme';
+  const btnModeProg = document.getElementById('btn-assign-mode-programme');
+  const btnModeJudge = document.getElementById('btn-assign-mode-judge');
+  const progRow = document.getElementById('assign-target-programme-row');
+  const judgeRow = document.getElementById('assign-target-judge-row');
+  const titleEl = document.getElementById('assign-modal-title');
+  const subEl = document.getElementById('assign-modal-subtitle');
+  const searchInput = document.getElementById('assign-checklist-search');
+
+  if (btnModeProg) {
+    btnModeProg.className = byProg
+      ? 'flex-1 py-2 px-3 rounded-lg font-bold text-xs transition-all cursor-pointer bg-white text-slate-900 shadow-xs'
+      : 'flex-1 py-2 px-3 rounded-lg font-bold text-xs transition-all cursor-pointer text-slate-600 hover:text-slate-900';
+  }
+  if (btnModeJudge) {
+    btnModeJudge.className = !byProg
+      ? 'flex-1 py-2 px-3 rounded-lg font-bold text-xs transition-all cursor-pointer bg-white text-slate-900 shadow-xs'
+      : 'flex-1 py-2 px-3 rounded-lg font-bold text-xs transition-all cursor-pointer text-slate-600 hover:text-slate-900';
+  }
+  progRow?.classList.toggle('hidden', !byProg);
+  judgeRow?.classList.toggle('hidden', byProg);
+
+  if (titleEl) {
+    titleEl.innerHTML = byProg
+      ? '<span class="material-symbols-outlined text-[20px]">gavel</span><span>Assign Judges to Programme</span>'
+      : '<span class="material-symbols-outlined text-[20px]">event_note</span><span>Assign Programmes to Judge</span>';
+  }
+  if (subEl) {
+    subEl.textContent = byProg
+      ? 'Tick one or more judges who will evaluate this programme.'
+      : 'Filter by Zone and tick all programmes this judge should score using their single login code.';
+  }
+  if (searchInput) {
+    searchInput.placeholder = byProg ? 'Search judge name or JDG code...' : 'Search programme code, title, or zone...';
+  }
+
+  const progZoneSel = document.getElementById('assign-prog-zone-filter');
+  const progSel = document.getElementById('assign-target-programme-select');
+  const judgeSel = document.getElementById('assign-target-judge-select');
+  const judgeZoneSel = document.getElementById('assign-judge-zone-filter');
+
+  const pZone = progZoneSel ? syncZoneFilterSelect(progZoneSel) : '';
+  if (judgeZoneSel) syncZoneFilterSelect(judgeZoneSel);
+
+  const pEvents = getZoneFilteredEvents(pZone, false);
+  if (progSel) {
+    progSel.innerHTML = pEvents.length === 0
+      ? '<option value="">No programmes available</option>'
+      : pEvents.map((ev) => {
+          const jCount = getEventAssignedJudgeIdsLocal(ev.id).length;
+          return `<option value="${escapeHtml(ev.id)}">${jCount > 0 ? `[${jCount}J] ` : ''}${ev.code ? `[${ev.code}] ` : ''}${escapeHtml(ev.title)} (${escapeHtml(ev.category || 'General')})</option>`;
+        }).join('');
+    if (assignModalState.targetProgrammeId && pEvents.some((e) => String(e.id) === String(assignModalState.targetProgrammeId))) {
+      progSel.value = assignModalState.targetProgrammeId;
+    } else if (pEvents[0]) {
+      progSel.value = pEvents[0].id;
+      assignModalState.targetProgrammeId = pEvents[0].id;
+    } else {
+      assignModalState.targetProgrammeId = '';
+    }
+  }
+
+  const judges = [...(cachedJudgeTokens || [])].sort((a, b) => (a.judge_name || '').localeCompare(b.judge_name || ''));
+  if (judgeSel) {
+    judgeSel.innerHTML = judges.length === 0
+      ? '<option value="">No judges added yet</option>'
+      : judges.map((j) => {
+          const c = getJudgeAssignedEventIdsLocal(j).length;
+          return `<option value="${escapeHtml(j.id)}">${escapeHtml(j.judge_name)} (${escapeHtml(j.token)}) — ${c} prog(s)</option>`;
+        }).join('');
+    if (assignModalState.targetJudgeId && judges.some((j) => String(j.id) === String(assignModalState.targetJudgeId))) {
+      judgeSel.value = assignModalState.targetJudgeId;
+    } else if (judges[0]) {
+      judgeSel.value = judges[0].id;
+      assignModalState.targetJudgeId = judges[0].id;
+    } else {
+      assignModalState.targetJudgeId = '';
+    }
+  }
+
+  if (resetSelection) {
+    loadAssignModalTargetSelection();
+  } else {
+    renderAssignModalChecklist();
+  }
+}
+
+window.openAssignJudgesToProgrammeModal = function openAssignJudgesToProgrammeModal(eventId = '') {
+  assignModalState.mode = 'by-programme';
+  assignModalState.targetProgrammeId = eventId || '';
+  const searchEl = document.getElementById('assign-checklist-search');
+  if (searchEl) searchEl.value = '';
+  const progZoneSel = document.getElementById('assign-prog-zone-filter');
+  if (progZoneSel && eventId) progZoneSel.value = '';
+  syncAssignModalUi({ resetSelection: true });
+  document.getElementById('modal-judge-programme-assign')?.classList.add('show');
+};
+
+window.openAssignProgrammesToJudgeModal = function openAssignProgrammesToJudgeModal(judgeTokenId = '') {
+  assignModalState.mode = 'by-judge';
+  assignModalState.targetJudgeId = judgeTokenId || '';
+  const searchEl = document.getElementById('assign-checklist-search');
+  if (searchEl) searchEl.value = '';
+  const judgeZoneSel = document.getElementById('assign-judge-zone-filter');
+  if (judgeZoneSel) judgeZoneSel.value = '';
+  syncAssignModalUi({ resetSelection: true });
+  document.getElementById('modal-judge-programme-assign')?.classList.add('show');
+};
+
+function initJudgeProgrammeAssignModal() {
+  const modal = document.getElementById('modal-judge-programme-assign');
+  if (!modal || modal.dataset.bound === 'true') return;
+  modal.dataset.bound = 'true';
+
+  document.getElementById('btn-assign-mode-programme')?.addEventListener('click', () => {
+    assignModalState.mode = 'by-programme';
+    syncAssignModalUi({ resetSelection: true });
+  });
+  document.getElementById('btn-assign-mode-judge')?.addEventListener('click', () => {
+    assignModalState.mode = 'by-judge';
+    syncAssignModalUi({ resetSelection: true });
+  });
+  document.getElementById('assign-prog-zone-filter')?.addEventListener('change', () => {
+    syncAssignModalUi({ resetSelection: true });
+  });
+  document.getElementById('assign-target-programme-select')?.addEventListener('change', (e) => {
+    assignModalState.targetProgrammeId = e.target.value;
+    loadAssignModalTargetSelection();
+  });
+  document.getElementById('assign-target-judge-select')?.addEventListener('change', (e) => {
+    assignModalState.targetJudgeId = e.target.value;
+    loadAssignModalTargetSelection();
+  });
+  document.getElementById('assign-judge-zone-filter')?.addEventListener('change', () => {
+    renderAssignModalChecklist();
+  });
+  document.getElementById('assign-checklist-search')?.addEventListener('input', () => {
+    renderAssignModalChecklist();
+  });
+
+  document.getElementById('btn-assign-select-all')?.addEventListener('click', () => {
+    modal.querySelectorAll('.assign-modal-item-cb').forEach((cb) => {
+      cb.checked = true;
+      const id = cb.getAttribute('data-item-id');
+      if (id) assignModalState.draftSelectedIds.add(id);
+    });
+    updateAssignModalSelectedBadge();
+  });
+  document.getElementById('btn-assign-clear-all')?.addEventListener('click', () => {
+    modal.querySelectorAll('.assign-modal-item-cb').forEach((cb) => {
+      cb.checked = false;
+      const id = cb.getAttribute('data-item-id');
+      if (id) assignModalState.draftSelectedIds.delete(id);
+    });
+    updateAssignModalSelectedBadge();
+  });
+
+  document.getElementById('btn-save-judge-programme-assignments')?.addEventListener('click', async () => {
+    const saveBtn = document.getElementById('btn-save-judge-programme-assignments');
+    if (saveBtn) saveBtn.disabled = true;
+    try {
+      const selected = Array.from(assignModalState.draftSelectedIds);
+      if (assignModalState.mode === 'by-programme') {
+        const eid = assignModalState.targetProgrammeId;
+        if (!eid) throw new Error('Please choose a Programme first.');
+        const res = await db.assignJudgesToProgramme(eid, selected);
+        const evt = (cachedEvents || []).find((e) => String(e.id) === String(eid));
+        logAudit('PROGRAMME_JUDGES_ASSIGNED', `Assigned ${selected.length} judge(s) to "${evt?.title || eid}"`);
+        showToast(
+          `Saved ${selected.length} judge(s) for "${evt?.title || 'Programme'}"${res?.usedFallbackCloud ? ' (using fallback sync until SQL 20261205 runs).' : '!'}`,
+          res?.usedFallbackCloud ? 'warning' : 'success'
+        );
+      } else {
+        const jid = assignModalState.targetJudgeId;
+        if (!jid) throw new Error('Please choose a Judge first.');
+        const res = await db.assignProgrammesToJudge(jid, selected);
+        const tok = (cachedJudgeTokens || []).find((t) => String(t.id) === String(jid));
+        logAudit('JUDGE_PROGRAMMES_ASSIGNED', `Assigned ${selected.length} programme(s) to Judge ${tok?.judge_name || jid}`);
+        showToast(
+          `Assigned ${selected.length} programme(s) to ${tok?.judge_name || 'Judge'}${res?.usedFallbackCloud ? ' (using fallback sync until SQL 20261205 runs).' : '!'}`,
+          res?.usedFallbackCloud ? 'warning' : 'success'
+        );
+      }
+      modal.classList.remove('show');
+      await refreshJudgmentsDataOnly();
+      renderEventsTab();
+    } catch (err) {
+      showToast('Failed to save assignments: ' + err.message, 'error');
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
+    }
+  });
 }
 
 // ==============================================================================

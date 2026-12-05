@@ -933,8 +933,113 @@ export const CORE_CLEAN_CATEGORIES = [
   { id: 'cat_senior', name: 'Senior', code: 'SNR', type: 'division', badge_color: 'purple', description: 'Senior Dars & Degree scholars', max_events: 5, active: true },
   { id: 'cat_junior', name: 'Junior', code: 'JNR', type: 'division', badge_color: 'indigo', description: 'Junior Dars scholars (Class 8-10)', max_events: 5, active: true },
   { id: 'cat_subjunior', name: 'Sub-Junior', code: 'SBJ', type: 'division', badge_color: 'cyan', description: 'Sub-Junior dars scholars', max_events: 4, active: true },
-  { id: 'cat_general', name: 'General', code: 'GEN', type: 'division', badge_color: 'emerald', description: 'Open across all divisions and participants', max_events: null, active: true }
+  { id: 'cat_general', name: 'General', code: 'GEN', type: 'genre', badge_color: 'emerald', description: 'Open across all divisions and participants', eligible_zones: ['high', 'mid', 'low'], max_events: null, active: true }
 ];
+
+// Normalize student zone & general track names consistently across live data and aliases
+export function normalizeZoneBucket(rawCategory = '') {
+  const v = String(rawCategory || '').trim().toLowerCase().replace(/\s+/g, ' ');
+  if (!v) return 'track:all_general';
+  if (/^general[\s_-]*a$/.test(v) || /\bgeneral[\s_-]*a\b/.test(v) || v === 'gena') return 'track:general_a';
+  if (/^general[\s_-]*b$/.test(v) || /\bgeneral[\s_-]*b\b/.test(v) || v === 'genb') return 'track:general_b';
+  if (v === 'general' || v === 'all general' || v === 'all-general' || v === 'allgeneral' || v === 'allg' || v === 'gen' || v === 'open') {
+    return 'track:all_general';
+  }
+  if (/\b(sub[\s_-]*junior|low[\s_-]*zone|lowzone|loz|sbj)\b/.test(v)) return 'zone:low';
+  if (/\b(junior|mid[\s_-]*zone|midzone|miz|jnr)\b/.test(v)) return 'zone:mid';
+  if (/\b(high[\s_-]*zone|highzone|senior|hiz|snr)\b/.test(v)) return 'zone:high';
+  return `custom:${v}`;
+}
+
+export function isGeneralTrackCategory(categoryName = '', categories = []) {
+  const bucket = normalizeZoneBucket(categoryName);
+  if (bucket.startsWith('track:')) return true;
+  const norm = String(categoryName || '').trim().toLowerCase();
+  const meta = (Array.isArray(categories) ? categories : []).find(
+    (c) => String(c?.name || '').trim().toLowerCase() === norm || String(c?.id || '').trim().toLowerCase() === norm
+  );
+  return Boolean(meta && meta.type === 'genre');
+}
+
+export function getStudentDivisionCategories(categories = []) {
+  const list = Array.isArray(categories) && categories.length > 0 ? categories : CORE_CLEAN_CATEGORIES;
+  const divisions = list.filter((c) => c && c.active !== false && !isGeneralTrackCategory(c.name, list));
+  return divisions.length > 0 ? divisions : CORE_CLEAN_CATEGORIES.filter((c) => c.type === 'division');
+}
+
+export function getZoneEligibilitySummary(studentCategory = '') {
+  const b = normalizeZoneBucket(studentCategory);
+  if (b === 'zone:high') {
+    return 'Auto-eligible for High Zone, General A, and All General programmes.';
+  }
+  if (b === 'zone:mid') {
+    return 'Auto-eligible for Mid Zone, General B, and All General programmes.';
+  }
+  if (b === 'zone:low') {
+    return 'Auto-eligible for Low Zone, General B, and All General programmes.';
+  }
+  if (b.startsWith('custom:')) {
+    return `Auto-eligible for ${studentCategory}, General B, and All General programmes.`;
+  }
+  return 'Open to All General programmes.';
+}
+
+export function checkStudentProgrammeEligibility(studentCategory = '', programmeCategory = '', categories = []) {
+  const stuBucket = normalizeZoneBucket(studentCategory);
+  const progBucket = normalizeZoneBucket(programmeCategory);
+  const stuLabel = String(studentCategory || 'Student').trim() || 'Student';
+  const progLabel = String(programmeCategory || 'Programme').trim() || 'Programme';
+
+  // Honor explicit category metadata eligible_zones if configured cleanly
+  const normProg = progLabel.toLowerCase();
+  const progMeta = (Array.isArray(categories) ? categories : []).find(
+    (c) => String(c?.name || '').trim().toLowerCase() === normProg
+  );
+  if (progMeta && Array.isArray(progMeta.eligible_zones) && progMeta.eligible_zones.length > 0) {
+    const allowed = new Set(progMeta.eligible_zones.map((z) => String(z || '').trim().toLowerCase()));
+    const zoneShort = stuBucket.replace(/^zone:/, '').replace(/^custom:/, '');
+    if (allowed.has('all') || allowed.has(zoneShort) || allowed.has(stuLabel.toLowerCase())) {
+      return { eligible: true, reason: `Eligible for ${progLabel}` };
+    }
+    // Fall through if bucket aliases cover general rules when custom metadata exists
+    if (progBucket === 'track:all_general' && (stuBucket.startsWith('zone:') || stuBucket.startsWith('custom:'))) {
+      return { eligible: true, reason: 'Open to all zones (All General)' };
+    }
+    return { eligible: false, reason: `${progLabel} is restricted to configured eligible zones` };
+  }
+
+  if (progBucket === 'track:all_general') {
+    return { eligible: true, reason: 'Open to all zones (All General)' };
+  }
+  if (progBucket === 'track:general_a') {
+    if (stuBucket === 'zone:high') {
+      return { eligible: true, reason: 'Senior / High Zone eligible for General A' };
+    }
+    return { eligible: false, reason: 'General A is only for High Zone (Senior) participants' };
+  }
+  if (progBucket === 'track:general_b') {
+    if (stuBucket === 'zone:high') {
+      return { eligible: false, reason: 'General B is only for Mid Zone & Low Zone participants' };
+    }
+    if (stuBucket.startsWith('zone:') || stuBucket.startsWith('custom:')) {
+      return { eligible: true, reason: 'Eligible for General B track' };
+    }
+    return { eligible: false, reason: 'Student must belong to a Mid or Low Zone division' };
+  }
+
+  if (stuBucket === progBucket) {
+    return { eligible: true, reason: `Matches ${progLabel}` };
+  }
+  return { eligible: false, reason: `Requires ${progLabel} (enrolled in ${stuLabel})` };
+}
+
+export function getProgrammeEligibilityBadgeText(programmeCategory = '') {
+  const b = normalizeZoneBucket(programmeCategory);
+  if (b === 'track:all_general') return 'All Zones Eligible';
+  if (b === 'track:general_a') return 'High Zone (Senior) Only';
+  if (b === 'track:general_b') return 'Mid & Low Zones Only';
+  return `${String(programmeCategory || 'Division').trim()} Only`;
+}
 
 export const DEMO_CATEGORY_IDS = new Set([
   'cat_khadima', 'cat_aaliya', 'cat_sanawiyya', 'cat_hifz',
@@ -2385,7 +2490,7 @@ export const db = {
           ({ data, error } = await restSelect('fest_settings', 'select=site_restrictions&id=eq.1&limit=1', { single: true }));
         }
         if (!error && data?.site_restrictions && typeof data.site_restrictions === 'object' && Object.keys(data.site_restrictions).length > 0) {
-          const { _fest_dates, _rank_points, ...cleanRes } = data.site_restrictions;
+          const { _fest_dates, _rank_points, _judge_fest_assignments, ...cleanRes } = data.site_restrictions;
           const cloudRes = { ...defaultRestrictions, ...cleanRes };
           localStorage.setItem('almurafaqa_restrictions', JSON.stringify(cloudRes));
           return cloudRes;
@@ -2423,6 +2528,9 @@ export const db = {
           }
           if (curRow?.site_restrictions?._rank_points) {
             cloudPayload._rank_points = curRow.site_restrictions._rank_points;
+          }
+          if (curRow?.site_restrictions?._judge_fest_assignments) {
+            cloudPayload._judge_fest_assignments = curRow.site_restrictions._judge_fest_assignments;
           }
         } catch (_) {}
         await client
@@ -3116,18 +3224,26 @@ export const db = {
       return null;
     }
 
-    const [leaders, events, allStudents, existingAssignments, existingRegs] = await Promise.all([
+    const [leaders, events, allStudents, existingAssignments, existingRegs, categories] = await Promise.all([
       this.getTeamLeaders(),
       this.getEvents(),
       this.getTeamStudents(teamLeaderId),
       this.getTeamAssignments(teamLeaderId),
       this.getRegistrations(),
+      this.getCategories(),
     ]);
     const leader = leaders.find((l) => l.id === teamLeaderId);
     const event = events.find((e) => e.id === eventId);
     const assignedStudents = allStudents.filter((s) => studentIds.includes(s.id));
 
     if (!leader || !event) throw new Error('Invalid leader or event reference.');
+
+    for (const stu of assignedStudents) {
+      const eligibility = checkStudentProgrammeEligibility(stu.category, event.category, categories);
+      if (!eligibility.eligible) {
+        throw new Error(`${stu.student_name} (${stu.category}) cannot join "${event.title}": ${eligibility.reason}.`);
+      }
+    }
 
     const existingAssignment = existingAssignments.find((a) => a.team_leader_id === teamLeaderId && a.event_id === eventId);
     const existingReg = existingAssignment?.registration_id
@@ -3524,9 +3640,17 @@ export const db = {
   async createJudgeToken(data) {
     const cleanName = sanitizePlainText(data?.judge_name || '', 160);
     const cleanEmail = sanitizePlainText(data?.judge_email || '', 180);
-    const festId = String(data?.fest_id || '').trim();
+    const rawFestId = String(data?.fest_id || '').trim();
+    const festId = rawFestId || null;
+    const initialAssignedIds = Array.from(
+      new Set(
+        (Array.isArray(data?.assigned_event_ids) ? data.assigned_event_ids : (festId ? [festId] : []))
+          .map((id) => String(id || '').trim())
+          .filter(Boolean)
+      )
+    );
+    const primaryFestId = festId || initialAssignedIds[0] || null;
     if (!cleanName) throw new Error('Judge name is required.');
-    if (!festId) throw new Error('Please select an assigned Fest / Programme.');
 
     const cleanToken = sanitizePlainText(data?.token || generateJudgeToken(), 32).toUpperCase().replace(/\s+/g, '-');
     let expiresIso = null;
@@ -3544,7 +3668,7 @@ export const db = {
       token: cleanToken,
       judge_name: cleanName,
       judge_email: cleanEmail,
-      fest_id: festId,
+      fest_id: primaryFestId,
       is_active: data?.is_active !== false,
       expires_at: expiresIso,
       last_activity_at: null,
@@ -3553,6 +3677,7 @@ export const db = {
     };
 
     let cloudError = null;
+    let schemaNotNullBlock = false;
     if (!this.isOfflineTestMode() && this.isLive()) {
       const client = await getSupabaseClient(2500);
       try {
@@ -3580,6 +3705,14 @@ export const db = {
           if (weightNum !== 1 || cleanInstructions) {
             try { await this.updateJudgeAssignmentWeight(inserted.id, weightNum, cleanInstructions); } catch (_) {}
           }
+          if (initialAssignedIds.length > 0) {
+            try {
+              await this.assignProgrammesToJudge(inserted.id, initialAssignedIds, {
+                weight: weightNum,
+                instructions: cleanInstructions,
+              });
+            } catch (_) {}
+          }
           const enriched = { ...inserted, weight: weightNum, instructions: cleanInstructions };
           const list = await this.getJudgeTokens();
           if (!list.some((t) => t.id === enriched.id)) list.unshift(enriched);
@@ -3593,17 +3726,26 @@ export const db = {
           if (String(error.code) === '23503') {
             throw new Error('Selected Fest does not exist in the cloud database yet. Sync events first.');
           }
-          if (!isMissingRelationOrFnError(error)) {
+          if (String(error.code) === '23502' && !primaryFestId) {
+            schemaNotNullBlock = true;
+            cloudError = error;
+          } else if (!isMissingRelationOrFnError(error)) {
             throw new Error(error.message || 'Failed to save judge token to Supabase.');
+          } else {
+            cloudError = error;
+            this._judgeCloudSyncState = 'missing_tables';
           }
-          cloudError = error;
-          this._judgeCloudSyncState = 'missing_tables';
         }
       } catch (err) {
-        if (!isMissingRelationOrFnError(err) && !/failed to fetch|networkerror|timed out/i.test(String(err?.message || ''))) {
+        if (
+          !isMissingRelationOrFnError(err) &&
+          String(err?.code) !== '23502' &&
+          !/failed to fetch|networkerror|timed out/i.test(String(err?.message || ''))
+        ) {
           throw err;
         }
         cloudError = err;
+        if (String(err?.code) === '23502' && !primaryFestId) schemaNotNullBlock = true;
         if (isMissingRelationOrFnError(err)) this._judgeCloudSyncState = 'missing_tables';
       }
     }
@@ -3615,12 +3757,23 @@ export const db = {
     if (weightNum !== 1 || cleanInstructions) {
       try { await this.updateJudgeAssignmentWeight(localRecord.id, weightNum, cleanInstructions); } catch (_) {}
     }
-    try { localStorage.setItem(STORAGE_KEYS.JUDGE_TOKENS, JSON.stringify(list)); } catch (_) {}
+    if (initialAssignedIds.length > 0) {
+      try {
+        await this.assignProgrammesToJudge(localRecord.id, initialAssignedIds, {
+          weight: weightNum,
+          instructions: cleanInstructions,
+        });
+      } catch (_) {}
+    }
 
     if (this.isLive() && cloudError) {
-      localRecord._cloudSyncWarning = isMissingRelationOrFnError(cloudError)
-        ? 'Cloud table "judge_tokens" is missing in Supabase. Run migrations/20261128_add_judge_judgment_system.sql in Supabase SQL Editor.'
-        : `Cloud sync failed (${cloudError.message}). Saved locally only.`;
+      if (schemaNotNullBlock) {
+        localRecord._cloudSyncWarning = 'Saved locally only: run migrations/20261205_standalone_judges_multi_programme.sql in Supabase SQL Editor so Judges can be stored without a programme first.';
+      } else {
+        localRecord._cloudSyncWarning = isMissingRelationOrFnError(cloudError)
+          ? 'Cloud table "judge_tokens" is missing in Supabase. Run migrations/20261128_add_judge_judgment_system.sql in Supabase SQL Editor.'
+          : `Cloud sync failed (${cloudError.message}). Saved locally only.`;
+      }
     }
     return localRecord;
   },
@@ -3698,7 +3851,301 @@ export const db = {
       const cleaned = entries.filter((e) => e.judge_token_id !== id);
       try { localStorage.setItem(STORAGE_KEYS.JUDGMENT_ENTRIES, JSON.stringify(cleaned)); } catch (_) {}
     }
+    const assigns = safeParseJson(localStorage.getItem(STORAGE_KEYS.JUDGE_ASSIGNMENTS), []);
+    if (Array.isArray(assigns)) {
+      const cleanedAssigns = assigns.filter((a) => a.judge_token_id !== id);
+      try { localStorage.setItem(STORAGE_KEYS.JUDGE_ASSIGNMENTS, JSON.stringify(cleanedAssigns)); } catch (_) {}
+    }
+    try {
+      await this._syncFallbackJudgeProgrammeMap((prevMap) => {
+        const nextMap = { ...prevMap };
+        delete nextMap[id];
+        return nextMap;
+      });
+    } catch (_) {}
     return true;
+  },
+
+  async _readFallbackJudgeProgrammeMap() {
+    if (!this.isOfflineTestMode() && this.isLive()) {
+      try {
+        const client = supabase || null;
+        let data = null;
+        let error = null;
+        if (client) {
+          ({ data, error } = await client.from('fest_settings').select('site_restrictions').eq('id', 1).maybeSingle());
+        } else {
+          ({ data, error } = await restSelect('fest_settings', 'select=site_restrictions&id=eq.1&limit=1', { single: true }));
+        }
+        const mapObj = data?.site_restrictions?._judge_fest_assignments;
+        if (!error && mapObj && typeof mapObj === 'object' && !Array.isArray(mapObj)) {
+          return mapObj;
+        }
+      } catch (_) {}
+    }
+    const localAll = safeParseJson(typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.JUDGE_ASSIGNMENTS) : null, []) || [];
+    const out = {};
+    (Array.isArray(localAll) ? localAll : []).forEach((a) => {
+      if (!a?.judge_token_id || !a?.event_id) return;
+      if (!Array.isArray(out[a.judge_token_id])) out[a.judge_token_id] = [];
+      if (!out[a.judge_token_id].some((x) => x.event_id === a.event_id)) {
+        out[a.judge_token_id].push({
+          id: a.id || generateUuid(),
+          judge_token_id: a.judge_token_id,
+          event_id: a.event_id,
+          weight: Number(a.weight ?? 1) || 1,
+          instructions: a.instructions || '',
+          created_at: a.created_at || new Date().toISOString(),
+          updated_at: a.updated_at || new Date().toISOString(),
+        });
+      }
+    });
+    return out;
+  },
+
+  async _syncFallbackJudgeProgrammeMap(mutatorFn) {
+    const prevMap = await this._readFallbackJudgeProgrammeMap();
+    const nextMap = typeof mutatorFn === 'function' ? mutatorFn(prevMap || {}) : (prevMap || {});
+    const flatRows = [];
+    Object.entries(nextMap || {}).forEach(([judgeTokenId, arr]) => {
+      (Array.isArray(arr) ? arr : []).forEach((item) => {
+        if (!item?.event_id) return;
+        flatRows.push({
+          id: item.id || generateUuid(),
+          judge_token_id: judgeTokenId,
+          event_id: item.event_id,
+          weight: Number(item.weight ?? 1) || 1,
+          instructions: item.instructions || '',
+          created_at: item.created_at || new Date().toISOString(),
+          updated_at: item.updated_at || new Date().toISOString(),
+        });
+      });
+    });
+    try { localStorage.setItem(STORAGE_KEYS.JUDGE_ASSIGNMENTS, JSON.stringify(flatRows)); } catch (_) {}
+
+    if (!this.isOfflineTestMode() && this.isLive()) {
+      try {
+        const client = await getSupabaseClient(2500);
+        if (client) {
+          const { data: curRow } = await client.from('fest_settings').select('site_restrictions').eq('id', 1).maybeSingle();
+          const prevRes = (curRow?.site_restrictions && typeof curRow.site_restrictions === 'object') ? curRow.site_restrictions : {};
+          const nextRes = { ...prevRes, _judge_fest_assignments: nextMap };
+          await client.from('fest_settings').update({ site_restrictions: nextRes }).eq('id', 1);
+        }
+      } catch (err) {
+        console.warn('[Fallback judge assignments sync]', err?.message || err);
+      }
+    }
+    return flatRows;
+  },
+
+  async getJudgeProgrammeAssignments({ eventId = null, judgeTokenId = null } = {}) {
+    let rows = null;
+    if (!this.isOfflineTestMode() && this.isLive()) {
+      try {
+        const client = supabase || null;
+        const filters = [];
+        if (eventId) filters.push(`event_id=eq.${encodeURIComponent(eventId)}`);
+        if (judgeTokenId) filters.push(`judge_token_id=eq.${encodeURIComponent(judgeTokenId)}`);
+        let qRes;
+        if (client) {
+          let q = client.from('judge_fest_assignments').select('*').order('created_at', { ascending: true });
+          if (eventId) q = q.eq('event_id', eventId);
+          if (judgeTokenId) q = q.eq('judge_token_id', judgeTokenId);
+          qRes = await q;
+        } else {
+          const qs = `select=*&order=created_at.asc${filters.length ? `&${filters.join('&')}` : ''}`;
+          qRes = await restSelect('judge_fest_assignments', qs);
+        }
+        if (!qRes.error && Array.isArray(qRes.data)) {
+          rows = qRes.data;
+          this._judgeMultiProgTableState = 'ready';
+          if (!eventId && !judgeTokenId) {
+            try { localStorage.setItem(STORAGE_KEYS.JUDGE_ASSIGNMENTS, JSON.stringify(rows)); } catch (_) {}
+          }
+        } else if (qRes.error && isMissingRelationOrFnError(qRes.error)) {
+          this._judgeMultiProgTableState = 'missing';
+        }
+      } catch (err) {
+        if (isMissingRelationOrFnError(err)) this._judgeMultiProgTableState = 'missing';
+      }
+    }
+
+    if (rows === null) {
+      const fbMap = await this._readFallbackJudgeProgrammeMap();
+      rows = [];
+      Object.entries(fbMap).forEach(([jid, arr]) => {
+        (Array.isArray(arr) ? arr : []).forEach((item) => {
+          if (item?.event_id) {
+            rows.push({
+              id: item.id || generateUuid(),
+              judge_token_id: jid,
+              event_id: item.event_id,
+              weight: Number(item.weight ?? 1) || 1,
+              instructions: item.instructions || '',
+              created_at: item.created_at || new Date().toISOString(),
+              updated_at: item.updated_at || new Date().toISOString(),
+            });
+          }
+        });
+      });
+    }
+
+    return rows.filter((r) => (!eventId || r.event_id === eventId) && (!judgeTokenId || r.judge_token_id === judgeTokenId));
+  },
+
+  async getAssignedEventIdsForToken(tokenOrId, preloadedLinks = null) {
+    const tokId = typeof tokenOrId === 'string' ? tokenOrId : tokenOrId?.id;
+    const legacyFestId = typeof tokenOrId === 'object' ? tokenOrId?.fest_id : null;
+    if (!tokId) return legacyFestId ? [legacyFestId] : [];
+    const links = Array.isArray(preloadedLinks)
+      ? preloadedLinks.filter((l) => l.judge_token_id === tokId)
+      : await this.getJudgeProgrammeAssignments({ judgeTokenId: tokId });
+    const seen = new Set();
+    const out = [];
+    links.forEach((l) => {
+      if (l?.event_id && !seen.has(l.event_id)) {
+        seen.add(l.event_id);
+        out.push(l.event_id);
+      }
+    });
+    if (legacyFestId && !seen.has(legacyFestId)) {
+      seen.add(legacyFestId);
+      out.push(legacyFestId);
+    }
+    return out;
+  },
+
+  async assignProgrammesToJudge(judgeTokenId, eventIds = [], { weight = null, instructions = null } = {}) {
+    if (!judgeTokenId) throw new Error('Judge record ID is required.');
+    const cleanIds = Array.from(new Set((Array.isArray(eventIds) ? eventIds : []).map((x) => String(x || '').trim()).filter(Boolean)));
+    const tokens = await this.getJudgeTokens();
+    const tok = tokens.find((t) => t.id === judgeTokenId);
+    const numWeight = weight !== null && weight !== undefined
+      ? Math.round(Math.max(0.1, Math.min(100, Number(weight) || 1)) * 100) / 100
+      : Number(tok?.weight ?? 1) || 1;
+    const cleanInstr = instructions !== null && instructions !== undefined
+      ? sanitizePlainText(instructions, 1000)
+      : sanitizePlainText(tok?.programme_instructions || tok?.instructions || '', 1000);
+    const nowIso = new Date().toISOString();
+
+    let cloudSynced = false;
+    let usedFallbackCloud = false;
+    if (!this.isOfflineTestMode() && this.isLive()) {
+      const client = await getSupabaseClient(3000);
+      try {
+        let existingRes = client
+          ? await client.from('judge_fest_assignments').select('id, event_id').eq('judge_token_id', judgeTokenId)
+          : await restSelect('judge_fest_assignments', `select=id,event_id&judge_token_id=eq.${encodeURIComponent(judgeTokenId)}`);
+
+        if (!existingRes.error) {
+          this._judgeMultiProgTableState = 'ready';
+          const existingRows = Array.isArray(existingRes.data) ? existingRes.data : [];
+          const removeIds = existingRows.filter((r) => !cleanIds.includes(r.event_id)).map((r) => r.event_id);
+          for (const remEvId of removeIds) {
+            if (client) {
+              await client.from('judge_fest_assignments').delete().eq('judge_token_id', judgeTokenId).eq('event_id', remEvId);
+            } else {
+              await restMutate('DELETE', 'judge_fest_assignments', `judge_token_id=eq.${encodeURIComponent(judgeTokenId)}&event_id=eq.${encodeURIComponent(remEvId)}`, null, { prefer: '' });
+            }
+          }
+          if (cleanIds.length > 0) {
+            const payloadRows = cleanIds.map((evId) => ({
+              judge_token_id: judgeTokenId,
+              event_id: evId,
+              weight: numWeight,
+              instructions: cleanInstr,
+              updated_at: nowIso,
+            }));
+            const upRes = client
+              ? await client.from('judge_fest_assignments').upsert(payloadRows, { onConflict: 'judge_token_id,event_id' }).select()
+              : await restMutate('POST', 'judge_fest_assignments', 'on_conflict=judge_token_id,event_id&select=*', payloadRows, { prefer: 'resolution=merge-duplicates,return=representation' });
+            if (upRes.error) throw new Error(upRes.error.message || 'Failed to save judge programme assignments.');
+          }
+          try {
+            await this.updateJudgeToken(judgeTokenId, { fest_id: cleanIds[0] || null });
+          } catch (_) {}
+          cloudSynced = true;
+        } else if (isMissingRelationOrFnError(existingRes.error)) {
+          this._judgeMultiProgTableState = 'missing';
+          usedFallbackCloud = true;
+        } else {
+          throw new Error(existingRes.error.message || 'Failed to update judge assignments.');
+        }
+      } catch (err) {
+        if (isMissingRelationOrFnError(err)) {
+          this._judgeMultiProgTableState = 'missing';
+          usedFallbackCloud = true;
+        } else if (!isNetworkTransportError(err)) {
+          throw err;
+        }
+      }
+    }
+
+    await this._syncFallbackJudgeProgrammeMap((prevMap) => ({
+      ...prevMap,
+      [judgeTokenId]: cleanIds.map((evId) => ({
+        id: generateUuid(),
+        judge_token_id: judgeTokenId,
+        event_id: evId,
+        weight: numWeight,
+        instructions: cleanInstr,
+        created_at: nowIso,
+        updated_at: nowIso,
+      })),
+    }));
+
+    const updatedTokens = tokens.map((t) => (t.id === judgeTokenId ? { ...t, fest_id: cleanIds[0] || null, updated_at: nowIso } : t));
+    try { localStorage.setItem(STORAGE_KEYS.JUDGE_TOKENS, JSON.stringify(updatedTokens)); } catch (_) {}
+
+    if (usedFallbackCloud && cleanIds.length > 0) {
+      try { await this.updateJudgeToken(judgeTokenId, { fest_id: cleanIds[0] }); } catch (_) {}
+    }
+
+    return {
+      judgeTokenId,
+      eventIds: cleanIds,
+      cloudSynced,
+      usedFallbackCloud,
+    };
+  },
+
+  async assignJudgesToProgramme(eventId, judgeTokenIds = []) {
+    if (!eventId) throw new Error('Programme ID is required.');
+    const targetJudgeIds = new Set((Array.isArray(judgeTokenIds) ? judgeTokenIds : []).map((x) => String(x || '').trim()).filter(Boolean));
+    const [tokens, allLinks] = await Promise.all([
+      this.getJudgeTokens(),
+      this.getJudgeProgrammeAssignments(),
+    ]);
+
+    const linksByJudge = new Map();
+    tokens.forEach((t) => {
+      const set = new Set();
+      if (t.fest_id) set.add(t.fest_id);
+      linksByJudge.set(t.id, set);
+    });
+    allLinks.forEach((l) => {
+      if (!l?.judge_token_id || !l?.event_id) return;
+      if (!linksByJudge.has(l.judge_token_id)) linksByJudge.set(l.judge_token_id, new Set());
+      linksByJudge.get(l.judge_token_id).add(l.event_id);
+    });
+
+    let lastResult = null;
+    for (const tok of tokens) {
+      const currentSet = linksByJudge.get(tok.id) || new Set();
+      const currentlyAssigned = currentSet.has(eventId);
+      const shouldBeAssigned = targetJudgeIds.has(tok.id);
+      if (currentlyAssigned === shouldBeAssigned) continue;
+      if (shouldBeAssigned) currentSet.add(eventId);
+      else currentSet.delete(eventId);
+      lastResult = await this.assignProgrammesToJudge(tok.id, Array.from(currentSet));
+    }
+
+    return {
+      eventId,
+      judgeTokenIds: Array.from(targetJudgeIds),
+      usedFallbackCloud: Boolean(lastResult?.usedFallbackCloud || this._judgeMultiProgTableState === 'missing'),
+    };
   },
 
   async getJudgmentEntries(festId = null) {
@@ -3819,22 +4266,69 @@ export const db = {
     return updatedLocal;
   },
 
-  async verifyJudgeToken(rawToken, { touchActivity = true } = {}) {
+  async verifyJudgeToken(rawToken, { touchActivity = true, festId = null } = {}) {
     const cleanToken = sanitizePlainText(rawToken || '', 64).toUpperCase().replace(/\s+/g, '-');
     if (!cleanToken) throw new Error('Please enter a valid judge access token.');
+
+    const eventsPromise = this.getEvents();
+    const linksPromise = this.getJudgeProgrammeAssignments();
 
     let rpcMissing = false;
     if (this.isLive()) {
       try {
         const client = await getSupabaseClient(2500);
         if (touchActivity) {
-          const { data, error } = client
-            ? await client.rpc('verify_judge_token', { p_token: cleanToken })
-            : await restRpc('verify_judge_token', { p_token: cleanToken });
+          let rpcRes = client
+            ? await client.rpc('verify_judge_token', festId ? { p_token: cleanToken, p_fest_id: festId } : { p_token: cleanToken })
+            : await restRpc('verify_judge_token', festId ? { p_token: cleanToken, p_fest_id: festId } : { p_token: cleanToken });
 
+          // Pre-migration compatibility: retry single-arg RPC if 2-arg signature not installed yet
+          if (festId && rpcRes.error && isMissingRelationOrFnError(rpcRes.error)) {
+            rpcRes = client
+              ? await client.rpc('verify_judge_token', { p_token: cleanToken })
+              : await restRpc('verify_judge_token', { p_token: cleanToken });
+          }
+
+          const { data, error } = rpcRes;
           if (!error && data && data.tokenRecord) {
             this._judgeCloudSyncState = 'ready';
-            return data;
+            const [events, allLinks] = await Promise.all([eventsPromise, linksPromise]);
+            const eventsById = new Map((events || []).map((e) => [e.id, e]));
+            const tok = data.tokenRecord;
+
+            let assignedFests = Array.isArray(data.assignedFests) ? data.assignedFests.filter(Boolean) : [];
+            if (assignedFests.length === 0) {
+              const assignedIds = await this.getAssignedEventIdsForToken(tok, allLinks);
+              assignedFests = assignedIds.map((eid) => eventsById.get(eid)).filter(Boolean);
+              if (data.fest && !assignedFests.some((f) => f.id === data.fest.id)) {
+                assignedFests.unshift(data.fest);
+              }
+            }
+            assignedFests = sortEventsList(assignedFests, { byDayFirst: false });
+
+            let selectedFest = data.fest || null;
+            if (festId) {
+              const match = assignedFests.find((f) => f.id === festId);
+              if (match) selectedFest = match;
+            }
+            if (!selectedFest && assignedFests.length > 0) {
+              selectedFest = assignedFests[0];
+            }
+
+            const entries = Array.isArray(data.entries) && data.entries.length > 0
+              ? data.entries
+              : (await this.getJudgmentEntries()).filter((e) => e.judge_token_id === tok.id);
+            const selectedEntry = selectedFest
+              ? (entries.find((e) => e.fest_id === selectedFest.id && e.judge_token_id === tok.id) || (data.entry?.fest_id === selectedFest.id ? data.entry : null))
+              : null;
+
+            return {
+              tokenRecord: tok,
+              fest: selectedFest,
+              assignedFests,
+              entry: selectedEntry,
+              entries,
+            };
           }
           if (error) {
             if (!isMissingRelationOrFnError(error)) {
@@ -3854,11 +4348,23 @@ export const db = {
             if (tokRow.expires_at && Date.parse(tokRow.expires_at) <= Date.now()) {
               throw new Error('This access token has expired. Please contact the festival administration.');
             }
-            const festObj = tokRow.events || null;
-            if (!festObj) throw new Error('The fest assigned to this token could not be found.');
-            const entries = await this.getJudgmentEntries(tokRow.fest_id);
-            const entry = entries.find((e) => e.fest_id === tokRow.fest_id && e.judge_token_id === tokRow.id) || null;
-            return { tokenRecord: tokRow, fest: festObj, entry };
+            const [events, allLinks] = await Promise.all([eventsPromise, linksPromise]);
+            const eventsById = new Map((events || []).map((e) => [e.id, e]));
+            const assignedIds = await this.getAssignedEventIdsForToken(tokRow, allLinks);
+            let assignedFests = assignedIds.map((eid) => eventsById.get(eid)).filter(Boolean);
+            if (assignedFests.length === 0 && tokRow.events) assignedFests = [tokRow.events];
+            assignedFests = sortEventsList(assignedFests, { byDayFirst: false });
+
+            if (tokRow.fest_id && assignedFests.length === 0) {
+              throw new Error('The fest assigned to this token could not be found.');
+            }
+
+            const selectedFest = (festId ? assignedFests.find((f) => f.id === festId) : null) || assignedFests[0] || null;
+            const entries = (await this.getJudgmentEntries()).filter((e) => e.judge_token_id === tokRow.id);
+            const entry = selectedFest
+              ? (entries.find((e) => e.fest_id === selectedFest.id && e.judge_token_id === tokRow.id) || null)
+              : null;
+            return { tokenRecord: tokRow, fest: selectedFest, assignedFests, entry, entries };
           }
         }
       } catch (err) {
@@ -3877,23 +4383,31 @@ export const db = {
       throw new Error('This access token has expired. Please contact the festival administration.');
     }
 
-    const events = await this.getEvents();
-    const fest = tok.events || events.find((e) => e.id === tok.fest_id) || null;
-    if (!fest) {
+    const [events, allLinks] = await Promise.all([eventsPromise, linksPromise]);
+    const eventsById = new Map((events || []).map((e) => [e.id, e]));
+    const assignedIds = await this.getAssignedEventIdsForToken(tok, allLinks);
+    let assignedFests = assignedIds.map((eid) => eventsById.get(eid)).filter(Boolean);
+    if (assignedFests.length === 0 && tok.events) assignedFests = [tok.events];
+    assignedFests = sortEventsList(assignedFests, { byDayFirst: false });
+
+    if (tok.fest_id && assignedFests.length === 0) {
       throw new Error('The fest assigned to this token could not be found.');
     }
 
+    const fest = (festId ? assignedFests.find((f) => f.id === festId) : null) || assignedFests[0] || null;
     const now = touchActivity ? new Date().toISOString() : (tok.last_activity_at || null);
     if (touchActivity) {
       try { await this.updateJudgeToken(tok.id, { last_activity_at: now }); } catch (_) {}
     }
 
-    const entries = await this.getJudgmentEntries(tok.fest_id);
-    const entry = entries.find((e) => e.fest_id === tok.fest_id && e.judge_token_id === tok.id) || null;
+    const entries = (await this.getJudgmentEntries()).filter((e) => e.judge_token_id === tok.id);
+    const entry = fest ? (entries.find((e) => e.fest_id === fest.id && e.judge_token_id === tok.id) || null) : null;
     return {
       tokenRecord: { ...tok, last_activity_at: now },
       fest,
+      assignedFests,
       entry,
+      entries,
       _rpcFallback: rpcMissing,
     };
   },
@@ -3946,9 +4460,10 @@ export const db = {
     }
 
     // Fallback when RPC is missing or offline
-    const verified = await this.verifyJudgeToken(cleanToken);
-    if (!verified?.tokenRecord || verified.tokenRecord.fest_id !== festId) {
-      throw new Error('Unauthorized scope: this token is restricted to its assigned fest.');
+    const verified = await this.verifyJudgeToken(cleanToken, { touchActivity: false, festId });
+    const assignedIds = await this.getAssignedEventIdsForToken(verified?.tokenRecord);
+    if (!verified?.tokenRecord || !assignedIds.includes(festId)) {
+      throw new Error('Unauthorized scope: this judge is not assigned to the selected programme.');
     }
 
     const tok = verified.tokenRecord;
@@ -4404,7 +4919,7 @@ export const db = {
     return matched;
   },
 
-  async loadJudgeWorkspace(rawToken, { touchActivity = true } = {}) {
+  async loadJudgeWorkspace(rawToken, { touchActivity = true, festId = null } = {}) {
     const cleanToken = sanitizePlainText(rawToken || '', 64).toUpperCase().replace(/\s+/g, '-');
     if (!cleanToken) throw new Error('Access token is required.');
 
@@ -4416,6 +4931,13 @@ export const db = {
 
       if (!error && data && data.tokenRecord) {
         this._judgeCloudSyncState = 'ready';
+        if (!Array.isArray(data.assignedFests)) {
+          try {
+            const v = await this.verifyJudgeToken(cleanToken, { touchActivity: false, festId });
+            data.assignedFests = v.assignedFests || (data.programme ? [data.programme] : []);
+            data.assignedEntries = v.entries || [];
+          } catch (_) {}
+        }
         return data;
       }
       if (error && !isMissingRelationOrFnError(error)) {
@@ -4424,7 +4946,30 @@ export const db = {
     }
 
     // Fallback (only when running legacy schema / offline test mode)
-    const legacy = await this.verifyJudgeToken(cleanToken, { touchActivity });
+    const legacy = await this.verifyJudgeToken(cleanToken, { touchActivity, festId });
+    const assignedFests = Array.isArray(legacy.assignedFests)
+      ? legacy.assignedFests
+      : (legacy.fest ? [legacy.fest] : []);
+
+    if (!legacy.fest) {
+      return {
+        tokenRecord: legacy.tokenRecord,
+        assignment: null,
+        programme: null,
+        fest: null,
+        assignedFests,
+        assignedEntries: legacy.entries || [],
+        config: null,
+        approval: null,
+        criteria: [],
+        competitors: [],
+        evaluations: [],
+        legacyEntry: null,
+        _noProgrammesAssigned: true,
+        _offlineOrLegacy: true,
+      };
+    }
+
     const eventId = legacy.fest.id;
     const cfg = (await this.getProgrammeScoringConfig(eventId)) || {
       event_id: eventId,
@@ -4532,6 +5077,9 @@ export const db = {
       tokenRecord: legacy.tokenRecord,
       assignment: myAssign,
       programme: legacy.fest,
+      fest: legacy.fest,
+      assignedFests,
+      assignedEntries: legacy.entries || [],
       config: cfg,
       approval,
       criteria,
@@ -4587,9 +5135,10 @@ export const db = {
       }
 
       // Live legacy cloud bridge: persist scorecard directly into judgment_entries (works without 20261202 migration)
-      const verified = await this.verifyJudgeToken(cleanToken, { touchActivity: false });
+      const verified = await this.verifyJudgeToken(cleanToken, { touchActivity: false, festId: evalPayload.event_id });
       const tok = verified?.tokenRecord;
-      if (!tok || tok.fest_id !== evalPayload.event_id) {
+      const assignedIds = await this.getAssignedEventIdsForToken(tok);
+      if (!tok || !assignedIds.includes(evalPayload.event_id)) {
         throw new Error('Unauthorized scope: wrong programme.');
       }
       const aps = await this.getResultApprovals();
@@ -4697,7 +5246,8 @@ export const db = {
     const tok = tokens.find((t) => String(t.token || '').trim().toUpperCase() === cleanToken && t.is_active !== false);
     if (!tok) throw new Error('Unauthorized: invalid or revoked judge token.');
     if (tok.expires_at && Date.parse(tok.expires_at) <= Date.now()) throw new Error('Unauthorized: token expired.');
-    if (tok.fest_id !== evalPayload.event_id) throw new Error('Unauthorized scope: wrong programme.');
+    const assignedIds = await this.getAssignedEventIdsForToken(tok);
+    if (!assignedIds.includes(evalPayload.event_id)) throw new Error('Unauthorized scope: wrong programme.');
 
     const approvals = await this.getResultApprovals();
     const ap = approvals.find((a) => a.event_id === evalPayload.event_id);

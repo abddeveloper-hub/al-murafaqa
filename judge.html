@@ -150,8 +150,8 @@
           </div>
           <div class="min-w-0">
             <div class="flex items-center gap-2 flex-wrap">
-              <span class="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-800 text-[10px] font-extrabold uppercase tracking-wider">
-                Locked to Assigned Fest
+              <span id="judge-scope-chip" class="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-800 text-[10px] font-extrabold uppercase tracking-wider">
+                Assigned Fest Desk
               </span>
               <span id="badge-judge-token-chip" class="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-900 font-mono text-[11px] font-bold">
                 JDG-XXXX
@@ -189,6 +189,49 @@
 
     <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-6">
 
+      <!-- Empty State when Admin has not assigned any Programmes yet -->
+      <section id="judge-no-programmes-state" class="hidden bg-white rounded-3xl border border-slate-200 shadow-sm p-8 text-center space-y-4">
+        <div class="w-14 h-14 rounded-2xl bg-indigo-50 text-indigo-700 flex items-center justify-center mx-auto">
+          <span class="material-symbols-outlined text-[30px]">event_upcoming</span>
+        </div>
+        <div class="space-y-1 max-w-md mx-auto">
+          <h2 id="judge-empty-title" class="text-xl font-bold text-slate-900">No Programmes Assigned Yet</h2>
+          <p class="text-xs sm:text-sm text-slate-500 leading-relaxed">
+            Your judge login code is active! Admin has not assigned any programmes to your account yet. Once Admin assigns your programmes, tap Refresh below to begin scoring.
+          </p>
+        </div>
+        <div class="pt-1">
+          <button type="button" id="btn-refresh-judge-assignments" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-xs inline-flex items-center gap-2 shadow-sm cursor-pointer">
+            <span class="material-symbols-outlined text-[17px]">refresh</span>
+            <span>Refresh Assigned Programmes</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Multi-Programme Switcher Bar -->
+      <section id="judge-programme-switcher" class="hidden bg-white rounded-2xl border border-slate-200 p-4 shadow-xs space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="material-symbols-outlined text-[18px] text-indigo-700">view_agenda</span>
+            <h2 class="text-sm font-bold text-slate-900">Your Assigned Programmes</h2>
+            <span id="judge-assigned-count-pill" class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 text-[11px] font-bold">0 assigned</span>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <select id="judge-assigned-fest-select" class="h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-900 sm:min-w-[260px] focus:outline-none focus:border-indigo-600">
+              <!-- Populated dynamically -->
+            </select>
+            <button type="button" id="btn-refresh-judge-assignments-bar" class="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-bold inline-flex items-center gap-1 cursor-pointer" title="Refresh Assigned Programmes">
+              <span class="material-symbols-outlined text-[15px]">refresh</span>
+              <span>Sync</span>
+            </button>
+          </div>
+        </div>
+        <div id="judge-assigned-pills-list" class="flex items-center gap-2 flex-wrap">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+
+      <div id="judge-active-workspace-container" class="space-y-6">
       <!-- Assigned Fest Details Card -->
       <section class="bg-gradient-to-r from-[#312E81] via-[#3730A3] to-[#4F46E5] text-white rounded-3xl p-6 shadow-xl border border-indigo-400/20 flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div class="space-y-1.5 min-w-0">
@@ -550,6 +593,7 @@
           <span>Save &amp; Sync to Admin</span>
         </button>
       </section>
+      </div>
 
     </main>
   </div>

@@ -10,7 +10,13 @@ import {
   computeChampionshipStandings,
   eventsTimeOverlap,
   parseCsvRows,
-  buildFallbackQrDataUri
+  buildFallbackQrDataUri,
+  getStudentDivisionCategories,
+  getZoneEligibilitySummary,
+  checkStudentProgrammeEligibility,
+  getProgrammeEligibilityBadgeText,
+  isGeneralTrackCategory,
+  normalizeZoneBucket
 } from './supabase-config.js';
 
 // Global Controller State
@@ -169,6 +175,14 @@ async function loadDelegationData() {
   }
 }
 
+function updateStudentEligibilityHint() {
+  const sel = document.getElementById('student-category');
+  const hint = document.getElementById('student-category-eligibility-hint');
+  if (sel && hint) {
+    hint.textContent = getZoneEligibilitySummary(sel.value);
+  }
+}
+
 // Populate and synchronize category dropdowns with festival settings
 function populateLeaderCategoryDropdowns(selectedStudentCategory = null, selectedTeamCategory = null) {
   const studentCatSelect = document.getElementById('student-category');
@@ -181,53 +195,42 @@ function populateLeaderCategoryDropdowns(selectedStudentCategory = null, selecte
     { name: 'Senior', code: 'SNR', type: 'division' },
     { name: 'Junior', code: 'JNR', type: 'division' },
     { name: 'Sub-Junior', code: 'SBJ', type: 'division' },
-    { name: 'General', code: 'GEN', type: 'division' },
+    { name: 'General', code: 'GEN', type: 'genre' },
   ];
+  const studentDivisions = getStudentDivisionCategories(categories);
 
-  // 1. Student Category in Enroll / Edit Student Modal
+  // 1. Student Category in Enroll / Edit Student Modal (Student Zones ONLY — General tracks unlock automatically)
   if (studentCatSelect) {
-    const curVal = selectedStudentCategory || studentCatSelect.value || 'Senior';
+    const curVal = selectedStudentCategory || studentCatSelect.value || studentDivisions[0]?.name || 'Senior';
     studentCatSelect.innerHTML = '';
-    const divisions = categories.filter((c) => c.type === 'division');
-    const others = categories.filter((c) => c.type !== 'division');
+    const grp = document.createElement('optgroup');
+    grp.label = 'Student Zones / Divisions (Unlocks Matching General Track)';
+    studentDivisions.forEach((c) => {
+      const opt = document.createElement('option');
+      opt.value = c.name;
+      opt.textContent = `${c.name} [${c.code || 'ZONE'}]`;
+      grp.appendChild(opt);
+    });
+    studentCatSelect.appendChild(grp);
 
-    if (divisions.length > 0) {
-      const grp = document.createElement('optgroup');
-      grp.label = 'Student Divisions / Classes';
-      divisions.forEach((c) => {
-        const opt = document.createElement('option');
-        opt.value = c.name;
-        opt.textContent = `${c.name} [${c.code || 'CAT'}]`;
-        grp.appendChild(opt);
-      });
-      studentCatSelect.appendChild(grp);
+    const matched = studentDivisions.find((c) => c.name.toLowerCase() === curVal.toLowerCase());
+    if (matched) {
+      studentCatSelect.value = matched.name;
+    } else if (selectedStudentCategory) {
+      const legacyOpt = document.createElement('option');
+      legacyOpt.value = selectedStudentCategory;
+      legacyOpt.textContent = `${selectedStudentCategory} (Legacy — Switch to Student Zone)`;
+      studentCatSelect.appendChild(legacyOpt);
+      studentCatSelect.value = selectedStudentCategory;
+    } else if (studentDivisions[0]) {
+      studentCatSelect.value = studentDivisions[0].name;
     }
-    if (others.length > 0) {
-      const grp = document.createElement('optgroup');
-      grp.label = 'Other Tracks & Sections';
-      others.forEach((c) => {
-        const opt = document.createElement('option');
-        opt.value = c.name;
-        opt.textContent = `${c.name} [${c.code || 'CAT'}]`;
-        grp.appendChild(opt);
-      });
-      studentCatSelect.appendChild(grp);
-    }
-    if (divisions.length === 0 && others.length === 0) {
-      categories.forEach((c) => {
-        const opt = document.createElement('option');
-        opt.value = c.name;
-        opt.textContent = c.name;
-        studentCatSelect.appendChild(opt);
-      });
-    }
-    const matched = categories.find((c) => c.name.toLowerCase() === curVal.toLowerCase());
-    if (matched) studentCatSelect.value = matched.name;
+    updateStudentEligibilityHint();
   }
 
   // 2. Team Category in Assemble Squad Modal
   if (teamCatSelect) {
-    const curVal = selectedTeamCategory || teamCatSelect.value || 'Senior';
+    const curVal = selectedTeamCategory || teamCatSelect.value || 'General';
     teamCatSelect.innerHTML = '';
     categories.forEach((c) => {
       const opt = document.createElement('option');
@@ -243,7 +246,13 @@ function populateLeaderCategoryDropdowns(selectedStudentCategory = null, selecte
   if (filterStudentCat) {
     const cur = filterStudentCat.value;
     filterStudentCat.innerHTML = '<option value="">All Categories</option>';
-    categories.forEach((c) => {
+    const rosterCats = [...studentDivisions];
+    (cachedStudents || []).forEach((s) => {
+      if (s?.category && !rosterCats.some((c) => c.name.toLowerCase() === s.category.toLowerCase())) {
+        rosterCats.push({ name: s.category });
+      }
+    });
+    rosterCats.forEach((c) => {
       const opt = document.createElement('option');
       opt.value = c.name;
       opt.textContent = c.name;
@@ -914,6 +923,10 @@ function renderProgrammesGrid() {
 
         <!-- Quota & Points Metadata -->
         <div class="mt-2.5 flex items-center gap-2 flex-wrap">
+          <span class="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-900 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-lg">
+            <span class="material-symbols-outlined text-[13px]">verified_user</span>
+            <span>${escapeHtml(getProgrammeEligibilityBadgeText(ev.category))}</span>
+          </span>
           <span class="inline-flex items-center gap-1 text-[11px] font-bold text-purple-900 bg-purple-50 border border-purple-200 px-2 py-0.5 rounded-lg">
             <span class="material-symbols-outlined text-[13px]">domain</span>
             <span>Max ${ev.max_teams_per_institution || 1} entry/college</span>
@@ -1002,6 +1015,11 @@ function openAllocationModal(eventId) {
 
   document.getElementById('alloc-rule-hint').textContent = max > 1 ? `Min: ${min} / Max: ${max} (Max ${maxInst} entry/inst)` : `Required: 1 (Max ${maxInst} entry/inst)`;
 
+  const eligNoteEl = document.getElementById('alloc-eligibility-note-text');
+  if (eligNoteEl) {
+    eligNoteEl.textContent = `Eligibility (${event.category || 'Programme'}): ${getProgrammeEligibilityBadgeText(event.category)}`;
+  }
+
   // Get currently assigned students for this event
   const assignment = cachedAssignments.find((a) => a.event_id === event.id);
   const currentAssignedIds = assignment ? (assignment.student_ids || []) : [];
@@ -1021,7 +1039,14 @@ function openAllocationModal(eventId) {
 
   document.getElementById('btn-confirm-allocation').disabled = isRegLocked;
 
-  cachedStudents.forEach((student) => {
+  // Sort eligible students first so Leaders see valid candidates at the top
+  const evaluatedStudents = cachedStudents.map((student) => ({
+    student,
+    eligibility: checkStudentProgrammeEligibility(student.category, event.category, cachedCategories),
+  }));
+  evaluatedStudents.sort((a, b) => Number(b.eligibility.eligible) - Number(a.eligibility.eligible));
+
+  evaluatedStudents.forEach(({ student, eligibility }) => {
     const isChecked = currentAssignedIds.includes(student.id);
     const otherAssigned = (student.assigned_events || []).filter((ae) => ae.event_id !== event.id);
     const catMeta = (cachedCategories || []).find((c) => (c.name || '').toLowerCase() === (student.category || '').toLowerCase());
@@ -1031,16 +1056,21 @@ function openAllocationModal(eventId) {
       const meta = cachedEvents.find((ce) => ce.id === ae.event_id) || ae;
       return eventsTimeOverlap(event, meta);
     });
+    const isDisabled = isRegLocked || (!eligibility.eligible && !isChecked);
 
     const label = document.createElement('label');
-    label.className = 'flex items-center gap-3 p-3 rounded-xl border border-slate-200 hover:bg-slate-50 cursor-pointer transition-colors';
+    label.className = `flex items-center gap-3 p-3 rounded-xl border transition-colors ${
+      eligibility.eligible
+        ? 'border-slate-200 hover:bg-slate-50 cursor-pointer'
+        : 'border-slate-200/80 bg-slate-50/80 opacity-65 ' + (isDisabled ? 'cursor-not-allowed' : 'cursor-pointer')
+    }`;
     label.innerHTML = `
       <input 
         type="checkbox" 
         value="${student.id}" 
         class="alloc-student-checkbox rounded text-brand-600 focus:ring-brand-500 w-4 h-4" 
         ${isChecked ? 'checked' : ''}
-        ${isRegLocked ? 'disabled' : ''}
+        ${isDisabled ? 'disabled' : ''}
       />
       <div class="min-w-0 flex-1">
         <div class="flex items-center justify-between gap-2">
@@ -1049,6 +1079,9 @@ function openAllocationModal(eventId) {
         </div>
         <div class="text-[11px] text-slate-500 flex flex-wrap items-center gap-1.5 mt-0.5">
           <span>${escapeHtml(student.category)}</span>
+          ${eligibility.eligible
+            ? '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">Eligible</span>'
+            : `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">${escapeHtml(eligibility.reason)}</span>`}
           <span>•</span>
           <span>${otherAssigned.length} other events assigned</span>
           ${conflictingEv ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold">Time Conflict: ${escapeHtml(conflictingEv.event_title || conflictingEv.title || 'Slot')}</span>` : ''}
@@ -1083,9 +1116,22 @@ function openAllocationModal(eventId) {
       const team = cachedTeams.find((t) => t.id === selectedTeamId);
       if (team) {
         const teamStudentIds = team.student_ids || [];
+        let skippedIneligible = 0;
         listContainer.querySelectorAll('.alloc-student-checkbox').forEach((cb) => {
-          cb.checked = teamStudentIds.includes(cb.value);
+          if (!teamStudentIds.includes(cb.value)) {
+            cb.checked = false;
+            return;
+          }
+          if (cb.disabled) {
+            cb.checked = false;
+            skippedIneligible++;
+            return;
+          }
+          cb.checked = true;
         });
+        if (skippedIneligible > 0) {
+          showToast(`Skipped ${skippedIneligible} squad member(s) who are not eligible for ${event.category}.`, 'warning');
+        }
         updateAllocSelectionCounter();
       }
     };
@@ -1135,6 +1181,11 @@ async function handleConfirmAllocation() {
   for (const sid of selectedIds) {
     const stu = cachedStudents.find((s) => s.id === sid);
     if (!stu) continue;
+    const elig = checkStudentProgrammeEligibility(stu.category, activeAllocEvent.category, cachedCategories);
+    if (!elig.eligible) {
+      showToast(`${stu.student_name} (${stu.category}) cannot join "${activeAllocEvent.title}": ${elig.reason}.`, 'warning');
+      return;
+    }
     const otherEvs = (stu.assigned_events || []).filter((ae) => ae.event_id !== activeAllocEvent.id);
     const catMeta = (cachedCategories || []).find((c) => (c.name || '').toLowerCase() === (stu.category || '').toLowerCase());
     if (catMeta?.max_events && otherEvs.length >= Number(catMeta.max_events)) {
@@ -1361,6 +1412,7 @@ function setupEventListeners() {
   });
 
   // Student & Team Form Submits
+  document.getElementById('student-category')?.addEventListener('change', updateStudentEligibilityHint);
   document.getElementById('form-student')?.addEventListener('submit', handleSaveStudent);
   document.getElementById('form-team-group')?.addEventListener('submit', handleSaveTeamGroup);
 
@@ -1431,7 +1483,16 @@ async function handleBulkCsvStudentImport() {
         continue;
       }
       const studentName = cols[0];
-      const category = cols[1] || 'Senior';
+      const studentDivisions = getStudentDivisionCategories(cachedCategories);
+      const rawCategory = cols[1] || studentDivisions[0]?.name || 'Senior';
+      if (isGeneralTrackCategory(rawCategory, cachedCategories)) {
+        showToast(`Row "${studentName}": "${rawCategory}" is a programme track, not a student zone. Assign a student Zone (${studentDivisions.map((d) => d.name).join(', ')}).`, 'warning');
+        skipped++;
+        continue;
+      }
+      const rawBucket = normalizeZoneBucket(rawCategory);
+      const matchedDiv = studentDivisions.find((d) => d.name.toLowerCase() === rawCategory.toLowerCase() || normalizeZoneBucket(d.name) === rawBucket);
+      const category = matchedDiv ? matchedDiv.name : rawCategory;
       const gender = cols[2] || 'Male';
       const randSuffix = Math.floor(1000 + Math.random() * 8999);
       const studentCode = `STU-${activeLeader.institution_name?.slice(0, 3).toUpperCase().replace(/[^A-Z]/g, 'X') || 'DEL'}-${randSuffix}`;
