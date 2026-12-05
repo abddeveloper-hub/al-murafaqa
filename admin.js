@@ -33,6 +33,7 @@ import {
   getEventStageStatus,
   buildStageRollCallRows,
   parseCsvRows,
+  sortEventsList,
   buildFallbackQrDataUri,
   buildQrImageUrl,
   buildWhatsAppShareUrl,
@@ -1579,16 +1580,19 @@ function renderEventsTab() {
   const statusFilter = document.getElementById('events-status-filter')?.value || 'all';
   const categoryFilter = document.getElementById('events-category-filter')?.value || 'all';
 
-  const filtered = cachedEvents.filter((evt) => {
-    const matchesSearch =
-      (evt.code && evt.code.toLowerCase().includes(searchVal)) ||
-      evt.title.toLowerCase().includes(searchVal) ||
-      (evt.category && evt.category.toLowerCase().includes(searchVal)) ||
-      (evt.venue && evt.venue.toLowerCase().includes(searchVal));
-    const matchesStatus = statusFilter === 'all' || evt.status === statusFilter;
-    const matchesCategory = categoryFilter === 'all' || (evt.category && evt.category.toLowerCase().trim() === categoryFilter.toLowerCase().trim());
-    return matchesSearch && matchesStatus && matchesCategory;
-  });
+  const filtered = sortEventsList(
+    cachedEvents.filter((evt) => {
+      const matchesSearch =
+        (evt.code && evt.code.toLowerCase().includes(searchVal)) ||
+        evt.title.toLowerCase().includes(searchVal) ||
+        (evt.category && evt.category.toLowerCase().includes(searchVal)) ||
+        (evt.venue && evt.venue.toLowerCase().includes(searchVal));
+      const matchesStatus = statusFilter === 'all' || evt.status === statusFilter;
+      const matchesCategory = categoryFilter === 'all' || (evt.category && evt.category.toLowerCase().trim() === categoryFilter.toLowerCase().trim());
+      return matchesSearch && matchesStatus && matchesCategory;
+    }),
+    { byDayFirst: false }
+  );
 
   if (filtered.length === 0) {
     tbody.innerHTML = `
@@ -1846,6 +1850,7 @@ function setupEventControls() {
         await db.saveEvent(eventData);
         document.getElementById('modal-event').classList.remove('show');
         cachedEvents = await db.getEvents();
+        populateCategoryDropdowns();
         renderEventsTab();
         renderOverview();
         renderRegistrationsTab();
@@ -1868,7 +1873,6 @@ window.openEditEventModal = function (id) {
   document.getElementById('event-edit-id').value = evt.id;
   document.getElementById('evt-code').value = evt.code || generateProgrammeCode(evt.category);
   document.getElementById('evt-title').value = evt.title;
-  document.getElementById('evt-category').value = evt.category;
   if (document.getElementById('evt-participation-type')) {
     document.getElementById('evt-participation-type').value = evt.participation_type || ((evt.team_size_max || 1) > 1 ? 'team' : 'individual');
   }
@@ -8470,9 +8474,15 @@ function populateCategoryDropdowns(selectedCategory = null) {
     }
 
     if (currentVal) {
-      const matched = cachedCategories.find(c => c.name.toLowerCase() === currentVal.toLowerCase());
+      const matched = cachedCategories.find(c => c.name.toLowerCase().trim() === currentVal.toLowerCase().trim());
       if (matched) {
         selectEvt.value = matched.name;
+      } else {
+        const extraOpt = document.createElement('option');
+        extraOpt.value = currentVal;
+        extraOpt.textContent = currentVal;
+        selectEvt.appendChild(extraOpt);
+        selectEvt.value = currentVal;
       }
     }
   }
@@ -8480,13 +8490,30 @@ function populateCategoryDropdowns(selectedCategory = null) {
   if (selectFilter) {
     const currentFilter = selectFilter.value;
     selectFilter.innerHTML = '<option value="all">All Categories</option>';
+    const seenFilterCats = new Set();
     cachedCategories.forEach(c => {
+      const norm = String(c.name || '').trim().toLowerCase();
+      if (!norm || seenFilterCats.has(norm)) return;
+      seenFilterCats.add(norm);
       const opt = document.createElement('option');
       opt.value = c.name;
       opt.textContent = `${c.name} (${c.code || 'CAT'})`;
       selectFilter.appendChild(opt);
     });
-    if (currentFilter) selectFilter.value = currentFilter;
+    (cachedEvents || []).forEach(e => {
+      const rawCat = String(e?.category || '').trim();
+      const norm = rawCat.toLowerCase();
+      if (!norm || seenFilterCats.has(norm)) return;
+      seenFilterCats.add(norm);
+      const opt = document.createElement('option');
+      opt.value = rawCat;
+      opt.textContent = rawCat;
+      selectFilter.appendChild(opt);
+    });
+    if (currentFilter) {
+      const matchOpt = Array.from(selectFilter.options).find(o => o.value.toLowerCase() === currentFilter.toLowerCase());
+      if (matchOpt) selectFilter.value = matchOpt.value;
+    }
   }
 }
 
@@ -11058,6 +11085,7 @@ function setupEnhancedAdminFeatures() {
         modalBulk?.classList.remove('show');
         textBulk.value = '';
         cachedEvents = await db.getEvents();
+        populateCategoryDropdowns();
         renderEventsTab();
         renderOverview();
         renderWinnersTab();

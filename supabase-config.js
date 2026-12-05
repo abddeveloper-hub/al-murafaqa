@@ -1522,13 +1522,18 @@ export const db = {
         let data = null;
         let error = null;
         if (supabase) {
-          ({ data, error } = await supabase.from('events').select('*').order('day_number', { ascending: true }));
+          ({ data, error } = await supabase
+            .from('events')
+            .select('*')
+            .order('day_number', { ascending: true })
+            .order('code', { ascending: true })
+            .order('created_at', { ascending: true }));
         }
         if (error || !Array.isArray(data)) {
-          ({ data, error } = await restSelect('events', 'select=*&order=day_number.asc'));
+          ({ data, error } = await restSelect('events', 'select=*&order=day_number.asc,code.asc,created_at.asc'));
         }
         if (!error && Array.isArray(data)) {
-          const clean = purgeMockEvents(data);
+          const clean = sortEventsList(purgeMockEvents(data));
           try { localStorage.setItem('almurafaqa_events', JSON.stringify(clean)); } catch (_) {}
           return clean;
         }
@@ -1539,7 +1544,7 @@ export const db = {
     }
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem('almurafaqa_events') : null;
     const parsed = safeParseJson(raw, null);
-    return purgeMockEvents(Array.isArray(parsed) ? parsed : DEFAULT_EVENTS);
+    return sortEventsList(purgeMockEvents(Array.isArray(parsed) ? parsed : DEFAULT_EVENTS));
   },
 
   async purgeAllDemoEvents() {
@@ -1574,7 +1579,7 @@ export const db = {
             const idx = list.findIndex((e) => e.id === data.id);
             if (idx !== -1) list[idx] = data;
             else list.push(data);
-            localStorage.setItem('almurafaqa_events', JSON.stringify(list));
+            localStorage.setItem('almurafaqa_events', JSON.stringify(sortEventsList(list)));
             return data;
           }
         } else {
@@ -1584,7 +1589,7 @@ export const db = {
           if (data) {
             const list = await this.getEvents();
             if (!list.some((e) => e.id === data.id)) list.push(data);
-            localStorage.setItem('almurafaqa_events', JSON.stringify(list));
+            localStorage.setItem('almurafaqa_events', JSON.stringify(sortEventsList(list)));
             return data;
           }
         }
@@ -1606,7 +1611,7 @@ export const db = {
               const idx = list.findIndex((e) => e.id === fullData.id);
               if (idx !== -1) list[idx] = fullData;
               else list.push(fullData);
-              localStorage.setItem('almurafaqa_events', JSON.stringify(list));
+              localStorage.setItem('almurafaqa_events', JSON.stringify(sortEventsList(list)));
               return fullData;
             }
           } else {
@@ -1617,7 +1622,7 @@ export const db = {
               const idx = list.findIndex((e) => e.id === fullData.id);
               if (idx !== -1) list[idx] = fullData;
               else list.push(fullData);
-              localStorage.setItem('almurafaqa_events', JSON.stringify(list));
+              localStorage.setItem('almurafaqa_events', JSON.stringify(sortEventsList(list)));
               return fullData;
             }
           }
@@ -1639,7 +1644,7 @@ export const db = {
       eventData.created_at = new Date().toISOString();
       events.push(eventData);
     }
-    localStorage.setItem('almurafaqa_events', JSON.stringify(events));
+    localStorage.setItem('almurafaqa_events', JSON.stringify(sortEventsList(events)));
     return eventData;
   },
 
@@ -5740,6 +5745,63 @@ export function parseCsvRows(csvText) {
   row.push(cell.trim());
   if (row.some((c) => c !== '')) rows.push(row);
   return rows;
+}
+
+const EVENT_CODE_PREFIX_ORDER = ['LOW', 'MID', 'HGH', 'GENA', 'GENB', 'ALLG', 'PRG', 'SNR', 'JNR', 'SBJ', 'GEN'];
+
+function parseEventCodeSortKey(code = '') {
+  const raw = String(code || '').trim().toUpperCase();
+  const match = raw.match(/^([A-Z-]+?)[-_]?(\d+)([A-Z]*)$/);
+  if (!match) {
+    return { prefixRank: 999, prefix: raw, num: Number.MAX_SAFE_INTEGER, suffix: raw, raw };
+  }
+  const fullPrefix = match[1].replace(/-+$/, '');
+  const rootPrefix = fullPrefix.split('-')[0];
+  let idx = EVENT_CODE_PREFIX_ORDER.indexOf(fullPrefix);
+  if (idx === -1) idx = EVENT_CODE_PREFIX_ORDER.indexOf(rootPrefix);
+  return {
+    prefixRank: idx === -1 ? 900 : idx,
+    prefix: fullPrefix,
+    num: parseInt(match[2], 10),
+    suffix: match[3] || '',
+    raw,
+  };
+}
+
+export function sortEventsList(list = [], { byDayFirst = true } = {}) {
+  if (!Array.isArray(list)) return [];
+  return [...list].sort((a, b) => {
+    if (!a && !b) return 0;
+    if (!a) return 1;
+    if (!b) return -1;
+
+    if (byDayFirst) {
+      const dayDiff = Number(a.day_number || 1) - Number(b.day_number || 1);
+      if (dayDiff !== 0) return dayDiff;
+    }
+
+    const ka = parseEventCodeSortKey(a.code);
+    const kb = parseEventCodeSortKey(b.code);
+
+    if (ka.prefixRank !== kb.prefixRank) return ka.prefixRank - kb.prefixRank;
+    if (ka.prefix !== kb.prefix) return ka.prefix.localeCompare(kb.prefix);
+    if (ka.num !== kb.num) return ka.num - kb.num;
+    if (ka.suffix !== kb.suffix) return ka.suffix.localeCompare(kb.suffix, undefined, { numeric: true });
+
+    if (!byDayFirst) {
+      const dayDiff = Number(a.day_number || 1) - Number(b.day_number || 1);
+      if (dayDiff !== 0) return dayDiff;
+    }
+
+    const catDiff = String(a.category || '').localeCompare(String(b.category || ''));
+    if (catDiff !== 0) return catDiff;
+
+    const ca = String(a.created_at || '');
+    const cb = String(b.created_at || '');
+    if (ca !== cb) return ca.localeCompare(cb);
+
+    return String(a.title || '').localeCompare(String(b.title || ''));
+  });
 }
 
 export function buildFallbackQrDataUri(label = 'ALM') {
