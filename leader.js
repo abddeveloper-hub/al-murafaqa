@@ -877,8 +877,9 @@ function renderProgrammesGrid() {
   }
 
   filteredEvents.forEach((ev) => {
-    const minSize = ev.team_size_min || 1;
-    const maxSize = ev.team_size_max || 1;
+    const minSize = Number(ev.team_size_min || 1);
+    const maxSize = Number(ev.team_size_max || 1);
+    const maxInst = Number(ev.max_teams_per_institution || 1);
     const isTeam = maxSize > 1 || ev.participation_type === 'team';
     const progCode = ev.code || ('PRG-' + String(ev.id || '').slice(0, 4).toUpperCase());
 
@@ -905,7 +906,7 @@ function renderProgrammesGrid() {
             <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold truncate ${
               isTeam ? 'bg-purple-100 text-purple-900' : 'bg-blue-100 text-blue-900'
             }">
-              ${isTeam ? `Group Squad (${minSize}-${maxSize} Members)` : 'Individual Solo (1 Slot)'}
+              ${isTeam ? `Group Squad (${minSize}-${maxSize} Members)` : (maxInst > 1 ? `Individual (${maxInst} Entries/Inst)` : 'Individual Solo (1 Slot)')}
             </span>
           </div>
           <span class="text-[11px] font-bold text-slate-500 shrink-0">Day ${ev.day_number || 1}</span>
@@ -999,9 +1000,11 @@ function openAllocationModal(eventId) {
   const progCode = event.code ? `[${event.code}] ` : '';
   document.getElementById('modal-alloc-event-title').textContent = `${progCode}${event.title}`;
 
-  const min = event.team_size_min || 1;
-  const max = event.team_size_max || 1;
-  const maxInst = event.max_teams_per_institution || 1;
+  const min = Number(event.team_size_min || 1);
+  const max = Number(event.team_size_max || 1);
+  const maxInst = Number(event.max_teams_per_institution || 1);
+  const isTeam = max > 1 || event.participation_type === 'team';
+  const maxAllowedTotal = isTeam ? (max * maxInst) : maxInst;
   const isRegLocked = Boolean(
     cachedRestrictions?.registration_freeze ||
     (cachedSettings && cachedSettings.registrations_open === false) ||
@@ -1010,11 +1013,17 @@ function openAllocationModal(eventId) {
   );
   document.getElementById('modal-alloc-event-rules').textContent = isRegLocked
     ? 'Registrations are currently locked or restricted for this programme by Festival Admin.'
-    : (max > 1
-      ? `Team Event: Must select between ${min} and ${max} participants. (Quota: max ${maxInst} entry per delegation).`
-      : `Individual Competition: Select exactly 1 student participant. (Quota: max ${maxInst} entry per delegation).`);
+    : (isTeam
+      ? (maxInst > 1
+        ? `Team Event: Select ${min}–${max} participants per squad, up to ${maxInst} entries (max ${maxAllowedTotal} students total).`
+        : `Team Event: Must select between ${min} and ${max} participants. (Quota: max 1 entry per delegation).`)
+      : (maxInst > 1
+        ? `Individual Competition: Select 1 to ${maxInst} student participants (max ${maxInst} entries per delegation).`
+        : `Individual Competition: Select 1 student participant (max 1 entry per delegation).`));
 
-  document.getElementById('alloc-rule-hint').textContent = max > 1 ? `Min: ${min} / Max: ${max} (Max ${maxInst} entry/inst)` : `Required: 1 (Max ${maxInst} entry/inst)`;
+  document.getElementById('alloc-rule-hint').textContent = isTeam
+    ? `Min: ${min} / Max: ${maxAllowedTotal} (${maxInst} ${maxInst === 1 ? 'entry' : 'entries'}/inst)`
+    : (maxInst > 1 ? `Allowed: 1–${maxInst} (${maxInst} entries/inst)` : `Required: 1 (Max 1 entry/inst)`);
 
   const eligNoteEl = document.getElementById('alloc-eligibility-note-text');
   if (eligNoteEl) {
@@ -1161,8 +1170,11 @@ async function handleConfirmAllocation() {
   const checkedBoxes = Array.from(document.querySelectorAll('#alloc-students-list .alloc-student-checkbox:checked'));
   const selectedIds = checkedBoxes.map((cb) => cb.value);
 
-  const min = activeAllocEvent.team_size_min || 1;
-  const max = activeAllocEvent.team_size_max || 1;
+  const min = Number(activeAllocEvent.team_size_min || 1);
+  const max = Number(activeAllocEvent.team_size_max || 1);
+  const maxInst = Number(activeAllocEvent.max_teams_per_institution || 1);
+  const isTeam = max > 1 || activeAllocEvent.participation_type === 'team';
+  const maxAllowedTotal = isTeam ? (max * maxInst) : maxInst;
 
   if (selectedIds.length === 0) {
     showToast('Please select at least 1 student or click "Unassign All".', 'warning');
@@ -1174,8 +1186,8 @@ async function handleConfirmAllocation() {
     return;
   }
 
-  if (selectedIds.length > max) {
-    showToast(`This event allows a maximum of ${max} participants (you selected ${selectedIds.length}).`, 'warning');
+  if (selectedIds.length > maxAllowedTotal) {
+    showToast(`This event allows a maximum of ${maxAllowedTotal} participants (${maxInst} ${maxInst === 1 ? 'entry' : 'entries'} per delegation; you selected ${selectedIds.length}).`, 'warning');
     return;
   }
 
