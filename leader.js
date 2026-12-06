@@ -8,7 +8,6 @@ import {
   isConfigured,
   getShareablePortalUrl,
   computeChampionshipStandings,
-  eventsTimeOverlap,
   parseCsvRows,
   buildFallbackQrDataUri,
   getStudentDivisionCategories,
@@ -1062,10 +1061,6 @@ function openAllocationModal(eventId) {
     const catMeta = (cachedCategories || []).find((c) => (c.name || '').toLowerCase() === (student.category || '').toLowerCase());
     const catMax = catMeta?.max_events ? Number(catMeta.max_events) : null;
     const hitCatMax = catMax !== null && otherAssigned.length >= catMax;
-    const conflictingEv = otherAssigned.find((ae) => {
-      const meta = cachedEvents.find((ce) => ce.id === ae.event_id) || ae;
-      return eventsTimeOverlap(event, meta);
-    });
     const isDisabled = isRegLocked || (!eligibility.eligible && !isChecked);
 
     const label = document.createElement('label');
@@ -1094,7 +1089,6 @@ function openAllocationModal(eventId) {
             : `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">${escapeHtml(eligibility.reason)}</span>`}
           <span>•</span>
           <span>${otherAssigned.length} other events assigned</span>
-          ${conflictingEv ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold">Time Conflict: ${escapeHtml(conflictingEv.event_title || conflictingEv.title || 'Slot')}</span>` : ''}
           ${hitCatMax ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">Division Cap (${catMax})</span>` : ''}
         </div>
       </div>
@@ -1203,14 +1197,6 @@ async function handleConfirmAllocation() {
     const catMeta = (cachedCategories || []).find((c) => (c.name || '').toLowerCase() === (stu.category || '').toLowerCase());
     if (catMeta?.max_events && otherEvs.length >= Number(catMeta.max_events)) {
       showToast(`${stu.student_name} has reached the ${stu.category} division cap (${catMeta.max_events} events).`, 'warning');
-      return;
-    }
-    const conflict = otherEvs.find((ae) => {
-      const meta = cachedEvents.find((ce) => ce.id === ae.event_id) || ae;
-      return eventsTimeOverlap(activeAllocEvent, meta);
-    });
-    if (conflict) {
-      showToast(`Schedule conflict for ${stu.student_name} with "${conflict.event_title || conflict.title || 'another programme'}".`, 'warning');
       return;
     }
   }
