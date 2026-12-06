@@ -961,6 +961,46 @@
           </div>
         </div>
 
+        <!-- Team Championship Podium -->
+        <div id="home-team-podium" class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#FFFAED] via-[#FFF7E2] to-[#F5EBD0]/70 border border-amber-300/60 shadow-[0_12px_36px_-12px_rgba(75,10,31,0.12)] p-4 sm:p-6">
+          <!-- Subtle decorative corner glow -->
+          <div class="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full bg-amber-400/15 blur-2xl"></div>
+          <div class="pointer-events-none absolute -bottom-16 -left-16 w-48 h-48 rounded-full bg-fest-red/10 blur-2xl"></div>
+
+          <!-- Podium Header -->
+          <div class="relative flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-4 mb-5 border-b border-amber-900/10">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#570018] to-[#7F011F] text-amber-300 flex items-center justify-center shadow-md ring-1 ring-amber-400/30 shrink-0">
+                <span class="material-symbols-outlined text-[22px]">military_tech</span>
+              </div>
+              <div>
+                <div class="flex items-center gap-2">
+                  <h3 class="font-headline text-base sm:text-lg font-extrabold text-[#2D101A] tracking-tight">Team Championship Podium</h3>
+                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[10px] font-extrabold uppercase tracking-wider text-amber-900">
+                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                    Standings
+                  </span>
+                </div>
+                <p class="font-body text-[11px] sm:text-xs text-neutral-600 mt-0.5">Live institutional leaderboard based on certified jury points</p>
+              </div>
+            </div>
+            <a href="results.html#team-standings-section" class="inline-flex items-center gap-1.5 self-start sm:self-auto px-3.5 py-1.5 rounded-xl bg-white/90 hover:bg-white border border-amber-900/15 text-fest-red text-xs font-bold shadow-xs hover:shadow-sm transition-all group shrink-0">
+              <span>Full Leaderboard</span>
+              <span class="material-symbols-outlined text-[15px] group-hover:translate-x-0.5 transition-transform">arrow_forward</span>
+            </a>
+          </div>
+
+          <!-- Podium Stage (Top 3) -->
+          <div id="home-standings-strip" class="relative grid grid-cols-1 sm:grid-cols-3 items-end gap-3.5 sm:gap-4">
+            <div class="col-span-full py-6 text-center text-xs font-semibold text-neutral-500">
+              Syncing championship podium...
+            </div>
+          </div>
+
+          <!-- Runners-Up Strip (4th+ place if available) -->
+          <div id="home-podium-runners" class="hidden relative mt-4 pt-3.5 border-t border-amber-900/10 flex-wrap items-center justify-between gap-2"></div>
+        </div>
+
         <!-- Filter Bar: Category Chips & Search -->
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white/90 backdrop-blur-md p-3.5 rounded-2xl border border-neutral-200/90 shadow-sm">
           <!-- Category Chips -->
@@ -976,9 +1016,6 @@
             <input type="text" id="results-search-input" placeholder="Search programme or contender..." class="w-full pl-9 pr-3 py-2 text-xs bg-neutral-100 hover:bg-neutral-200/60 focus:bg-white focus:ring-2 focus:ring-fest-red/30 border border-neutral-200 rounded-xl outline-none font-body transition-all">
           </div>
         </div>
-
-        <!-- Compact Top-3 Team Championship Standings Strip -->
-        <div id="home-standings-strip" class="hidden grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
 
         <!-- Results Grid Container -->
         <div id="results-cards-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -2112,20 +2149,186 @@
       container.innerHTML = cardsHtml;
     }
 
+    function renderTeamPodium(rankPoints = { first: 10, second: 5, third: 3 }, leadersList = []) {
+      const podiumCard = document.getElementById('home-team-podium');
+      const standingsStrip = document.getElementById('home-standings-strip');
+      const runnersEl = document.getElementById('home-podium-runners');
+      if (!podiumCard || !standingsStrip) return;
+
+      const standingsData = computeChampionshipStandings(cachedWinnersList, Object.values(cachedEventsMap), {
+        publishedOnly: true,
+        defaultPoints: {
+          1: Number(rankPoints?.first ?? 10),
+          2: Number(rankPoints?.second ?? 5),
+          3: Number(rankPoints?.third ?? 3)
+        }
+      });
+
+      let teams = standingsData.teams || [];
+      const isAwaitingResults = teams.length === 0;
+
+      if (isAwaitingResults) {
+        const registeredTeams = (Array.isArray(leadersList) ? leadersList : [])
+          .map(l => (l?.institution_name || l?.team_name || '').trim())
+          .filter(Boolean);
+        const uniqueTeams = Array.from(new Set(registeredTeams)).slice(0, 3);
+        teams = [0, 1, 2].map(i => ({
+          institution: uniqueTeams[i] || (i === 0 ? 'Awaiting 1st Champion' : i === 1 ? 'Awaiting 2nd Place' : 'Awaiting 3rd Place'),
+          points: 0,
+          first: 0,
+          second: 0,
+          third: 0,
+          placeholder: !uniqueTeams[i]
+        }));
+      }
+
+      const topThree = teams.slice(0, 3);
+      const hasFullPodium = topThree.length >= 3;
+
+      // Adapt grid columns when fewer than 3 teams have scored
+      standingsStrip.className = topThree.length === 1
+        ? 'relative grid grid-cols-1 max-w-md mx-auto items-end gap-4'
+        : topThree.length === 2
+          ? 'relative grid grid-cols-1 sm:grid-cols-2 max-w-3xl mx-auto items-end gap-4'
+          : 'relative grid grid-cols-1 sm:grid-cols-3 items-end gap-3.5 sm:gap-4';
+
+      const podiumConfigs = [
+        {
+          // 1st Place — Champion (Center on desktop, 1st on mobile)
+          orderClass: hasFullPodium ? 'order-1 sm:order-2' : 'order-1',
+          cardClass: 'bg-gradient-to-b from-[#4B0A1F] via-[#570018] to-[#2D101A] border-2 border-amber-400/75 text-[#FFFAED] shadow-[0_16px_38px_-10px_rgba(245,158,11,0.38)] sm:min-h-[214px]',
+          badgeClass: 'bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-300 text-[#2D101A] shadow-sm',
+          badgeText: '1st • Champion',
+          rankCircleClass: 'bg-gradient-to-br from-amber-300 to-amber-500 text-[#2D101A] ring-2 ring-amber-200/60 shadow-md',
+          medalEmoji: '🥇',
+          titleClass: 'text-[#FFFAED]',
+          metaClass: 'text-amber-100/85 bg-white/10 border-white/15',
+          pointsClass: 'text-amber-300',
+          ptsLabelClass: 'text-amber-200/70',
+          pedestalClass: 'h-2.5 bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-300',
+          stepLabel: '1ST'
+        },
+        {
+          // 2nd Place — Silver (Left on desktop, 2nd on mobile)
+          orderClass: hasFullPodium ? 'order-2 sm:order-1' : 'order-2',
+          cardClass: 'bg-white/95 border border-slate-300/90 text-neutral-900 shadow-sm hover:shadow-md sm:min-h-[188px]',
+          badgeClass: 'bg-gradient-to-r from-slate-200 to-slate-300 text-slate-800',
+          badgeText: '2nd Place',
+          rankCircleClass: 'bg-gradient-to-br from-slate-200 to-slate-400 text-slate-900 ring-2 ring-slate-100 shadow-xs',
+          medalEmoji: '🥈',
+          titleClass: 'text-neutral-900',
+          metaClass: 'text-neutral-600 bg-neutral-100 border-neutral-200/80',
+          pointsClass: 'text-fest-red',
+          ptsLabelClass: 'text-neutral-400',
+          pedestalClass: 'h-2 bg-gradient-to-r from-slate-300 via-slate-400 to-slate-300',
+          stepLabel: '2ND'
+        },
+        {
+          // 3rd Place — Bronze (Right on desktop, 3rd on mobile)
+          orderClass: 'order-3',
+          cardClass: 'bg-white/95 border border-amber-700/25 text-neutral-900 shadow-sm hover:shadow-md sm:min-h-[172px]',
+          badgeClass: 'bg-gradient-to-r from-orange-200 to-amber-200 text-amber-950',
+          badgeText: '3rd Place',
+          rankCircleClass: 'bg-gradient-to-br from-amber-600 to-orange-400 text-white ring-2 ring-orange-200/70 shadow-xs',
+          medalEmoji: '🥉',
+          titleClass: 'text-neutral-900',
+          metaClass: 'text-neutral-600 bg-orange-50/80 border-orange-200/70',
+          pointsClass: 'text-fest-red',
+          ptsLabelClass: 'text-neutral-400',
+          pedestalClass: 'h-1.5 bg-gradient-to-r from-amber-700 via-orange-400 to-amber-700',
+          stepLabel: '3RD'
+        }
+      ];
+
+      standingsStrip.innerHTML = topThree.map((team, idx) => {
+        const cfg = podiumConfigs[idx];
+        return `
+          <div class="${cfg.orderClass} relative rounded-2xl ${cfg.cardClass} overflow-hidden flex flex-col justify-between transition-all duration-300 hover:-translate-y-0.5">
+            <div class="p-4 sm:p-4.5 flex flex-col justify-between gap-3.5 flex-1">
+              <!-- Top Rank & Points Row -->
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2 min-w-0">
+                  <span class="w-8 h-8 rounded-xl ${cfg.rankCircleClass} font-headline font-extrabold text-sm flex items-center justify-center shrink-0">
+                    ${cfg.medalEmoji}
+                  </span>
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${cfg.badgeClass} truncate">
+                    ${cfg.badgeText}
+                  </span>
+                </div>
+                <div class="text-right shrink-0">
+                  <div class="font-headline font-black text-2xl leading-none ${cfg.pointsClass}">${team.points}</div>
+                  <div class="text-[9px] font-bold uppercase tracking-widest mt-0.5 ${cfg.ptsLabelClass}">Points</div>
+                </div>
+              </div>
+
+              <!-- Team Name & Medal Breakdown -->
+              <div class="min-w-0">
+                <h4 class="font-headline font-bold text-sm sm:text-base leading-snug line-clamp-2 ${cfg.titleClass}" title="${escapeHtml(team.institution)}">
+                  ${escapeHtml(team.institution)}
+                </h4>
+                <div class="mt-2.5 inline-flex items-center gap-2.5 px-2.5 py-1 rounded-xl border text-[11px] font-bold ${cfg.metaClass}">
+                  <span title="1st Place">🥇 ${team.first}</span>
+                  <span class="opacity-40">•</span>
+                  <span title="2nd Place">🥈 ${team.second}</span>
+                  <span class="opacity-40">•</span>
+                  <span title="3rd Place">🥉 ${team.third}</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Podium Pedestal Base -->
+            <div class="w-full ${cfg.pedestalClass} flex items-center justify-end px-3"></div>
+          </div>
+        `;
+      }).join('');
+
+      if (runnersEl) {
+        const runners = isAwaitingResults ? [] : teams.slice(3, 6);
+        if (runners.length > 0) {
+          const remaining = teams.length - 6;
+          runnersEl.innerHTML = `
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-[10px] font-extrabold uppercase tracking-wider text-neutral-500 mr-1">Chasing Pack:</span>
+              ${runners.map((t, i) => `
+                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/85 border border-amber-900/10 text-xs font-semibold text-neutral-800 shadow-2xs">
+                  <span class="font-mono font-extrabold text-[10px] text-fest-red">#${i + 4}</span>
+                  <span class="truncate max-w-[140px]">${escapeHtml(t.institution)}</span>
+                  <span class="font-mono font-bold text-[11px] text-neutral-500">${t.points} pts</span>
+                </span>
+              `).join('')}
+              ${remaining > 0 ? `<a href="results.html#team-standings-section" class="text-[11px] font-bold text-fest-red hover:underline px-1.5">+${remaining} more</a>` : ''}
+            </div>
+            <span class="text-[11px] font-semibold text-neutral-500">${teams.length} Teams Ranked</span>
+          `;
+          runnersEl.classList.remove('hidden');
+          runnersEl.classList.add('flex');
+        } else {
+          runnersEl.classList.add('hidden');
+          runnersEl.classList.remove('flex');
+        }
+      }
+
+      podiumCard.classList.remove('hidden');
+    }
+
     async function loadOfficialResults() {
       const container = document.getElementById('results-cards-container');
       const countBadge = document.getElementById('results-count-badge');
       const chipsContainer = document.getElementById('results-category-chips');
+      const podiumCard = document.getElementById('home-team-podium');
 
       try {
-        const [winnersData, eventsData, restrictions] = await Promise.all([
+        const [winnersData, eventsData, restrictions, rankPoints, leadersData] = await Promise.all([
           db.getWinners(),
           db.getEvents(),
-          db.getRestrictions ? db.getRestrictions() : null
+          db.getRestrictions ? db.getRestrictions() : null,
+          db.getRankPoints ? db.getRankPoints() : null,
+          db.getTeamLeaders ? db.getTeamLeaders() : []
         ]);
 
         if (restrictions?.score_embargo) {
           cachedWinnersList = [];
+          if (podiumCard) podiumCard.classList.add('hidden');
           if (countBadge) countBadge.textContent = 'Jury Embargo Active';
           if (container) {
             container.innerHTML = `
@@ -2201,61 +2404,12 @@
               });
               btn.className = 'results-cat-btn bg-fest-red text-white shadow-sm px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all shrink-0 cursor-pointer';
               renderResultsGrid();
-
-        const standingsStrip = document.getElementById('home-standings-strip');
-        if (standingsStrip) {
-          const standingsData = computeChampionshipStandings(cachedWinnersList, Object.values(cachedEventsMap), { publishedOnly: true });
-          if (standingsData.teams.length > 0) {
-            standingsStrip.innerHTML = standingsData.teams.slice(0, 3).map((team, idx) => `
-              <div class="rounded-2xl bg-white border ${idx === 0 ? 'border-amber-300 shadow-md' : 'border-neutral-200 shadow-sm'} p-3.5 flex items-center justify-between gap-3">
-                <div class="flex items-center gap-2.5 min-w-0">
-                  <span class="w-8 h-8 rounded-xl ${idx === 0 ? 'bg-amber-400 text-[#16050B]' : 'bg-neutral-100 text-neutral-700'} font-mono font-extrabold text-xs flex items-center justify-center shrink-0">#${idx + 1}</span>
-                  <div class="min-w-0">
-                    <div class="font-headline font-bold text-sm text-neutral-900 truncate">${escapeHtml(team.institution)}</div>
-                    <div class="text-[10px] text-neutral-500 font-semibold">🥇 ${team.first} • 🥈 ${team.second} • 🥉 ${team.third}</div>
-                  </div>
-                </div>
-                <div class="text-right shrink-0">
-                  <div class="font-mono font-extrabold text-lg text-fest-red leading-none">${team.points}</div>
-                  <div class="text-[9px] font-bold uppercase text-neutral-400">pts</div>
-                </div>
-              </div>
-            `).join('');
-            standingsStrip.classList.remove('hidden');
-          } else {
-            standingsStrip.classList.add('hidden');
-          }
-        }
             });
           });
         }
 
         renderResultsGrid();
-
-        const standingsStrip = document.getElementById('home-standings-strip');
-        if (standingsStrip) {
-          const standingsData = computeChampionshipStandings(cachedWinnersList, Object.values(cachedEventsMap), { publishedOnly: true });
-          if (standingsData.teams.length > 0) {
-            standingsStrip.innerHTML = standingsData.teams.slice(0, 3).map((team, idx) => `
-              <div class="rounded-2xl bg-white border ${idx === 0 ? 'border-amber-300 shadow-md' : 'border-neutral-200 shadow-sm'} p-3.5 flex items-center justify-between gap-3">
-                <div class="flex items-center gap-2.5 min-w-0">
-                  <span class="w-8 h-8 rounded-xl ${idx === 0 ? 'bg-amber-400 text-[#16050B]' : 'bg-neutral-100 text-neutral-700'} font-mono font-extrabold text-xs flex items-center justify-center shrink-0">#${idx + 1}</span>
-                  <div class="min-w-0">
-                    <div class="font-headline font-bold text-sm text-neutral-900 truncate">${escapeHtml(team.institution)}</div>
-                    <div class="text-[10px] text-neutral-500 font-semibold">🥇 ${team.first} • 🥈 ${team.second} • 🥉 ${team.third}</div>
-                  </div>
-                </div>
-                <div class="text-right shrink-0">
-                  <div class="font-mono font-extrabold text-lg text-fest-red leading-none">${team.points}</div>
-                  <div class="text-[9px] font-bold uppercase text-neutral-400">pts</div>
-                </div>
-              </div>
-            `).join('');
-            standingsStrip.classList.remove('hidden');
-          } else {
-            standingsStrip.classList.add('hidden');
-          }
-        }
+        renderTeamPodium(rankPoints || { first: 10, second: 5, third: 3 }, leadersData);
 
         // Search input listener
         const searchInput = document.getElementById('results-search-input');
@@ -2264,36 +2418,12 @@
           searchInput.addEventListener('input', (e) => {
             resultSearchQuery = (e.target.value || '').trim().toLowerCase();
             renderResultsGrid();
-
-        const standingsStrip = document.getElementById('home-standings-strip');
-        if (standingsStrip) {
-          const standingsData = computeChampionshipStandings(cachedWinnersList, Object.values(cachedEventsMap), { publishedOnly: true });
-          if (standingsData.teams.length > 0) {
-            standingsStrip.innerHTML = standingsData.teams.slice(0, 3).map((team, idx) => `
-              <div class="rounded-2xl bg-white border ${idx === 0 ? 'border-amber-300 shadow-md' : 'border-neutral-200 shadow-sm'} p-3.5 flex items-center justify-between gap-3">
-                <div class="flex items-center gap-2.5 min-w-0">
-                  <span class="w-8 h-8 rounded-xl ${idx === 0 ? 'bg-amber-400 text-[#16050B]' : 'bg-neutral-100 text-neutral-700'} font-mono font-extrabold text-xs flex items-center justify-center shrink-0">#${idx + 1}</span>
-                  <div class="min-w-0">
-                    <div class="font-headline font-bold text-sm text-neutral-900 truncate">${escapeHtml(team.institution)}</div>
-                    <div class="text-[10px] text-neutral-500 font-semibold">🥇 ${team.first} • 🥈 ${team.second} • 🥉 ${team.third}</div>
-                  </div>
-                </div>
-                <div class="text-right shrink-0">
-                  <div class="font-mono font-extrabold text-lg text-fest-red leading-none">${team.points}</div>
-                  <div class="text-[9px] font-bold uppercase text-neutral-400">pts</div>
-                </div>
-              </div>
-            `).join('');
-            standingsStrip.classList.remove('hidden');
-          } else {
-            standingsStrip.classList.add('hidden');
-          }
-        }
           });
         }
 
       } catch (err) {
         console.warn('Failed to load official results:', err);
+        renderTeamPodium();
         if (container) {
           container.innerHTML = `
             <div class="col-span-full p-8 rounded-2xl bg-white border border-neutral-200 text-center">
