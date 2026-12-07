@@ -159,7 +159,7 @@
         border: 1px solid #CBD5E1 !important;
         padding: 6px 8px !important;
       }
-      body.printing-admin-modal > *:not(#modal-certificate):not(#modal-batch-badges):not(#modal-stage-rollcall):not(#modal-tabulation-sheet):not(#admin-blank-grid-print-area) {
+      body.printing-admin-modal > *:not(#modal-certificate):not(#modal-batch-badges):not(#modal-stage-rollcall):not(#modal-tabulation-sheet):not(#modal-event-participants):not(#admin-blank-grid-print-area) {
         display: none !important;
       }
       body.printing-admin-blank-grid > *:not(#admin-blank-grid-print-area) {
@@ -264,6 +264,32 @@
         width: 100% !important;
       }
       #modal-tabulation-sheet.show #tabulation-sheet-body {
+        max-height: none !important;
+        overflow: visible !important;
+      }
+      #modal-event-participants.show, #modal-event-participants.show * {
+        visibility: visible !important;
+      }
+      #modal-event-participants.show {
+        position: fixed !important;
+        left: 0 !important;
+        top: 0 !important;
+        width: 100vw !important;
+        background: white !important;
+        padding: 16px !important;
+        z-index: 99999 !important;
+      }
+      #modal-event-participants.show .modal-header,
+      #modal-event-participants.show .modal-footer {
+        display: none !important;
+      }
+      #modal-event-participants.show .modal-box {
+        box-shadow: none !important;
+        border: none !important;
+        max-width: 100% !important;
+        width: 100% !important;
+      }
+      #modal-event-participants.show #event-participants-body {
         max-height: none !important;
         overflow: visible !important;
       }
@@ -1728,51 +1754,46 @@
         <div class="flex flex-col w-full space-y-5 text-slate-900 mt-4">
 
           <!-- Simple Scoring & Results Header -->
-          <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
-            <div class="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
-              <div class="flex items-center gap-3 flex-wrap">
-                <h2 class="text-xl font-bold text-slate-900 tracking-tight">Scoring &amp; Results</h2>
-                <span id="scoring-track-status-pill" class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold">
-                  Open for Scoring
-                </span>
-              </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+            <div class="flex items-center gap-3 flex-wrap">
+              <h2 class="text-xl font-bold text-slate-900 tracking-tight">Scoring &amp; Results</h2>
+              <span id="scoring-track-status-pill" class="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-xs font-semibold">
+                Select 1st, 2nd &amp; 3rd
+              </span>
+            </div>
 
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 border border-slate-200">
+                <button type="button" id="btn-scoring-view-results" onclick="window.setScoringWorkspaceView('results')" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-[#7F011F] text-white text-xs font-semibold transition-all cursor-pointer">
+                  <span class="material-symbols-outlined text-[15px]">military_tech</span>
+                  <span>1st / 2nd / 3rd Places</span>
+                </button>
+                <button type="button" id="btn-scoring-view-adjudication" onclick="window.setScoringWorkspaceView('adjudication')" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-transparent hover:bg-white text-slate-600 text-xs font-medium transition-all cursor-pointer">
+                  <span class="material-symbols-outlined text-[15px]">gavel</span>
+                  <span>Detailed Marks</span>
+                </button>
+              </div>
+              <button type="button" id="btn-print-tabulation" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer">
+                <span class="material-symbols-outlined text-[15px]">print</span>
+                <span>Print</span>
+              </button>
+            </div>
+
+            <div id="scoring-detailed-controls" class="hidden w-full pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-2">
                 <label class="flex items-center gap-2 bg-white border border-slate-200 rounded-lg px-2.5 py-1.5" title="Active Adjudicator Name">
                   <span class="text-xs font-medium text-slate-500">Judge</span>
                   <input type="text" id="scoring-judge-name" class="bg-transparent text-xs font-semibold text-slate-900 border-0 focus:outline-none w-24" value="Judge 1" placeholder="Judge Name">
                 </label>
-
                 <button type="button" id="toggle-blind-judging" aria-pressed="false" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold transition-colors cursor-pointer" title="Mask institution &amp; college names during live evaluation">
                   <span class="material-symbols-outlined text-[15px]">visibility_off</span>
                   <span>Blind Mode: OFF</span>
                 </button>
-
-                <button type="button" id="btn-print-tabulation" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition-colors cursor-pointer">
-                  <span class="material-symbols-outlined text-[15px]">print</span>
-                  <span>Print</span>
-                </button>
-
                 <button type="button" id="btn-export-track-scores" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold transition-colors cursor-pointer">
                   <span class="material-symbols-outlined text-[15px]">download</span>
                   <span>CSV</span>
                 </button>
               </div>
-            </div>
-
-            <!-- Workspace Switcher & Secondary Links -->
-            <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-              <div class="inline-flex items-center gap-1 p-1 rounded-lg bg-slate-100 border border-slate-200">
-                <button type="button" id="btn-scoring-view-adjudication" onclick="window.setScoringWorkspaceView('adjudication')" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-[#7F011F] text-white text-xs font-semibold transition-all cursor-pointer">
-                  <span class="material-symbols-outlined text-[15px]">gavel</span>
-                  <span>Score Teams</span>
-                </button>
-                <button type="button" id="btn-scoring-view-results" onclick="window.setScoringWorkspaceView('results')" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-md bg-transparent hover:bg-white text-slate-600 text-xs font-medium transition-all cursor-pointer">
-                  <span class="material-symbols-outlined text-[15px]">military_tech</span>
-                  <span>Placings</span>
-                </button>
-              </div>
-
               <div class="flex flex-wrap items-center gap-1.5 text-xs">
                 <button type="button" id="btn-open-criteria-config-from-scoring" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium transition-colors cursor-pointer">
                   <span class="material-symbols-outlined text-[15px]">tune</span>
@@ -1782,16 +1803,12 @@
                   <span class="material-symbols-outlined text-[15px]">approval_delegation</span>
                   <span>Approvals &amp; Judges</span>
                 </button>
-                <button type="button" onclick="window.switchTab('analytics')" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 font-medium transition-colors cursor-pointer">
-                  <span class="material-symbols-outlined text-[15px]">analytics</span>
-                  <span>Analytics</span>
-                </button>
               </div>
             </div>
           </div>
 
-          <!-- SUB-VIEW 1: SCORING & TABULATION WORKSPACE -->
-          <div id="scoring-view-adjudication" class="space-y-5">
+          <!-- SUB-VIEW 1: SCORING & TABULATION WORKSPACE (Optional Detailed View) -->
+          <div id="scoring-view-adjudication" class="hidden space-y-5">
 
           <!-- Track KPI Summary Bar (Shown in Detailed Rubric Mode) -->
           <div id="scoring-advanced-kpis" class="hidden grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
@@ -2279,7 +2296,7 @@
           </div><!-- /#scoring-view-adjudication -->
 
           <!-- SUB-VIEW 2: SELECT PLACES & PUBLISH WINNERS -->
-          <div id="scoring-view-results" class="hidden space-y-5">
+          <div id="scoring-view-results" class="space-y-5">
             <div class="bg-white p-5 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
                 <h3 class="text-lg font-bold text-slate-900">Select Places</h3>
@@ -2455,22 +2472,22 @@
           </div>
 
           <!-- Compact Scoring Summary Strip -->
-          <div id="scoring-control-kpis" class="bg-white rounded-2xl border border-slate-200 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
+          <div id="scoring-control-kpis" class="bg-white rounded-2xl border border-slate-200 grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 divide-y sm:divide-y-0 sm:divide-x divide-slate-100">
             <div class="px-4 py-3">
               <div class="text-[11px] font-medium text-slate-500">Programmes</div>
               <div id="sc-kpi-programmes" class="text-lg font-bold text-slate-900 mt-0.5 tabular-nums">0</div>
             </div>
             <div class="px-4 py-3">
-              <div class="text-[11px] font-medium text-slate-500">Students / Teams</div>
-              <div id="sc-kpi-contenders" class="text-lg font-bold text-slate-900 mt-0.5 tabular-nums">0</div>
+              <div class="text-[11px] font-medium text-slate-500">Results Shown</div>
+              <div id="sc-kpi-published" class="text-lg font-bold text-emerald-700 mt-0.5 tabular-nums">0</div>
+            </div>
+            <div class="px-4 py-3">
+              <div class="text-[11px] font-medium text-slate-500">Results Pending</div>
+              <div id="sc-kpi-pending" class="text-lg font-bold text-amber-700 mt-0.5 tabular-nums">0</div>
             </div>
             <div class="px-4 py-3">
               <div class="text-[11px] font-medium text-slate-500">Judges</div>
               <div id="sc-kpi-judges" class="text-lg font-bold text-slate-900 mt-0.5 tabular-nums">0</div>
-            </div>
-            <div class="px-4 py-3">
-              <div class="text-[11px] font-medium text-slate-500">Pending</div>
-              <div id="sc-kpi-pending" class="text-lg font-bold text-slate-700 mt-0.5 tabular-nums">0</div>
             </div>
             <div class="px-4 py-3">
               <div class="text-[11px] font-medium text-slate-500">Saved Drafts</div>
@@ -2483,10 +2500,6 @@
             <div class="px-4 py-3">
               <div class="text-[11px] font-medium text-slate-500">Approved</div>
               <div id="sc-kpi-approved" class="text-lg font-bold text-slate-900 mt-0.5 tabular-nums">0</div>
-            </div>
-            <div class="px-4 py-3">
-              <div class="text-[11px] font-medium text-slate-500">Published</div>
-              <div id="sc-kpi-published" class="text-lg font-bold text-emerald-700 mt-0.5 tabular-nums">0</div>
             </div>
           </div>
 
@@ -2714,32 +2727,37 @@
             </div>
           </div>
 
-          <!-- 3. Set Judging Criteria (Optional) -->
-          <div id="programme-scoring-config-card" class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            <div class="p-5 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              <div>
-                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <span class="material-symbols-outlined text-[19px] text-slate-700">tune</span>
-                  <span>3. Set Judging Criteria (Optional)</span>
-                </h3>
-                <p class="text-xs text-slate-500 mt-0.5">Choose how marks are split for each programme (defaults work automatically if unchanged).</p>
+          <!-- 3. Set Judging Criteria (Optional Accordion) -->
+          <details id="programme-scoring-config-card" class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <summary class="p-4 sm:p-5 cursor-pointer select-none list-none flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors">
+              <div class="flex items-center gap-2.5">
+                <span class="material-symbols-outlined text-[19px] text-indigo-600">tune</span>
+                <div>
+                  <h3 class="text-sm sm:text-base font-bold text-slate-900">3. Set Judging Criteria <span class="text-xs font-normal text-slate-500">(Optional)</span></h3>
+                  <p class="text-xs text-slate-500">Customize mark breakdown &amp; tie-breakers per programme.</p>
+                </div>
               </div>
-              <div class="flex items-center gap-2 flex-wrap">
-                <select id="cfg-prog-event" class="h-9 pl-3 pr-8 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#7F011F]">
-                  <option value="">Select Programme...</option>
-                </select>
-                <select id="cfg-load-preset-select" class="h-9 pl-3 pr-8 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#7F011F]">
-                  <option value="standard">Preset: Standard (100)</option>
-                  <option value="qiraat">Preset: Qira'at / Hifz (100)</option>
-                  <option value="elocution">Preset: Speech / Debate (100)</option>
-                  <option value="nasheed">Preset: Song / Nashida (100)</option>
-                  <option value="calligraphy">Preset: Arts / Calligraphy (100)</option>
-                </select>
-                <button type="button" id="btn-cfg-apply-preset" class="h-9 px-3 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs cursor-pointer">
-                  Load Preset
-                </button>
+              <span class="material-symbols-outlined text-[20px] text-slate-400">expand_more</span>
+            </summary>
+            <div class="border-t border-slate-200">
+              <div class="p-4 bg-slate-50/70 border-b border-slate-200 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <span class="text-xs font-semibold text-slate-600">Select Programme &amp; Preset:</span>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <select id="cfg-prog-event" class="h-9 pl-3 pr-8 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-900 focus:outline-none focus:border-[#7F011F]">
+                    <option value="">Select Programme...</option>
+                  </select>
+                  <select id="cfg-load-preset-select" class="h-9 pl-3 pr-8 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#7F011F]">
+                    <option value="standard">Preset: Standard (100)</option>
+                    <option value="qiraat">Preset: Qira'at / Hifz (100)</option>
+                    <option value="elocution">Preset: Speech / Debate (100)</option>
+                    <option value="nasheed">Preset: Song / Nashida (100)</option>
+                    <option value="calligraphy">Preset: Arts / Calligraphy (100)</option>
+                  </select>
+                  <button type="button" id="btn-cfg-apply-preset" class="h-9 px-3 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold text-xs cursor-pointer">
+                    Load Preset
+                  </button>
+                </div>
               </div>
-            </div>
 
             <div class="p-5 space-y-5">
               <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -2832,19 +2850,23 @@
                 </button>
               </div>
             </div>
-          </div>
+            </div>
+          </details>
 
-          <!-- Multi-Judge Consensus & Push to Official Podium -->
-          <div id="judgments-consensus-card" class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            <div class="p-5 border-b border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-3">
-              <div>
-                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <span class="material-symbols-outlined text-[18px] text-amber-600">leaderboard</span>
-                  <span>4. Combined Judge Scores &amp; Top 3</span>
-                </h3>
-                <p class="text-xs text-slate-500">Pick a programme to combine scores from all its judges and publish Top 3 winners.</p>
+          <!-- Multi-Judge Consensus & Push to Official Podium (Collapsible) -->
+          <details id="judgments-consensus-card" class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <summary class="p-4 sm:p-5 cursor-pointer select-none list-none flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors">
+              <div class="flex items-center gap-2.5">
+                <span class="material-symbols-outlined text-[18px] text-amber-600">leaderboard</span>
+                <div>
+                  <h3 class="text-sm sm:text-base font-bold text-slate-900">4. Combined Judge Scores &amp; Top 3 <span class="text-xs font-normal text-slate-500">(Optional)</span></h3>
+                  <p class="text-xs text-slate-500">Combine scores from multiple judges and publish Top 3 winners.</p>
+                </div>
               </div>
-              <div class="flex items-center gap-2 flex-wrap">
+              <span class="material-symbols-outlined text-[20px] text-slate-400">expand_more</span>
+            </summary>
+            <div class="border-t border-slate-200">
+              <div class="p-4 bg-slate-50/70 border-b border-slate-200 flex items-center justify-end gap-2 flex-wrap">
                 <select id="consensus-fest-select" class="h-9 pl-3 pr-8 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#7F011F]">
                   <option value="">Select Programme...</option>
                 </select>
@@ -2853,39 +2875,42 @@
                   <span>Publish Top 3</span>
                 </button>
               </div>
-            </div>
-            <div id="consensus-standings-body" class="p-4 text-xs text-slate-500">
-              Select a programme with judge scores above to view combined rankings.
-            </div>
-          </div>
-
-          <!-- Live Judgment & Rules Review Panel -->
-          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
-            <div class="p-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
-                  <span class="material-symbols-outlined text-[18px] text-emerald-600">fact_check</span>
-                  <span>Judge Score Sheets</span>
-                </h3>
-                <p class="text-xs text-slate-500">Preview and publish each judge's submitted rules and score sheets.</p>
+              <div id="consensus-standings-body" class="p-4 text-xs text-slate-500">
+                Select a programme with judge scores above to view combined rankings.
               </div>
-              <div class="flex items-center gap-2 flex-wrap">
-                <select id="filter-judgment-fest" class="h-9 pl-3 pr-8 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#7F011F]">
+            </div>
+          </details>
+
+          <!-- Live Judgment & Rules Review Panel (Collapsible) -->
+          <details class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+            <summary class="p-4 sm:p-5 cursor-pointer select-none list-none flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors">
+              <div class="flex items-center gap-2.5">
+                <span class="material-symbols-outlined text-[18px] text-emerald-600">fact_check</span>
+                <div>
+                  <h3 class="text-sm sm:text-base font-bold text-slate-900">Judge Score Sheets <span class="text-xs font-normal text-slate-500">(Preview)</span></h3>
+                  <p class="text-xs text-slate-500">Expand to preview individual judge score sheets.</p>
+                </div>
+              </div>
+              <span class="material-symbols-outlined text-[20px] text-slate-400">expand_more</span>
+            </summary>
+            <div class="border-t border-slate-200">
+              <div class="p-4 bg-slate-50/70 border-b border-slate-200 flex items-center justify-end gap-2 flex-wrap">
+                <select id="filter-judgment-fest" class="h-9 pl-3 pr-8 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#7F011F]">
                   <option value="">All Programmes</option>
                 </select>
-                <select id="filter-judgment-status" class="h-9 pl-3 pr-8 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#7F011F]">
+                <select id="filter-judgment-status" class="h-9 pl-3 pr-8 bg-white border border-slate-200 rounded-lg text-xs font-semibold text-slate-700 focus:outline-none focus:border-[#7F011F]">
                   <option value="">All Statuses</option>
                   <option value="DRAFT">Pending</option>
                   <option value="SUBMITTED">Updated by Judge</option>
                   <option value="PUBLISHED">Published</option>
                 </select>
               </div>
-            </div>
 
-            <div id="judgments-review-list" class="p-5 grid grid-cols-1 lg:grid-cols-2 gap-4 bg-slate-50/40">
-              <!-- Populated dynamically -->
+              <div id="judgments-review-list" class="p-5 grid grid-cols-1 lg:grid-cols-2 gap-4 bg-slate-50/40">
+                <!-- Populated dynamically -->
+              </div>
             </div>
-          </div>
+          </details>
 
           <!-- Collapsible System Status & Counters -->
           <details class="bg-white rounded-2xl border border-slate-200 p-4">
@@ -5278,6 +5303,35 @@
           <span class="material-symbols-outlined text-[16px]">check</span>
           <span>Save Assignments</span>
         </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Programme Participants Viewer Modal -->
+  <div id="modal-event-participants" class="modal-overlay">
+    <div class="modal-box max-w-3xl w-full bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden">
+      <div class="modal-header px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-slate-50">
+        <div class="min-w-0">
+          <span class="text-[10px] font-extrabold uppercase tracking-wider text-[#7F011F]">Programme Participants</span>
+          <h3 id="event-participants-modal-title" class="text-base font-bold text-slate-900 truncate">Programme Name</h3>
+          <p id="event-participants-modal-meta" class="text-xs text-slate-500 mt-0.5 truncate">---</p>
+        </div>
+        <button type="button" class="btn-close-modal p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+      <div id="event-participants-body" class="p-5 max-h-[65vh] overflow-y-auto">
+        <!-- Populated dynamically -->
+      </div>
+      <div class="modal-footer px-5 py-3.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-2">
+        <span id="event-participants-count-note" class="text-xs font-semibold text-slate-500">0 Participants</span>
+        <div class="flex items-center gap-2">
+          <button type="button" id="btn-print-event-participants" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer">
+            <span class="material-symbols-outlined text-[16px]">print</span>
+            <span>Print List</span>
+          </button>
+          <button type="button" class="btn-close-modal btn-secondary">Close</button>
+        </div>
       </div>
     </div>
   </div>

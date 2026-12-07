@@ -465,17 +465,19 @@ function setupEventListeners() {
   });
 }
 
-let scoringWorkspaceView = 'adjudication'; // 'adjudication' | 'results'
+let scoringWorkspaceView = 'results'; // 'results' | 'adjudication'
 
-function setScoringWorkspaceView(view = 'adjudication') {
-  scoringWorkspaceView = view === 'results' ? 'results' : 'adjudication';
+function setScoringWorkspaceView(view = 'results') {
+  scoringWorkspaceView = view === 'adjudication' ? 'adjudication' : 'results';
   const adjPane = document.getElementById('scoring-view-adjudication');
   const resPane = document.getElementById('scoring-view-results');
+  const detailedControls = document.getElementById('scoring-detailed-controls');
   const btnAdj = document.getElementById('btn-scoring-view-adjudication');
   const btnRes = document.getElementById('btn-scoring-view-results');
 
   if (adjPane) adjPane.classList.toggle('hidden', scoringWorkspaceView !== 'adjudication');
   if (resPane) resPane.classList.toggle('hidden', scoringWorkspaceView !== 'results');
+  if (detailedControls) detailedControls.classList.toggle('hidden', scoringWorkspaceView !== 'adjudication');
 
   const activeCls = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#7F011F] text-white text-xs font-bold shadow-xs transition-all cursor-pointer';
   const idleCls = 'inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-transparent hover:bg-white text-slate-600 text-xs font-semibold transition-all cursor-pointer';
@@ -678,14 +680,15 @@ function renderOverview() {
   updateSwitchLabels();
   updateAdminLiveDateBadges();
 
-  // Calculate unified metrics across both direct registrations and enrolled team students
-  const totalRegs = (cachedRegistrations || []).length;
+  // Calculate unified metrics without double-counting team students assigned to programmes (ALM-TL-*)
+  const directRegs = (cachedRegistrations || []).filter((r) => !String(r.ticket_code || '').startsWith('ALM-TL-'));
+  const totalRegs = directRegs.length;
   const studentsList = Array.isArray(cachedTeamStudents) ? cachedTeamStudents : [];
   const leadersList = Array.isArray(cachedTeamLeaders) ? cachedTeamLeaders : [];
   const groupsList = Array.isArray(cachedTeamGroups) ? cachedTeamGroups : [];
 
   const totalTeamStudents = studentsList.length;
-  const regCheckedIn = (cachedRegistrations || []).filter((r) => r.checked_in).length;
+  const regCheckedIn = directRegs.filter((r) => r.checked_in).length;
   const stuCheckedIn = studentsList.filter((s) => s.checked_in).length;
   const checkedInCount = regCheckedIn + stuCheckedIn;
   const totalEntries = totalRegs + totalTeamStudents;
@@ -708,7 +711,7 @@ function renderOverview() {
   const elRegs = document.getElementById('stat-total-regs');
   if (elRegs) elRegs.textContent = totalEntries.toLocaleString();
 
-  const regParticipants = (cachedRegistrations || []).reduce((count, registration) => {
+  const regParticipants = directRegs.reduce((count, registration) => {
     const members = Array.isArray(registration.team_members) ? registration.team_members.length : 1;
     return count + Math.max(members, 1);
   }, 0);
@@ -764,26 +767,35 @@ function syncScoringPipelineStrip() {
     approvals: cachedResultApprovals,
   });
   const s = analytics?.summary || {};
+  const publishedWinnerProgIds = new Set(
+    (cachedWinners || [])
+      .filter((w) => w && w.published !== false && w.winner_name && String(w.winner_name).trim().length > 0)
+      .map((w) => w.event_id)
+      .filter(Boolean)
+  );
+  const totalProgsCount = Number(s.totalProgrammes ?? cachedEvents.length ?? 0);
+  const resultsShownCount = Math.max(Number(s.publishedResults || 0), publishedWinnerProgIds.size);
+  const resultsPendingCount = Math.max(0, totalProgsCount - resultsShownCount);
+
   const setVals = {
-    'sc-kpi-programmes': s.totalProgrammes,
-    'sc-kpi-contenders': s.totalContenders,
+    'sc-kpi-programmes': totalProgsCount,
     'sc-kpi-judges': s.totalAssignedJudges,
-    'sc-kpi-pending': s.pendingEvaluations,
+    'sc-kpi-pending': resultsPendingCount,
     'sc-kpi-drafts': s.draftsInProgress,
     'sc-kpi-submitted': s.submittedEvaluations,
     'sc-kpi-approved': s.approvedResults,
-    'sc-kpi-published': s.publishedResults,
+    'sc-kpi-published': resultsShownCount,
     'ov-sc-programmes': s.totalProgrammes,
     'ov-sc-pending': s.pendingEvaluations,
     'ov-sc-drafts': s.draftsInProgress,
     'ov-sc-submitted': s.submittedEvaluations,
     'ov-sc-approved': s.approvedResults,
-    'ov-sc-published': s.publishedResults,
-    'sc-center-pending': s.pendingEvaluations,
+    'ov-sc-published': resultsShownCount,
+    'sc-center-pending': resultsPendingCount,
     'sc-center-drafts': s.draftsInProgress,
     'sc-center-submitted': s.submittedEvaluations,
     'sc-center-approved': s.approvedResults,
-    'sc-center-published': s.publishedResults,
+    'sc-center-published': resultsShownCount,
   };
   Object.entries(setVals).forEach(([id, val]) => {
     const el = document.getElementById(id);
@@ -1648,7 +1660,15 @@ function renderEventsTab() {
 
   tbody.innerHTML = filtered
     .map((evt) => {
-      const regCount = cachedRegistrations.filter((r) => r.event_id === evt.id).length;
+      const stuMatches = (cachedTeamStudents || []).filter((s) =>
+        Array.isArray(s.assigned_events) && s.assigned_events.some((ae) => ae?.event_id === evt.id)
+      );
+      const directRegMatches = (cachedRegistrations || []).filter(
+        (r) => r.event_id === evt.id && !String(r.ticket_code || '').startsWith('ALM-TL-')
+      );
+      const allRegMatches = (cachedRegistrations || []).filter((r) => r.event_id === evt.id);
+      const participantCount = stuMatches.length + directRegMatches.length;
+      const regCount = Math.max(allRegMatches.length, participantCount);
       const progCode = evt.code || ('PRG-' + String(evt.id || '').slice(0, 4).toUpperCase());
       const isTeam = (evt.team_size_max || 1) > 1 || evt.participation_type === 'team';
 
@@ -1728,6 +1748,12 @@ function renderEventsTab() {
         <!-- 8. Actions -->
         <td class="py-3.5 px-6 text-right whitespace-nowrap">
           <div class="inline-flex items-center gap-1.5 justify-end">
+            ${(() => {
+              const pCls = participantCount > 0
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100'
+                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50';
+              return `<button type="button" class="h-8 px-2.5 rounded-lg border ${pCls} text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer" title="View Participants in this Programme" onclick="window.openEventParticipantsModal('${evt.id}')"><span class="material-symbols-outlined text-[15px]">group</span><span>Participants (${participantCount})</span></button>`;
+            })()}
             ${(() => {
               const jCount = getEventAssignedJudgeIdsLocal(evt.id).length;
               const jCls = jCount > 0
@@ -1908,6 +1934,121 @@ function setupEventControls() {
     });
   }
 }
+
+window.openEventParticipantsModal = function (eventId) {
+  const evt = (cachedEvents || []).find((e) => e.id === eventId);
+  const modal = document.getElementById('modal-event-participants');
+  const titleEl = document.getElementById('event-participants-modal-title');
+  const metaEl = document.getElementById('event-participants-modal-meta');
+  const bodyEl = document.getElementById('event-participants-body');
+  const countEl = document.getElementById('event-participants-count-note');
+  if (!evt || !modal || !bodyEl) return;
+
+  const progCode = evt.code ? `[${evt.code}] ` : '';
+  if (titleEl) titleEl.textContent = `${progCode}${evt.title}`;
+  if (metaEl) {
+    metaEl.textContent = `${evt.category || 'General'} • Day ${evt.day_number || 1} • ${evt.time_slot || 'TBA'} • ${evt.venue || 'Stage'}`;
+  }
+
+  const leadersById = new Map((cachedTeamLeaders || []).map((l) => [l.id, l]));
+  const rows = [];
+
+  (cachedTeamStudents || []).forEach((stu) => {
+    const assigned = Array.isArray(stu.assigned_events) ? stu.assigned_events : [];
+    if (assigned.some((ae) => ae?.event_id === eventId)) {
+      const ldr = leadersById.get(stu.team_leader_id);
+      rows.push({
+        code: stu.chest_number || stu.student_code || '—',
+        name: stu.student_name || 'Student',
+        category: stu.category || 'General',
+        team: ldr?.institution_name || ldr?.team_name || 'Team',
+        admitted: Boolean(stu.checked_in),
+      });
+    }
+  });
+
+  (cachedRegistrations || []).forEach((r) => {
+    if (r.event_id === eventId && !String(r.ticket_code || '').startsWith('ALM-TL-')) {
+      const members = Array.isArray(r.team_members) && r.team_members.length > 0
+        ? r.team_members
+        : [{ name: r.leader_name, code: r.ticket_code }];
+      members.forEach((m) => {
+        rows.push({
+          code: m.code || r.ticket_code || '—',
+          name: m.name || r.leader_name || 'Delegate',
+          category: evt.category || 'General',
+          team: r.college_name || r.team_name || 'Walk-In',
+          admitted: Boolean(r.checked_in),
+        });
+      });
+    }
+  });
+
+  rows.sort((a, b) =>
+    a.team.localeCompare(b.team, undefined, { sensitivity: 'base' }) ||
+    a.code.localeCompare(b.code, undefined, { numeric: true, sensitivity: 'base' }) ||
+    a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })
+  );
+
+  if (countEl) {
+    countEl.textContent = `${rows.length} Participant${rows.length === 1 ? '' : 's'}`;
+  }
+
+  if (rows.length === 0) {
+    bodyEl.innerHTML = `
+      <div class="py-10 text-center text-xs text-slate-500">
+        No participants have been assigned or registered for this programme yet.
+      </div>
+    `;
+  } else {
+    bodyEl.innerHTML = `
+      <div class="overflow-x-auto border border-slate-200 rounded-xl">
+        <table class="w-full text-left text-xs border-collapse">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-[10px] font-bold uppercase tracking-wider text-slate-500">
+              <th class="py-2.5 px-3 w-10 text-center">#</th>
+              <th class="py-2.5 px-3 w-28">Code</th>
+              <th class="py-2.5 px-3">Participant</th>
+              <th class="py-2.5 px-3 w-28">Category</th>
+              <th class="py-2.5 px-3">Team / School</th>
+              <th class="py-2.5 px-3 w-24">Check-In</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-slate-100">
+            ${rows.map((row, idx) => `
+              <tr>
+                <td class="py-2 px-3 text-center font-mono text-slate-500">${idx + 1}</td>
+                <td class="py-2 px-3 font-mono font-bold text-[#7F011F]">${escapeHtml(row.code)}</td>
+                <td class="py-2 px-3 font-bold text-slate-900">${escapeHtml(row.name)}</td>
+                <td class="py-2 px-3 text-slate-600">${escapeHtml(row.category)}</td>
+                <td class="py-2 px-3 font-semibold text-slate-800">${escapeHtml(row.team)}</td>
+                <td class="py-2 px-3">
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${row.admitted ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}">
+                    ${row.admitted ? 'Admitted' : 'Pending'}
+                  </span>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  const printBtn = document.getElementById('btn-print-event-participants');
+  if (printBtn && !printBtn.dataset.bound) {
+    printBtn.dataset.bound = 'true';
+    printBtn.addEventListener('click', () => {
+      document.body.classList.add('printing-admin-modal');
+      const cleanup = () => document.body.classList.remove('printing-admin-modal');
+      window.addEventListener('afterprint', cleanup, { once: true });
+      setTimeout(cleanup, 2500);
+      window.print();
+    });
+  }
+
+  modal.classList.add('show');
+};
 
 window.openEditEventModal = function (id) {
   const evt = cachedEvents.find((e) => e.id === id);
