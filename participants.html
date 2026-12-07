@@ -634,70 +634,115 @@
 
       if (emptyState) emptyState.classList.add('hidden');
 
-      grid.innerHTML = filtered.map((p) => {
-        const initials = getInitials(p.name);
-        const catColor = getCategoryColor(p.category);
-        const eventCount = (p.assigned_events || []).length;
-        const primaryEvent = p.assigned_events && p.assigned_events[0] ? p.assigned_events[0].event_title : 'General Delegation Competitor';
+      // Sort participants by Team / School (institution), then by code/name
+      const sorted = [...filtered].sort((a, b) => {
+        const instA = (a.institution || 'General Competitor').trim();
+        const instB = (b.institution || 'General Competitor').trim();
+        const instCmp = instA.localeCompare(instB, undefined, { sensitivity: 'base' });
+        if (instCmp !== 0) return instCmp;
+        const codeA = (a.code || '').trim();
+        const codeB = (b.code || '').trim();
+        const codeCmp = codeA.localeCompare(codeB, undefined, { numeric: true, sensitivity: 'base' });
+        if (codeCmp !== 0) return codeCmp;
+        return (a.name || '').localeCompare(b.name || '', undefined, { sensitivity: 'base' });
+      });
 
-        return `
-          <div 
-            class="participant-card bg-white hover:bg-neutral-50/80 border border-neutral-200/90 hover:border-fest-orange/60 rounded-3xl p-5 shadow-sm hover:shadow-xl transition-all duration-200 flex flex-col justify-between cursor-pointer group relative overflow-hidden min-w-0"
-            onclick="window.openParticipantModal('${p.id}')"
-          >
-            <!-- Card Header -->
-            <div class="min-w-0">
-              <div class="flex items-start justify-between gap-2 mb-3">
-                <div class="flex items-center gap-3 min-w-0 flex-1">
-                  <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#45101F] to-[#68132B] text-fest-gold font-headline font-bold text-base flex items-center justify-center shadow-md shrink-0 ring-2 ring-fest-gold/30">
-                    ${initials}
-                  </div>
-                  <div class="min-w-0 flex-1">
-                    <h4 class="font-headline font-bold text-base text-neutral-900 group-hover:text-fest-red transition-colors truncate leading-tight">${escapeHtml(p.name)}</h4>
-                    <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
-                      <span class="font-mono text-[10px] font-bold text-neutral-600 bg-neutral-100 px-1.5 py-0.5 rounded border border-neutral-200">${escapeHtml(p.code)}</span>
-                      ${p.chest_number && p.chest_number !== p.code ? `<span class="font-mono text-[10px] text-amber-700 font-semibold">(${escapeHtml(p.chest_number)})</span>` : ''}
-                    </div>
-                  </div>
-                </div>
+      // Group sorted participants by Team / School
+      const groups = [];
+      const groupMap = new Map();
+      sorted.forEach((p) => {
+        const teamLabel = (p.institution || 'General Competitor').trim() || 'General Competitor';
+        const key = teamLabel.toLowerCase();
+        if (!groupMap.has(key)) {
+          const grp = { teamName: teamLabel, items: [] };
+          groupMap.set(key, grp);
+          groups.push(grp);
+        }
+        groupMap.get(key).items.push(p);
+      });
 
-                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${catColor.bg} shrink-0 max-w-[110px] truncate">
-                  ${escapeHtml(p.category)}
-                </span>
+      grid.innerHTML = groups.map((group) => {
+        const headerHtml = `
+          <div class="col-span-full flex items-center justify-between gap-3 px-4 py-2.5 mt-2 first:mt-0 rounded-2xl bg-white/90 border border-fest-orange/20 shadow-xs">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-[#45101F] to-[#68132B] text-fest-gold flex items-center justify-center shrink-0 shadow-xs">
+                <span class="material-symbols-outlined text-[17px]">groups</span>
               </div>
-
-              <!-- Institution Info -->
-              <p class="text-xs text-neutral-600 flex items-center gap-1.5 min-w-0 mt-1">
-                <span class="material-symbols-outlined text-[15px] text-fest-orange shrink-0">domain</span>
-                <span class="truncate font-medium">${escapeHtml(p.institution)}</span>
-              </p>
-
-              <!-- Competition Synopsis & Honors -->
-              <div class="mt-3.5 pt-2.5 border-t border-neutral-100 flex items-center justify-between gap-2 text-[11px] text-neutral-500">
-                <span class="min-w-0 flex-1 truncate font-medium text-neutral-700">
-                  ${escapeHtml(primaryEvent)}
-                </span>
-                <div class="flex items-center gap-1 shrink-0">
-                  ${(p.awards && p.awards.length > 0) ? `<span class="font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-lg">🏆 ${p.awards.length}</span>` : ''}
-                  ${p.checked_in ? `<span class="font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-lg">Admitted</span>` : ''}
-                  <span class="font-bold text-fest-red bg-fest-orange/10 px-2 py-0.5 rounded-lg">
-                    ${eventCount} Stage${eventCount === 1 ? '' : 's'}
-                  </span>
-                </div>
-              </div>
+              <h3 class="font-headline font-bold text-sm sm:text-base text-neutral-900 truncate">${escapeHtml(group.teamName)}</h3>
             </div>
-
-            <!-- Action Prompt Button -->
-            <button 
-              type="button" 
-              class="w-full mt-4 py-2.5 px-3 rounded-xl bg-neutral-100 group-hover:bg-[#45101F] text-neutral-800 group-hover:text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm"
-              onclick="event.stopPropagation(); window.openParticipantModal('${p.id}');"
-            >
-              <span class="material-symbols-outlined text-[15px] text-fest-orange group-hover:text-fest-gold">badge</span>
-              <span>View ID &amp; QR Pass</span>
-            </button>
+            <span class="px-2.5 py-1 rounded-full bg-fest-red/10 text-fest-red font-mono text-[11px] font-extrabold shrink-0">
+              ${group.items.length} Contender${group.items.length === 1 ? '' : 's'}
+            </span>
           </div>
         `;
+
+        const cardsHtml = group.items.map((p) => {
+          const initials = getInitials(p.name);
+          const catColor = getCategoryColor(p.category);
+          const eventCount = (p.assigned_events || []).length;
+          const primaryEvent = p.assigned_events && p.assigned_events[0] ? p.assigned_events[0].event_title : 'General Delegation Competitor';
+
+          return `
+            <div 
+              class="participant-card bg-white hover:bg-neutral-50/80 border border-neutral-200/90 hover:border-fest-orange/60 rounded-3xl p-5 shadow-sm hover:shadow-xl transition-all duration-200 flex flex-col justify-between cursor-pointer group relative overflow-hidden min-w-0"
+              onclick="window.openParticipantModal('${p.id}')"
+            >
+              <!-- Card Header -->
+              <div class="min-w-0">
+                <div class="flex items-start justify-between gap-2 mb-3">
+                  <div class="flex items-center gap-3 min-w-0 flex-1">
+                    <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#45101F] to-[#68132B] text-fest-gold font-headline font-bold text-base flex items-center justify-center shadow-md shrink-0 ring-2 ring-fest-gold/30">
+                      ${initials}
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <h4 class="font-headline font-bold text-base text-neutral-900 group-hover:text-fest-red transition-colors truncate leading-tight">${escapeHtml(p.name)}</h4>
+                      <div class="flex flex-wrap items-center gap-1.5 mt-0.5">
+                        <span class="font-mono text-[10px] font-bold text-neutral-600 bg-neutral-100 px-1.5 py-0.5 rounded border border-neutral-200">${escapeHtml(p.code)}</span>
+                        ${p.chest_number && p.chest_number !== p.code ? `<span class="font-mono text-[10px] text-amber-700 font-semibold">(${escapeHtml(p.chest_number)})</span>` : ''}
+                      </div>
+                    </div>
+                  </div>
+
+                  <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${catColor.bg} shrink-0 max-w-[110px] truncate">
+                    ${escapeHtml(p.category)}
+                  </span>
+                </div>
+
+                <!-- Institution Info -->
+                <p class="text-xs text-neutral-600 flex items-center gap-1.5 min-w-0 mt-1">
+                  <span class="material-symbols-outlined text-[15px] text-fest-orange shrink-0">domain</span>
+                  <span class="truncate font-medium">${escapeHtml(p.institution)}</span>
+                </p>
+
+                <!-- Competition Synopsis & Honors -->
+                <div class="mt-3.5 pt-2.5 border-t border-neutral-100 flex items-center justify-between gap-2 text-[11px] text-neutral-500">
+                  <span class="min-w-0 flex-1 truncate font-medium text-neutral-700">
+                    ${escapeHtml(primaryEvent)}
+                  </span>
+                  <div class="flex items-center gap-1 shrink-0">
+                    ${(p.awards && p.awards.length > 0) ? `<span class="font-bold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-lg">🏆 ${p.awards.length}</span>` : ''}
+                    ${p.checked_in ? `<span class="font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-lg">Admitted</span>` : ''}
+                    <span class="font-bold text-fest-red bg-fest-orange/10 px-2 py-0.5 rounded-lg">
+                      ${eventCount} Stage${eventCount === 1 ? '' : 's'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Action Prompt Button -->
+              <button 
+                type="button" 
+                class="w-full mt-4 py-2.5 px-3 rounded-xl bg-neutral-100 group-hover:bg-[#45101F] text-neutral-800 group-hover:text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all shadow-sm"
+                onclick="event.stopPropagation(); window.openParticipantModal('${p.id}');"
+              >
+                <span class="material-symbols-outlined text-[15px] text-fest-orange group-hover:text-fest-gold">badge</span>
+                <span>View ID &amp; QR Pass</span>
+              </button>
+            </div>
+          `;
+        }).join('');
+
+        return headerHtml + cardsHtml;
       }).join('');
     }
 
