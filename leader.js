@@ -316,12 +316,38 @@ function updateTelemetry() {
 // 3. TAB 1: STUDENTS ROSTER DESK
 // ==============================================================================
 
+function getStudentAssignedEvents(student) {
+  const byId = new Map();
+  (Array.isArray(student?.assigned_events) ? student.assigned_events : []).forEach((ev) => {
+    if (!ev || !ev.event_id) return;
+    byId.set(ev.event_id, ev);
+  });
+  (cachedAssignments || []).forEach((asg) => {
+    if (!asg || !asg.event_id) return;
+    if (Array.isArray(asg.student_ids) && asg.student_ids.includes(student.id) && !byId.has(asg.event_id)) {
+      const evt = (cachedEvents || []).find((e) => e.id === asg.event_id);
+      if (evt) {
+        byId.set(evt.id, {
+          event_id: evt.id,
+          event_title: evt.title,
+          event_code: evt.code || '',
+          time_slot: evt.time_slot || '',
+          day_number: evt.day_number || 1,
+        });
+      }
+    }
+  });
+  return Array.from(byId.values());
+}
+
 function renderStudentsTable() {
   const tbody = document.getElementById('table-students-body');
+  const mobileList = document.getElementById('students-mobile-list');
   const emptyState = document.getElementById('students-empty-state');
   if (!tbody) return;
 
   tbody.innerHTML = '';
+  if (mobileList) mobileList.innerHTML = '';
 
   const searchVal = (document.getElementById('search-students')?.value || '').toLowerCase().trim();
   const categoryVal = document.getElementById('filter-student-category')?.value || '';
@@ -347,12 +373,12 @@ function renderStudentsTable() {
     const tr = document.createElement('tr');
     tr.className = 'hover:bg-slate-50/80 transition-colors';
 
-    const eventsList = Array.isArray(student.assigned_events) ? student.assigned_events : [];
+    const eventsList = getStudentAssignedEvents(student);
     const eventsBadges = eventsList.length > 0 
       ? eventsList.map((ev) => `
-          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-900 border border-amber-200 text-[10px] font-semibold" title="${escapeHtml(ev.event_title)} • ${ev.time_slot || ''}">
-            <span class="material-symbols-outlined text-[12px] text-amber-600">verified</span>
-            <span class="truncate max-w-[130px]">${escapeHtml(ev.event_title)}</span>
+          <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-50 text-amber-900 border border-amber-200 text-[11px] font-semibold" title="${escapeHtml(ev.event_title)} • ${ev.time_slot || ''}">
+            <span class="material-symbols-outlined text-[12px] text-amber-600 shrink-0">verified</span>
+            <span>${escapeHtml(ev.event_title)}</span>
           </span>
         `).join('')
       : '<span class="text-slate-400 text-[11px] italic">Not assigned to any stage</span>';
@@ -416,15 +442,48 @@ function renderStudentsTable() {
       </td>
     `;
     tbody.appendChild(tr);
+
+    if (mobileList) {
+      const mCard = document.createElement('div');
+      mCard.className = 'p-4 space-y-2.5';
+      mCard.innerHTML = `
+        <div class="flex items-start justify-between gap-2">
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-mono font-bold text-xs text-brand-700 bg-brand-50 px-2 py-0.5 rounded-md">${escapeHtml(student.chest_number || student.student_code)}</span>
+              <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-800 text-[11px] font-semibold">${escapeHtml(student.category)}</span>
+              ${student.checked_in ? `<span class="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold uppercase">Admitted</span>` : ''}
+            </div>
+            <h4 class="font-bold text-sm text-slate-900 mt-1.5">${escapeHtml(student.student_name)}</h4>
+          </div>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" class="btn-student-pass p-1.5 rounded-lg text-slate-500 hover:text-brand-700 hover:bg-brand-50" title="View Digital Pass" data-id="${escapeHtml(student.id)}">
+              <span class="material-symbols-outlined text-[18px]">badge</span>
+            </button>
+            <button type="button" class="btn-student-edit p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-slate-100" title="Edit Student" data-id="${escapeHtml(student.id)}">
+              <span class="material-symbols-outlined text-[18px]">edit</span>
+            </button>
+            <button type="button" class="btn-student-delete p-1.5 rounded-lg text-slate-400 hover:text-red-700 hover:bg-red-50" title="Remove Student" data-id="${escapeHtml(student.id)}" data-name="${escapeHtml(student.student_name)}">
+              <span class="material-symbols-outlined text-[18px]">delete</span>
+            </button>
+          </div>
+        </div>
+        <div class="pt-2 border-t border-slate-100">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Assigned Programmes (${eventsList.length})</div>
+          <div class="flex flex-wrap gap-1.5">${eventsBadges}</div>
+        </div>
+      `;
+      mobileList.appendChild(mCard);
+    }
   });
 
-  tbody.querySelectorAll('.btn-student-pass').forEach((btn) => {
+  document.querySelectorAll('.btn-student-pass').forEach((btn) => {
     btn.addEventListener('click', () => window.openStudentPassModal(btn.getAttribute('data-id')));
   });
-  tbody.querySelectorAll('.btn-student-edit').forEach((btn) => {
+  document.querySelectorAll('.btn-student-edit').forEach((btn) => {
     btn.addEventListener('click', () => window.openEditStudentModal(btn.getAttribute('data-id')));
   });
-  tbody.querySelectorAll('.btn-student-delete').forEach((btn) => {
+  document.querySelectorAll('.btn-student-delete').forEach((btn) => {
     btn.addEventListener('click', () => window.deleteStudentPrompt(btn.getAttribute('data-id'), btn.getAttribute('data-name') || 'Student'));
   });
 }
@@ -1262,7 +1321,7 @@ function renderPrintRoster() {
   }
 
   cachedStudents.forEach((student, idx) => {
-    const events = (student.assigned_events || []).map((e) => e.event_title).join(', ') || 'No Stage Assigned';
+    const events = getStudentAssignedEvents(student).map((e) => e.event_title).join(', ') || 'No Stage Assigned';
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td class="p-2 border-r border-slate-300 text-center font-bold text-slate-600">${idx + 1}</td>
@@ -1310,7 +1369,7 @@ function openStudentPassModal(studentId) {
   const eventsBox = document.getElementById('pass-events-container');
   if (eventsBox) {
     eventsBox.innerHTML = '';
-    const events = student.assigned_events || [];
+    const events = getStudentAssignedEvents(student);
     if (events.length === 0) {
       eventsBox.innerHTML = '<span class="text-slate-400 italic">General Delegate Pass (No Competition Stages)</span>';
     } else {

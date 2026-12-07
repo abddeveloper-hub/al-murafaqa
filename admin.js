@@ -11342,25 +11342,36 @@ function setupJudgmentsControls() {
       ];
     }
 
+    const toNormalCase = (str) => String(str || '').trim().toLowerCase().replace(/\b([a-z])/g, (_, c) => c.toUpperCase());
+
     const leadersById = new Map((cachedTeamLeaders || []).map((l) => [l.id, l]));
     const contenders = [];
+    const seenStuIds = new Set();
+    const assignedStuIds = new Set();
+    (cachedTeamAssignments || []).forEach((a) => {
+      if (a && a.event_id === eventId) {
+        (Array.isArray(a.student_ids) ? a.student_ids : []).forEach((sid) => assignedStuIds.add(sid));
+      }
+    });
+
     (cachedTeamStudents || []).forEach((s) => {
       const assigned = Array.isArray(s.assigned_events) ? s.assigned_events : [];
-      if (assigned.some((ae) => ae?.event_id === eventId)) {
+      if ((assignedStuIds.has(s.id) || assigned.some((ae) => ae?.event_id === eventId)) && !seenStuIds.has(s.id)) {
+        seenStuIds.add(s.id);
         const ldr = leadersById.get(s.team_leader_id);
         contenders.push({
           code: s.chest_number || s.student_code || '—',
-          name: s.student_name || 'Student',
-          team: ldr?.institution_name || ldr?.team_name || 'Team',
+          name: toNormalCase(s.student_name || 'Student'),
+          team: toNormalCase(ldr?.institution_name || ldr?.team_name || 'Team'),
         });
       }
     });
     (cachedRegistrations || []).forEach((r) => {
-      if (r.event_id === eventId) {
+      if (r.event_id === eventId && !String(r.ticket_code || '').startsWith('ALM-TL-')) {
         contenders.push({
           code: r.ticket_code || '—',
-          name: r.leader_name || 'Delegate',
-          team: r.college_name || r.team_name || '—',
+          name: toNormalCase(r.leader_name || 'Delegate'),
+          team: toNormalCase(r.college_name || r.team_name || '—'),
         });
       }
     });
@@ -11368,37 +11379,38 @@ function setupJudgmentsControls() {
 
     const maxTotal = criteria.reduce((s, c) => s + Number(c.max_marks || 0), 0) || 100;
     const critHeaders = criteria.map((c) => `
-      <th style="text-align: center; min-width: 72px;">
-        ${escapeHtml(c.name || c.title || 'Criterion')}<br/>
-        <span style="font-weight: 500; font-size: 9px; color: #475569;">(Max ${Number(c.max_marks || 0)})</span>
+      <th style="width: 84px; text-align: center; vertical-align: middle; line-height: 1.25;">
+        <div style="font-weight: 700; font-size: 10px;">${escapeHtml(c.name || c.title || 'Criterion')}</div>
+        <div style="font-weight: 500; font-size: 9px; color: #475569; margin-top: 2px;">(Max ${Number(c.max_marks || 0)})</div>
       </th>
     `).join('');
 
     const rowsHtml = contenders.length === 0
       ? `<tr><td colspan="${criteria.length + 7}" style="text-align: center; padding: 18px; color: #64748B;">No contenders assigned to this programme yet.</td></tr>`
       : contenders.map((c, idx) => `
-          <tr>
-            <td style="text-align: center; font-weight: 700;">${idx + 1}</td>
-            <td style="font-family: monospace; font-weight: 700;">${escapeHtml(c.code)}</td>
-            <td style="font-weight: 700;">${escapeHtml(c.name)}</td>
-            <td>${escapeHtml(c.team)}</td>
-            ${criteria.map(() => '<td style="height: 28px;"></td>').join('')}
-            <td style="height: 28px;"></td>
-            <td style="height: 28px;"></td>
-            <td style="min-width: 100px;"></td>
+          <tr style="height: 36px;">
+            <td style="text-align: center; font-weight: 700; vertical-align: middle;">${idx + 1}</td>
+            <td style="font-family: monospace; font-weight: 700; text-align: center; white-space: nowrap; vertical-align: middle;">${escapeHtml(c.code)}</td>
+            <td style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;">${escapeHtml(c.name)}</td>
+            <td style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;">${escapeHtml(c.team)}</td>
+            ${criteria.map(() => '<td style="height: 36px; vertical-align: middle;"></td>').join('')}
+            <td style="height: 36px; vertical-align: middle;"></td>
+            <td style="height: 36px; vertical-align: middle;"></td>
+            <td style="height: 36px; vertical-align: middle;"></td>
           </tr>
         `).join('');
 
     printArea.innerHTML = `
+      <style>@page { size: A4 landscape; margin: 10mm; }</style>
       <div style="font-family: Inter, sans-serif; color: #0F172A;">
-        <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #0F172A; padding-bottom: 10px; margin-bottom: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #0F172A; padding-bottom: 8px; margin-bottom: 10px;">
           <div>
             <div style="font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #7F011F;">
               Al Murafaqa • QUINTA EDICION • Blank Jury Adjudication Grid
             </div>
-            <h1 style="font-size: 18px; font-weight: 800; margin: 2px 0 0;">${escapeHtml((evt.code ? `[${evt.code}] ` : '') + evt.title)}</h1>
+            <h1 style="font-size: 17px; font-weight: 800; margin: 2px 0 0;">${escapeHtml((evt.code ? `[${evt.code}] ` : '') + evt.title)}</h1>
             <div style="font-size: 11px; color: #475569; margin-top: 2px;">
-              Category: <strong>${escapeHtml(evt.category || 'General')}</strong> • Venue: <strong>${escapeHtml(evt.venue || 'Stage')}</strong>
+              Category: <strong>${escapeHtml(toNormalCase(evt.category || 'General'))}</strong> • Venue: <strong>${escapeHtml(toNormalCase(evt.venue || 'Stage'))}</strong>
             </div>
           </div>
           <div style="text-align: right; font-size: 11px; color: #334155;">
@@ -11406,17 +11418,17 @@ function setupJudgmentsControls() {
             <div style="margin-top: 4px;">Printed: <strong>${escapeHtml(new Date().toLocaleDateString())}</strong></div>
           </div>
         </div>
-        <table>
+        <table style="width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 11px;">
           <thead>
-            <tr>
-              <th style="width: 32px; text-align: center;">#</th>
-              <th style="width: 78px;">Code</th>
-              <th>Contender / Squad</th>
-              <th>Team / School</th>
+            <tr style="height: 44px;">
+              <th style="width: 32px; text-align: center; vertical-align: middle;">#</th>
+              <th style="width: 62px; text-align: center; vertical-align: middle;">Code</th>
+              <th style="width: 175px; vertical-align: middle;">Contender / Squad</th>
+              <th style="width: 135px; vertical-align: middle;">Team / School</th>
               ${critHeaders}
-              <th style="width: 54px; text-align: center;">Penalty</th>
-              <th style="width: 66px; text-align: center;">Total<br/><span style="font-weight: 500; font-size: 9px;">(/${maxTotal})</span></th>
-              <th>Remarks</th>
+              <th style="width: 56px; text-align: center; vertical-align: middle;">Penalty</th>
+              <th style="width: 64px; text-align: center; vertical-align: middle;">Total<br/><span style="font-weight: 500; font-size: 9px;">(/${maxTotal})</span></th>
+              <th style="vertical-align: middle;">Remarks</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>

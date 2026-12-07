@@ -1430,14 +1430,16 @@ function printJudgeScoringGrid(mode = 'filled') {
         _legacyRow: r,
       }));
 
+  const toNormalCase = (str) => String(str || '').trim().toLowerCase().replace(/\b([a-z])/g, (_, c) => c.toUpperCase());
+
   const maxTotal = criteria.reduce((sum, c) => sum + Number(c.max_marks || 0), 0) || 100;
   const progCode = activeFest?.code ? `[${activeFest.code}] ` : '';
-  const judgeName = activeJudge?.judge_name || activeJudge?.name || 'Adjudicator';
+  const judgeName = toNormalCase(activeJudge?.judge_name || activeJudge?.name || 'Adjudicator');
 
   const criteriaHeaders = criteria.map((c) => `
-    <th style="text-align: center; min-width: 72px;">
-      ${escapeHtml(c.name || c.title || 'Criterion')}<br/>
-      <span style="font-weight: 500; font-size: 9px; color: #475569;">(Max ${Number(c.max_marks || 0)})</span>
+    <th style="width: 84px; text-align: center; vertical-align: middle; line-height: 1.25;">
+      <div style="font-weight: 700; font-size: 10px;">${escapeHtml(c.name || c.title || 'Criterion')}</div>
+      <div style="font-weight: 500; font-size: 9px; color: #475569; margin-top: 2px;">(Max ${Number(c.max_marks || 0)})</div>
     </th>
   `).join('');
 
@@ -1448,10 +1450,10 @@ function printJudgeScoringGrid(mode = 'filled') {
         const marksMap = new Map((Array.isArray(ev?.marks) ? ev.marks : []).map((m) => [m.criterion_id || m.name, m]));
 
         const criterionCells = criteria.map((c) => {
-          if (isBlank) return '<td style="height: 28px; text-align: center;"></td>';
+          if (isBlank) return '<td style="height: 36px; text-align: center; vertical-align: middle;"></td>';
           const m = marksMap.get(c.id) || marksMap.get(c.name) || (comp._legacyRow?.criteria_marks?.[c.id] !== undefined ? { mark: comp._legacyRow.criteria_marks[c.id] } : null);
           const val = m && m.mark !== undefined && m.mark !== null && m.mark !== '' ? m.mark : '—';
-          return `<td style="text-align: center; font-family: monospace; font-weight: 700;">${escapeHtml(String(val))}</td>`;
+          return `<td style="height: 36px; text-align: center; font-family: monospace; font-weight: 700; vertical-align: middle;">${escapeHtml(String(val))}</td>`;
         }).join('');
 
         const penaltyVal = isBlank ? '' : (ev?.penalty_marks ? `-${ev.penalty_marks}` : '0');
@@ -1459,29 +1461,30 @@ function printJudgeScoringGrid(mode = 'filled') {
         const remarksVal = isBlank ? '' : (ev?.remarks || comp._legacyRow?.remark || '');
 
         return `
-          <tr>
-            <td style="text-align: center; font-weight: 700;">${idx + 1}</td>
-            <td style="font-family: monospace; font-weight: 700;">${escapeHtml(comp.chest_number || '—')}</td>
-            <td style="font-weight: 700;">${escapeHtml(comp.participant_name || 'Contender')}</td>
-            <td>${escapeHtml(comp.team_or_institution || '—')}</td>
+          <tr style="height: 36px;">
+            <td style="text-align: center; font-weight: 700; vertical-align: middle;">${idx + 1}</td>
+            <td style="font-family: monospace; font-weight: 700; text-align: center; white-space: nowrap; vertical-align: middle;">${escapeHtml(comp.chest_number || '—')}</td>
+            <td style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;">${escapeHtml(toNormalCase(comp.participant_name || 'Contender'))}</td>
+            <td style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;">${escapeHtml(toNormalCase(comp.team_or_institution || '—'))}</td>
             ${criterionCells}
-            <td style="text-align: center; font-family: monospace;">${escapeHtml(String(penaltyVal))}</td>
-            <td style="text-align: center; font-family: monospace; font-weight: 800;">${escapeHtml(String(totalVal))}</td>
-            <td style="min-width: 110px;">${escapeHtml(remarksVal)}</td>
+            <td style="height: 36px; text-align: center; font-family: monospace; vertical-align: middle;">${escapeHtml(String(penaltyVal))}</td>
+            <td style="height: 36px; text-align: center; font-family: monospace; font-weight: 800; vertical-align: middle;">${escapeHtml(String(totalVal))}</td>
+            <td style="height: 36px; vertical-align: middle;">${escapeHtml(remarksVal)}</td>
           </tr>
         `;
       }).join('');
 
   container.innerHTML = `
+    <style>@page { size: A4 landscape; margin: 10mm; }</style>
     <div style="font-family: Inter, sans-serif; color: #0F172A;">
-      <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #0F172A; padding-bottom: 10px; margin-bottom: 12px;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #0F172A; padding-bottom: 8px; margin-bottom: 10px;">
         <div>
           <div style="font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #7F011F;">
             Al Murafaqa • QUINTA EDICION • ${isBlank ? 'Blank Paper Adjudication Grid' : 'Official Jury Scoring Grid'}
           </div>
-          <h1 style="font-size: 18px; font-weight: 800; margin: 2px 0 0;">${escapeHtml(progCode + (activeFest?.title || 'Programme'))}</h1>
+          <h1 style="font-size: 17px; font-weight: 800; margin: 2px 0 0;">${escapeHtml(progCode + (activeFest?.title || 'Programme'))}</h1>
           <div style="font-size: 11px; color: #475569; margin-top: 2px;">
-            Category: <strong>${escapeHtml(activeFest?.category || 'General')}</strong> • Venue: <strong>${escapeHtml(activeFest?.venue || 'Stage')}</strong>
+            Category: <strong>${escapeHtml(toNormalCase(activeFest?.category || 'General'))}</strong> • Venue: <strong>${escapeHtml(toNormalCase(activeFest?.venue || 'Stage'))}</strong>
           </div>
         </div>
         <div style="text-align: right; font-size: 11px; color: #334155;">
@@ -1490,17 +1493,17 @@ function printJudgeScoringGrid(mode = 'filled') {
         </div>
       </div>
 
-      <table>
+      <table style="width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 11px;">
         <thead>
-          <tr>
-            <th style="width: 32px; text-align: center;">#</th>
-            <th style="width: 78px;">Code</th>
-            <th>Contender / Squad</th>
-            <th>Team / School</th>
+          <tr style="height: 44px;">
+            <th style="width: 32px; text-align: center; vertical-align: middle;">#</th>
+            <th style="width: 62px; text-align: center; vertical-align: middle;">Code</th>
+            <th style="width: 175px; vertical-align: middle;">Contender / Squad</th>
+            <th style="width: 135px; vertical-align: middle;">Team / School</th>
             ${criteriaHeaders}
-            <th style="width: 56px; text-align: center;">Penalty</th>
-            <th style="width: 68px; text-align: center;">Total<br/><span style="font-weight: 500; font-size: 9px;">(/${maxTotal})</span></th>
-            <th>Remarks</th>
+            <th style="width: 56px; text-align: center; vertical-align: middle;">Penalty</th>
+            <th style="width: 64px; text-align: center; vertical-align: middle;">Total<br/><span style="font-weight: 500; font-size: 9px;">(/${maxTotal})</span></th>
+            <th style="vertical-align: middle;">Remarks</th>
           </tr>
         </thead>
         <tbody>
