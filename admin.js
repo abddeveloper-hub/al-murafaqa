@@ -11398,9 +11398,9 @@ function setupJudgmentsControls() {
 
     const maxTotal = criteria.reduce((s, c) => s + Number(c.max_marks || 0), 0) || 100;
     const critHeaders = criteria.map((c) => `
-      <th style="width: 84px; text-align: center; vertical-align: middle; line-height: 1.25;">
-        <div style="font-weight: 700; font-size: 10px;">${escapeHtml(c.name || c.title || 'Criterion')}</div>
-        <div style="font-weight: 500; font-size: 9px; color: #475569; margin-top: 2px;">(Max ${Number(c.max_marks || 0)})</div>
+      <th style="width: 96px; text-align: center; vertical-align: middle; line-height: 1.25; padding: 5px 4px; overflow-wrap: break-word;">
+        <div style="font-weight: 700; font-size: 9.5px;">${escapeHtml(c.name || c.title || 'Criterion')}</div>
+        <div style="font-weight: 500; font-size: 8.5px; color: #475569; margin-top: 2px;">(Max ${Number(c.max_marks || 0)})</div>
       </th>
     `).join('');
 
@@ -11440,14 +11440,14 @@ function setupJudgmentsControls() {
         <table style="width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 11px;">
           <thead>
             <tr style="height: 44px;">
-              <th style="width: 32px; text-align: center; vertical-align: middle;">#</th>
-              <th style="width: 62px; text-align: center; vertical-align: middle;">Code</th>
-              <th style="width: 175px; vertical-align: middle;">Contender / Squad</th>
-              <th style="width: 135px; vertical-align: middle;">Team / School</th>
+              <th style="width: 30px; text-align: center; vertical-align: middle; font-size: 9.5px;">#</th>
+              <th style="width: 58px; text-align: center; vertical-align: middle; font-size: 9.5px;">Code</th>
+              <th style="width: 165px; vertical-align: middle; font-size: 9.5px;">Contender / Squad</th>
+              <th style="width: 128px; vertical-align: middle; font-size: 9.5px;">Team / School</th>
               ${critHeaders}
-              <th style="width: 56px; text-align: center; vertical-align: middle;">Penalty</th>
-              <th style="width: 64px; text-align: center; vertical-align: middle;">Total<br/><span style="font-weight: 500; font-size: 9px;">(/${maxTotal})</span></th>
-              <th style="vertical-align: middle;">Remarks</th>
+              <th style="width: 64px; text-align: center; vertical-align: middle; font-size: 9.5px;">Penalty</th>
+              <th style="width: 64px; text-align: center; vertical-align: middle; font-size: 9.5px;">Total<br/><span style="font-weight: 500; font-size: 8.5px;">(/${maxTotal})</span></th>
+              <th style="vertical-align: middle; font-size: 9.5px;">Remarks</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
