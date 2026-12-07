@@ -2126,7 +2126,6 @@ function renderRegistrationsTab() {
         <td>
           <strong>${escapeHtml(r.leader_name)}</strong>
           <span style="display: block; font-size: 0.75rem; color: var(--text-muted);">${escapeHtml(r.leader_phone)} • ${escapeHtml(r.leader_email)}</span>
-          ${r.team_name ? `<span style="font-size: 0.75rem; color: var(--fest-orange); font-weight: 600;">Team: ${escapeHtml(r.team_name)}</span>` : ''}
         </td>
         <td>
           <strong>${evt ? escapeHtml(evt.title) : 'Unknown Event'}</strong>
@@ -2134,7 +2133,7 @@ function renderRegistrationsTab() {
             View Roster (${membersCount})
           </button>
         </td>
-        <td>${escapeHtml(r.college_name)}</td>
+        <td>${escapeHtml(r.college_name || r.team_name || '—')}</td>
         <td>
           ${
             r.is_restricted
@@ -2316,7 +2315,7 @@ function setupRegistrationControls() {
       const leader_email = document.getElementById('onspot-email').value.trim();
       const leader_phone = document.getElementById('onspot-phone').value.trim();
       const college_name = document.getElementById('onspot-college').value.trim();
-      const team_name = document.getElementById('onspot-team').value.trim();
+      const team_name = document.getElementById('onspot-team')?.value?.trim() || '';
       const autoCheckIn = document.getElementById('onspot-checkin').checked;
 
       const regData = {
@@ -8026,7 +8025,7 @@ function setupTeamLeaderControls() {
       e.preventDefault();
       const institution = document.getElementById('leader-form-institution').value.trim();
       const name = document.getElementById('leader-form-name').value.trim();
-      const team = document.getElementById('leader-form-team').value.trim();
+      const team = document.getElementById('leader-form-team')?.value?.trim() || institution;
       const email = document.getElementById('leader-form-email').value.trim();
       const phone = document.getElementById('leader-form-phone').value.trim();
       const quota = Number(document.getElementById('leader-form-quota').value) || 50;
