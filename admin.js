@@ -4412,8 +4412,12 @@ function setupScoringControls() {
   // Import Judge Portal submissions into official scores table
   document.getElementById('btn-import-judge-portal-scores')?.addEventListener('click', importJudgePortalScoresForTrack);
 
-  // Print Tabulation Sheet & Export Track CSV
+  // Print Saved Places (or Tabulation Sheet in Detailed Marks mode) & Export Track CSV
   document.getElementById('btn-print-tabulation')?.addEventListener('click', () => {
+    if (scoringWorkspaceView === 'results') {
+      window.print();
+      return;
+    }
     openTabulationSheetModal(evSelect?.value);
   });
   document.getElementById('btn-trigger-print-tabulation')?.addEventListener('click', () => window.print());

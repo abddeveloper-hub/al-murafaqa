@@ -159,7 +159,7 @@
         border: 1px solid #CBD5E1 !important;
         padding: 6px 8px !important;
       }
-      body.printing-admin-modal > *:not(#modal-certificate):not(#modal-batch-badges):not(#modal-stage-rollcall):not(#modal-tabulation-sheet):not(#modal-event-participants):not(#admin-blank-grid-print-area) {
+      body:has(.modal-backdrop.show) > *:not(.modal-backdrop.show) {
         display: none !important;
       }
       body.printing-admin-blank-grid > *:not(#admin-blank-grid-print-area) {
@@ -245,13 +245,13 @@
         visibility: visible !important;
       }
       #modal-tabulation-sheet.show {
-        position: fixed !important;
-        left: 0 !important;
-        top: 0 !important;
-        width: 100vw !important;
+        position: static !important;
+        width: 100% !important;
+        height: auto !important;
         background: white !important;
-        padding: 16px !important;
-        z-index: 99999 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        display: block !important;
       }
       #modal-tabulation-sheet.show .modal-header,
       #modal-tabulation-sheet.show .modal-footer {
@@ -271,13 +271,13 @@
         visibility: visible !important;
       }
       #modal-event-participants.show {
-        position: fixed !important;
-        left: 0 !important;
-        top: 0 !important;
-        width: 100vw !important;
+        position: static !important;
+        width: 100% !important;
+        height: auto !important;
         background: white !important;
-        padding: 16px !important;
-        z-index: 99999 !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        display: block !important;
       }
       #modal-event-participants.show .modal-header,
       #modal-event-participants.show .modal-footer {
@@ -5159,12 +5159,12 @@
   <!-- ================= MODAL: OFFICIAL JURY TABULATION & SIGN-OFF SHEET ================= -->
   <div id="modal-tabulation-sheet" class="modal-backdrop">
     <div class="modal-box max-w-5xl bg-white p-0 overflow-hidden shadow-2xl">
-      <div class="modal-header bg-slate-900 text-white p-4 flex items-center justify-between">
-        <h3 class="flex items-center gap-2 text-white font-bold text-base">
+      <div class="modal-header bg-slate-900 p-4 flex items-center justify-between" style="background: #0F172A; color: #FFFFFF;">
+        <h3 class="flex items-center gap-2 font-bold text-base" style="color: #FFFFFF;">
           <span class="material-symbols-outlined text-amber-400">assignment_turned_in</span>
           <span>Official Jury Tabulation &amp; Certification Sheet</span>
         </h3>
-        <button type="button" class="btn-close-modal btn-icon text-white">&times;</button>
+        <button type="button" class="btn-close-modal btn-icon" style="color: #FFFFFF; background: rgba(255,255,255,0.12); border-color: rgba(255,255,255,0.2);">&times;</button>
       </div>
       <div class="p-6 max-h-[76vh] overflow-y-auto bg-white space-y-5" id="tabulation-sheet-body"></div>
       <div class="modal-footer p-4 bg-slate-50 border-t border-slate-200 flex items-center justify-between gap-3">
