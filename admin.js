@@ -1658,16 +1658,30 @@ function renderEventsTab() {
     return;
   }
 
+  const assignedStudentIdsByEvent = new Map();
+  (cachedTeamAssignments || []).forEach((a) => {
+    if (!a || !a.event_id) return;
+    if (!assignedStudentIdsByEvent.has(a.event_id)) assignedStudentIdsByEvent.set(a.event_id, new Set());
+    const set = assignedStudentIdsByEvent.get(a.event_id);
+    (Array.isArray(a.student_ids) ? a.student_ids : []).forEach((sid) => set.add(sid));
+  });
+  (cachedTeamStudents || []).forEach((s) => {
+    (Array.isArray(s.assigned_events) ? s.assigned_events : []).forEach((ae) => {
+      if (!ae || !ae.event_id) return;
+      if (!assignedStudentIdsByEvent.has(ae.event_id)) assignedStudentIdsByEvent.set(ae.event_id, new Set());
+      assignedStudentIdsByEvent.get(ae.event_id).add(s.id);
+    });
+  });
+
   tbody.innerHTML = filtered
     .map((evt) => {
-      const stuMatches = (cachedTeamStudents || []).filter((s) =>
-        Array.isArray(s.assigned_events) && s.assigned_events.some((ae) => ae?.event_id === evt.id)
-      );
+      const assignedStuSet = assignedStudentIdsByEvent.get(evt.id) || new Set();
+      const stuMatchesCount = assignedStuSet.size;
       const directRegMatches = (cachedRegistrations || []).filter(
         (r) => r.event_id === evt.id && !String(r.ticket_code || '').startsWith('ALM-TL-')
       );
       const allRegMatches = (cachedRegistrations || []).filter((r) => r.event_id === evt.id);
-      const participantCount = stuMatches.length + directRegMatches.length;
+      const participantCount = stuMatchesCount + directRegMatches.length;
       const regCount = Math.max(allRegMatches.length, participantCount);
       const progCode = evt.code || ('PRG-' + String(evt.id || '').slice(0, 4).toUpperCase());
       const isTeam = (evt.team_size_max || 1) > 1 || evt.participation_type === 'team';
@@ -1952,10 +1966,20 @@ window.openEventParticipantsModal = function (eventId) {
 
   const leadersById = new Map((cachedTeamLeaders || []).map((l) => [l.id, l]));
   const rows = [];
+  const seenStudentIds = new Set();
+
+  const assignedStudentIds = new Set();
+  (cachedTeamAssignments || []).forEach((a) => {
+    if (a && a.event_id === eventId) {
+      (Array.isArray(a.student_ids) ? a.student_ids : []).forEach((sid) => assignedStudentIds.add(sid));
+    }
+  });
 
   (cachedTeamStudents || []).forEach((stu) => {
     const assigned = Array.isArray(stu.assigned_events) ? stu.assigned_events : [];
-    if (assigned.some((ae) => ae?.event_id === eventId)) {
+    const inAssignments = assignedStudentIds.has(stu.id) || assigned.some((ae) => ae?.event_id === eventId);
+    if (inAssignments && !seenStudentIds.has(stu.id)) {
+      seenStudentIds.add(stu.id);
       const ldr = leadersById.get(stu.team_leader_id);
       rows.push({
         code: stu.chest_number || stu.student_code || '—',
@@ -2209,6 +2233,7 @@ function renderRegistrationsTab() {
   });
 
   const filteredRegs = (cachedRegistrations || []).filter((r) => {
+    if (String(r.ticket_code || '').startsWith('ALM-TL-')) return false;
     const matchesSearch = !searchVal ||
       String(r.ticket_code || '').toLowerCase().includes(searchVal) ||
       String(r.leader_name || '').toLowerCase().includes(searchVal) ||
