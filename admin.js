@@ -1613,7 +1613,7 @@ function updateEventCollisionBanner() {
     alertBox.classList.add('hidden');
     listEl.innerHTML = '';
   } else {
-    listEl.innerHTML = collisions.slice(0, 6).map((c) => `<li>${c}</li>`).join('');
+    listEl.innerHTML = collisions.map((c) => `<li>${c}</li>`).join('');
     alertBox.classList.remove('hidden');
   }
 }
@@ -11008,6 +11008,7 @@ function renderNormalizedEvaluationsWorkflow() {
             <table class="w-full text-left text-xs">
               <thead class="bg-slate-50 text-slate-500 font-bold uppercase border-b border-slate-200">
                 <tr>
+                <tr>
                   <th class="py-2 px-3">Rank</th>
                   <th class="py-2 px-3">Contender / Team</th>
                   <th class="py-2 px-3">Judge Breakdown</th>
@@ -11224,7 +11225,9 @@ function setupJudgmentsControls() {
       }
     }
     requestAnimationFrame(() => {
-      document.getElementById(sectionId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      const targetEl = document.getElementById(sectionId);
+      if (targetEl && targetEl.tagName === 'DETAILS') targetEl.open = true;
+      targetEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
   }
 

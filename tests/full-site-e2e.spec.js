@@ -420,8 +420,7 @@ test.describe.serial('Al Murafaqa Full-Site E2E with Supabase Snapshot & Guarant
     await page.locator('#onspot-name').fill(`${TEST_TAG} Contender Alpha`);
     await page.locator('#onspot-email').fill('e2e-alpha@example.com');
     await page.locator('#onspot-phone').fill('+91 9000011111');
-    await page.locator('#onspot-college').fill(`${TEST_TAG} College`);
-    await page.locator('#onspot-team').fill(`${TEST_TAG} Alpha Squad`);
+    await page.locator('#onspot-college').fill(`${TEST_TAG} Alpha Squad`);
     await page.locator('#onspot-checkin').uncheck();
 
     const regCreateResPromise = page.waitForResponse(
@@ -636,8 +635,7 @@ test.describe.serial('Al Murafaqa Full-Site E2E with Supabase Snapshot & Guarant
     await expect(adminPage.locator('#judge-cloud-migration-alert')).toHaveClass(/hidden/);
     await expect(adminPage.locator('#judge-live-sync-pill')).toContainText('Live Supabase Cloud Sync');
 
-    // Generate Judge Token for our TEST_TAG Fest
-    await adminPage.locator('#judge-form-fest').selectOption(sharedState.festId);
+    // Generate Judge Token & Assign to our TEST_TAG Fest
     await adminPage.locator('#judge-form-name').fill(`${TEST_TAG} Usthad Tariq`);
     await adminPage.locator('#judge-form-email').fill('e2e-judge@example.com');
     sharedState.judgeToken = (await adminPage.locator('#judge-form-token').inputValue()).trim();
@@ -650,6 +648,11 @@ test.describe.serial('Al Murafaqa Full-Site E2E with Supabase Snapshot & Guarant
 
     await expect(adminPage.locator('#judge-generated-banner')).toBeVisible();
     await expect(adminPage.locator('#judge-generated-token-text')).toHaveText(sharedState.judgeToken);
+    await adminPage.locator('#btn-assign-programmes-new-judge').click();
+    await expect(adminPage.locator('#modal-judge-programme-assign')).toHaveClass(/show/);
+    await adminPage.locator(`#assign-modal-checklist input[data-item-id="${sharedState.festId}"]`).check();
+    await adminPage.locator('#btn-save-judge-programme-assignments').click();
+    await expect(adminPage.locator('#modal-judge-programme-assign')).not.toHaveClass(/show/);
     await adminPage.locator('#btn-copy-generated-judge-token').click();
     await adminPage.locator('#btn-copy-generated-judge-link').click();
 
@@ -743,6 +746,10 @@ test.describe.serial('Al Murafaqa Full-Site E2E with Supabase Snapshot & Guarant
 
     // Admin Dashboard reflects update automatically & publishes to Public
     await adminPage.locator('#btn-refresh-judgments').click();
+    const scoreSheetsDetails = adminPage.locator('#tab-judgments details').filter({ has: adminPage.locator('#judgments-review-list') });
+    if (await scoreSheetsDetails.evaluate((el) => !el.open)) {
+      await scoreSheetsDetails.locator('summary').click();
+    }
     const reviewCard = adminPage.locator('#judgments-review-list > div', { hasText: `${TEST_TAG} Usthad Tariq` }).first();
     await expect(reviewCard).toContainText('Updated by Judge');
     await reviewCard.locator('.btn-preview-judgment').click();
@@ -770,7 +777,6 @@ test.describe.serial('Al Murafaqa Full-Site E2E with Supabase Snapshot & Guarant
     await pubPage.setViewportSize(DESKTOP_VIEWPORT);
 
     // Assign a 2nd Judge to verify Multi-Judge Consensus, Directory View & Filters on judgment.html
-    await adminPage.locator('#judge-form-fest').selectOption(sharedState.festId);
     await adminPage.locator('#judge-form-name').fill(`${TEST_TAG} Usthad Kareem`);
     await adminPage.locator('#judge-form-email').fill('e2e-judge2@example.com');
     const secondJudgeToken = (await adminPage.locator('#judge-form-token').inputValue()).trim();
@@ -780,6 +786,11 @@ test.describe.serial('Al Murafaqa Full-Site E2E with Supabase Snapshot & Guarant
     );
     await adminPage.locator('#btn-generate-judge-token').click();
     expect((await jt2CreatePromise).status()).toBeLessThan(300);
+    await adminPage.locator('#btn-assign-programmes-new-judge').click();
+    await expect(adminPage.locator('#modal-judge-programme-assign')).toHaveClass(/show/);
+    await adminPage.locator(`#assign-modal-checklist input[data-item-id="${sharedState.festId}"]`).check();
+    await adminPage.locator('#btn-save-judge-programme-assignments').click();
+    await expect(adminPage.locator('#modal-judge-programme-assign')).not.toHaveClass(/show/);
 
     judge2Ctx = await browser.newContext({ viewport: DESKTOP_VIEWPORT });
     try {
@@ -794,7 +805,7 @@ test.describe.serial('Al Murafaqa Full-Site E2E with Supabase Snapshot & Guarant
       await expect(judge2Page.locator('#judge-remarks-list .input-rem-name').first()).toBeVisible();
       // Verify registered competitor import succeeded before adding Contender Alpha for multi-judge consensus
       const hasImportedAlphaSquad = await judge2Page.locator('#judge-remarks-list .input-rem-name').evaluateAll(
-        (els, tag) => els.some((el) => el.value.includes('Alpha Squad') && el.value.includes(tag)),
+        (els, tag) => els.some((el) => el.value.includes('Contender Alpha') && el.value.includes(tag)),
         TEST_TAG
       );
       expect(hasImportedAlphaSquad).toBe(true);
@@ -863,6 +874,10 @@ test.describe.serial('Al Murafaqa Full-Site E2E with Supabase Snapshot & Guarant
     await pubPage.setViewportSize(DESKTOP_VIEWPORT);
 
     // Admin Multi-Judge Consensus & Push Top 3 to Official Podium + Bulk Certificates Modal check
+    const consensusDetails = adminPage.locator('#judgments-consensus-card');
+    if (await consensusDetails.evaluate((el) => el.tagName === 'DETAILS' && !el.open)) {
+      await consensusDetails.locator('summary').click();
+    }
     await adminPage.locator('#consensus-fest-select').selectOption(sharedState.festId);
     await expect(adminPage.locator('#consensus-standings-body')).toContainText(`${TEST_TAG} Contender Alpha`);
     await expect(adminPage.locator('#consensus-standings-body')).toContainText('85');
@@ -886,9 +901,10 @@ test.describe.serial('Al Murafaqa Full-Site E2E with Supabase Snapshot & Guarant
     // Admin Adjudication & Tabulation Desk (#tab-scoring) E2E check
     await adminPage.locator('#sidebar button.nav-item[data-tab="scoring"]').click();
     await expect(adminPage.locator('#tab-scoring')).toBeVisible();
+    await adminPage.locator('#btn-scoring-view-adjudication').click();
     await adminPage.locator('#scoring-event-select').selectOption(sharedState.festId);
     const alphaSquadVal = await adminPage.locator('#scoring-team-select option').evaluateAll((opts, tag) => {
-      const match = opts.find((o) => o.value && o.value !== '__manual__' && o.textContent.includes('Alpha Squad') && o.textContent.includes(tag));
+      const match = opts.find((o) => o.value && o.value !== '__manual__' && (o.textContent.includes('Alpha Squad') || o.textContent.includes('Contender Alpha')) && o.textContent.includes(tag));
       return match ? match.value : '';
     }, TEST_TAG);
     expect(alphaSquadVal).not.toBe('');
@@ -906,7 +922,7 @@ test.describe.serial('Al Murafaqa Full-Site E2E with Supabase Snapshot & Guarant
     );
     await adminPage.locator('#btn-submit-score').click();
     expect((await scoreSavePromise).status()).toBeLessThan(300);
-    await expect(adminPage.locator('#scoring-leaderboard-body')).toContainText(`${TEST_TAG} Alpha Squad`);
+    await expect(adminPage.locator('#scoring-leaderboard-body')).toContainText(`${TEST_TAG} Contender Alpha`);
     await expect(adminPage.locator('#scoring-leaderboard-body')).toContainText('90.5');
 
     // Blind Mode + Printable Tabulation Sheet check

@@ -274,6 +274,11 @@ test.describe('Premium Competition Scoring System — Full 17-Scenario Verificat
     await page.click('.nav-item[data-tab="judgments"]');
     await expect(page.locator('#tab-judgments')).toBeVisible();
 
+    const criteriaDetails = page.locator('#programme-scoring-config-card');
+    if (await criteriaDetails.evaluate((el) => el.tagName === 'DETAILS' && !el.open)) {
+      await criteriaDetails.locator('summary').click();
+    }
+
     // Configure Senior Elocution (evtIndivId): 5 custom criteria + Weighted Average + Primary tie-breaker
     await page.selectOption('#cfg-prog-event', seed.evtIndivId);
     await page.selectOption('#cfg-prog-aggregation', 'average');
