@@ -2025,7 +2025,26 @@ window.openEventParticipantsModal = function (eventId) {
       </div>
     `;
   } else {
+    const printHeaderHtml = `
+      <div class="print-only-prog-header" style="border-bottom: 2px solid #0F172A; padding-bottom: 10px; margin-bottom: 14px;">
+        <div style="font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #7F011F;">
+          Al Murafaqa • QUINTA EDICION • Programme Participants List
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; margin-top: 4px;">
+          <div>
+            <h2 style="font-size: 18px; font-weight: 800; color: #0F172A; margin: 0;">${escapeHtml(`${progCode}${evt.title}`)}</h2>
+            <div style="font-size: 11px; color: #475569; margin-top: 2px;">
+              ${escapeHtml(`${evt.category || 'General'} • Day ${evt.day_number || 1} • ${evt.time_slot || 'TBA'} • ${evt.venue || 'Stage'}`)}
+            </div>
+          </div>
+          <div style="font-size: 11px; font-weight: 700; color: #0F172A; text-align: right;">
+            Total: ${rows.length} Participant${rows.length === 1 ? '' : 's'}
+          </div>
+        </div>
+      </div>
+    `;
     bodyEl.innerHTML = `
+      ${printHeaderHtml}
       <div class="overflow-x-auto border border-slate-200 rounded-xl">
         <table class="w-full text-left text-xs border-collapse">
           <thead>
