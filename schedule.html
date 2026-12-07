@@ -135,6 +135,10 @@
     .modal-animate {
       animation: modalSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
+    @media print {
+      body { background: #FFFFFF !important; }
+      header, nav, footer, #mobile-drawer, #drawer-backdrop, #btn-print-schedule, #btn-schedule-export-ics { display: none !important; }
+    }
   </style>
 </head>
 <body class="bg-[#F5EBD0] text-neutral-800 font-body antialiased min-h-screen relative selection:bg-fest-orange/30 selection:text-fest-red">
@@ -423,6 +427,10 @@
         <button id="btn-schedule-export-ics" type="button" title="Download Calendar (.ics)" class="h-9 px-3 rounded-xl bg-fest-red/10 hover:bg-fest-red/20 border border-fest-red/20 text-xs font-bold text-fest-red flex items-center gap-1 transition-all cursor-pointer">
           <span class="material-symbols-outlined text-[15px]">calendar_add_on</span>
           <span>.ics</span>
+        </button>
+        <button id="btn-print-schedule" type="button" onclick="window.print()" title="Print Schedule" class="h-9 px-3 rounded-xl bg-neutral-900 hover:bg-neutral-800 text-white text-xs font-bold flex items-center gap-1 transition-all cursor-pointer">
+          <span class="material-symbols-outlined text-[15px]">print</span>
+          <span>Print</span>
         </button>
         <div class="relative w-full sm:w-52">
           <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-[18px]">search</span>

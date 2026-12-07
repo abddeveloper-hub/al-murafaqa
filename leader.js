@@ -1410,6 +1410,45 @@ function setupEventListeners() {
     window.print();
   });
 
+  document.getElementById('btn-print-allocation-matrix')?.addEventListener('click', () => {
+    const tbody = document.getElementById('print-roster-body');
+    if (!tbody) {
+      window.print();
+      return;
+    }
+    const prevHtml = tbody.innerHTML;
+    const assignedEvents = (cachedEvents || []).filter((ev) =>
+      (cachedAssignments || []).some((a) => a.event_id === ev.id && (a.student_ids || []).length > 0)
+    );
+    if (assignedEvents.length === 0) {
+      window.print();
+      return;
+    }
+    const rows = (cachedStudents || []).map((stu, idx) => {
+      const evNames = assignedEvents
+        .filter((ev) => {
+          const asg = (cachedAssignments || []).find((a) => a.event_id === ev.id);
+          return asg && (asg.student_ids || []).includes(stu.id);
+        })
+        .map((ev) => `<span class="inline-block px-1.5 py-0.5 mr-1 mb-0.5 rounded bg-slate-100 border border-slate-300 text-[10px] font-semibold">${escapeHtml(ev.code || ev.title)}</span>`)
+        .join('');
+      return `
+        <tr>
+          <td class="p-2 border-r border-slate-300 text-center font-mono">${idx + 1}</td>
+          <td class="p-2 border-r border-slate-300 font-mono font-bold">${escapeHtml(stu.student_code || stu.chest_number || '—')}</td>
+          <td class="p-2 border-r border-slate-300 font-bold">${escapeHtml(stu.student_name)}</td>
+          <td class="p-2 border-r border-slate-300">${escapeHtml(stu.category || 'General')}</td>
+          <td class="p-2">${evNames || '<span class="text-slate-400 italic">None</span>'}</td>
+        </tr>
+      `;
+    }).join('');
+    tbody.innerHTML = rows;
+    const restore = () => { tbody.innerHTML = prevHtml; };
+    window.addEventListener('afterprint', restore, { once: true });
+    setTimeout(restore, 2500);
+    window.print();
+  });
+
   // Student & Team Form Submits
   document.getElementById('student-category')?.addEventListener('change', updateStudentEligibilityHint);
   document.getElementById('form-student')?.addEventListener('submit', handleSaveStudent);

@@ -1211,6 +1211,8 @@ function bindEvents() {
   document.getElementById('judge-grid-search')?.addEventListener('input', renderScoringGrid);
   document.getElementById('btn-load-fest-competitors')?.addEventListener('click', loadFestCompetitorsIntoGrid);
   document.getElementById('btn-print-judge-sheet')?.addEventListener('click', () => window.print());
+  document.getElementById('btn-print-judge-filled-grid')?.addEventListener('click', () => printJudgeScoringGrid('filled'));
+  document.getElementById('btn-print-judge-blank-grid')?.addEventListener('click', () => printJudgeScoringGrid('blank'));
 
   document.getElementById('btn-save-sync-judgment')?.addEventListener('click', async () => {
     if (!activeToken || !activeFest?.id) return;
@@ -1409,6 +1411,126 @@ function renderScorecardCompetitorsList() {
   box.querySelectorAll('.btn-sc-select-subject').forEach((btn) => {
     btn.addEventListener('click', () => selectScorecardSubject(btn.getAttribute('data-subject-key') || ''));
   });
+}
+
+function printJudgeScoringGrid(mode = 'filled') {
+  const container = document.getElementById('judge-print-grid-container');
+  if (!container) return;
+
+  const isBlank = mode === 'blank';
+  const criteria = typeof getEffectiveScorecardCriteria === 'function' ? getEffectiveScorecardCriteria() : [];
+  const evalByKey = new Map((workspaceEvaluations || []).map((e) => [e.subject_key, e]));
+  const rowsSource = (workspaceCompetitors && workspaceCompetitors.length > 0)
+    ? workspaceCompetitors
+    : (remarksState || []).map((r, i) => ({
+        subject_key: `legacy-${i}`,
+        chest_number: r.chest_number || `#${i + 1}`,
+        participant_name: r.contender || 'Contender',
+        team_or_institution: r.institution || '',
+        _legacyRow: r,
+      }));
+
+  const maxTotal = criteria.reduce((sum, c) => sum + Number(c.max_marks || 0), 0) || 100;
+  const progCode = activeFest?.code ? `[${activeFest.code}] ` : '';
+  const judgeName = activeJudge?.judge_name || activeJudge?.name || 'Adjudicator';
+
+  const criteriaHeaders = criteria.map((c) => `
+    <th style="text-align: center; min-width: 72px;">
+      ${escapeHtml(c.name || c.title || 'Criterion')}<br/>
+      <span style="font-weight: 500; font-size: 9px; color: #475569;">(Max ${Number(c.max_marks || 0)})</span>
+    </th>
+  `).join('');
+
+  const bodyRows = rowsSource.length === 0
+    ? `<tr><td colspan="${criteria.length + 7}" style="text-align: center; padding: 18px; color: #64748B;">No contenders loaded for this programme yet.</td></tr>`
+    : rowsSource.map((comp, idx) => {
+        const ev = evalByKey.get(comp.subject_key);
+        const marksMap = new Map((Array.isArray(ev?.marks) ? ev.marks : []).map((m) => [m.criterion_id || m.name, m]));
+
+        const criterionCells = criteria.map((c) => {
+          if (isBlank) return '<td style="height: 28px; text-align: center;"></td>';
+          const m = marksMap.get(c.id) || marksMap.get(c.name) || (comp._legacyRow?.criteria_marks?.[c.id] !== undefined ? { mark: comp._legacyRow.criteria_marks[c.id] } : null);
+          const val = m && m.mark !== undefined && m.mark !== null && m.mark !== '' ? m.mark : '—';
+          return `<td style="text-align: center; font-family: monospace; font-weight: 700;">${escapeHtml(String(val))}</td>`;
+        }).join('');
+
+        const penaltyVal = isBlank ? '' : (ev?.penalty_marks ? `-${ev.penalty_marks}` : '0');
+        const totalVal = isBlank ? '' : (ev && ev.workflow_status !== 'PENDING' ? `${ev.final_total_marks ?? '—'}` : '—');
+        const remarksVal = isBlank ? '' : (ev?.remarks || comp._legacyRow?.remark || '');
+
+        return `
+          <tr>
+            <td style="text-align: center; font-weight: 700;">${idx + 1}</td>
+            <td style="font-family: monospace; font-weight: 700;">${escapeHtml(comp.chest_number || '—')}</td>
+            <td style="font-weight: 700;">${escapeHtml(comp.participant_name || 'Contender')}</td>
+            <td>${escapeHtml(comp.team_or_institution || '—')}</td>
+            ${criterionCells}
+            <td style="text-align: center; font-family: monospace;">${escapeHtml(String(penaltyVal))}</td>
+            <td style="text-align: center; font-family: monospace; font-weight: 800;">${escapeHtml(String(totalVal))}</td>
+            <td style="min-width: 110px;">${escapeHtml(remarksVal)}</td>
+          </tr>
+        `;
+      }).join('');
+
+  container.innerHTML = `
+    <div style="font-family: Inter, sans-serif; color: #0F172A;">
+      <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #0F172A; padding-bottom: 10px; margin-bottom: 12px;">
+        <div>
+          <div style="font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #7F011F;">
+            Al Murafaqa • QUINTA EDICION • ${isBlank ? 'Blank Paper Adjudication Grid' : 'Official Jury Scoring Grid'}
+          </div>
+          <h1 style="font-size: 18px; font-weight: 800; margin: 2px 0 0;">${escapeHtml(progCode + (activeFest?.title || 'Programme'))}</h1>
+          <div style="font-size: 11px; color: #475569; margin-top: 2px;">
+            Category: <strong>${escapeHtml(activeFest?.category || 'General')}</strong> • Venue: <strong>${escapeHtml(activeFest?.venue || 'Stage')}</strong>
+          </div>
+        </div>
+        <div style="text-align: right; font-size: 11px; color: #334155;">
+          <div>Judge: <strong>${escapeHtml(judgeName)}</strong></div>
+          <div>Printed: <strong>${escapeHtml(new Date().toLocaleString())}</strong></div>
+        </div>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 32px; text-align: center;">#</th>
+            <th style="width: 78px;">Code</th>
+            <th>Contender / Squad</th>
+            <th>Team / School</th>
+            ${criteriaHeaders}
+            <th style="width: 56px; text-align: center;">Penalty</th>
+            <th style="width: 68px; text-align: center;">Total<br/><span style="font-weight: 500; font-size: 9px;">(/${maxTotal})</span></th>
+            <th>Remarks</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${bodyRows}
+        </tbody>
+      </table>
+
+      <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 28px; padding-top: 12px; border-top: 1px solid #CBD5E1; font-size: 11px;">
+        <div>
+          <strong>Jury Certification:</strong> All marks recorded above reflect impartial evaluation per Al Murafaqa rules.
+        </div>
+        <div style="display: flex; gap: 36px;">
+          <div style="text-align: center; min-width: 160px;">
+            <div style="height: 28px; border-bottom: 1px solid #475569; margin-bottom: 4px;"></div>
+            <span style="font-size: 10px; font-weight: 700; text-transform: uppercase;">Adjudicator Signature</span>
+          </div>
+          <div style="text-align: center; min-width: 160px;">
+            <div style="height: 28px; border-bottom: 1px solid #475569; margin-bottom: 4px;"></div>
+            <span style="font-size: 10px; font-weight: 700; text-transform: uppercase;">Chief Tabulator</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+
+  document.body.classList.add('printing-judge-grid');
+  const cleanup = () => document.body.classList.remove('printing-judge-grid');
+  window.addEventListener('afterprint', cleanup, { once: true });
+  setTimeout(cleanup, 2500);
+  window.print();
 }
 
 function getActiveSubjectObject() {

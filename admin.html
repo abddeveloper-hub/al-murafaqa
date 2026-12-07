@@ -131,13 +131,64 @@
 
   <style>
     @media print {
-      body * {
-        visibility: hidden !important;
+      body {
+        background: #FFFFFF !important;
+        color: #0F172A !important;
       }
-      #modal-certificate, #modal-certificate * {
+      aside, header, .no-print, #toast-container, button, select, input {
+        display: none !important;
+      }
+      .main-content, main {
+        margin-left: 0 !important;
+        padding: 0 !important;
+        width: 100% !important;
+        max-width: 100% !important;
+      }
+      .tab-pane.hidden {
+        display: none !important;
+      }
+      .tab-pane:not(.hidden) {
+        display: block !important;
+      }
+      table {
+        width: 100% !important;
+        border-collapse: collapse !important;
+        font-size: 11px !important;
+      }
+      th, td {
+        border: 1px solid #CBD5E1 !important;
+        padding: 6px 8px !important;
+      }
+      body.printing-admin-modal > *:not(#modal-certificate):not(#modal-batch-badges):not(#modal-stage-rollcall):not(#modal-tabulation-sheet):not(#admin-blank-grid-print-area) {
+        display: none !important;
+      }
+      body.printing-admin-blank-grid > *:not(#admin-blank-grid-print-area) {
+        display: none !important;
+      }
+      body.printing-admin-blank-grid #admin-blank-grid-print-area {
+        display: block !important;
+        padding: 0 !important;
+      }
+      #admin-blank-grid-print-area table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11px;
+      }
+      #admin-blank-grid-print-area th,
+      #admin-blank-grid-print-area td {
+        border: 1px solid #334155;
+        padding: 6px 8px;
+        text-align: left;
+      }
+      #admin-blank-grid-print-area th {
+        background: #F1F5F9 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      #modal-certificate.show, #modal-certificate.show * {
         visibility: visible !important;
       }
-      #modal-certificate {
+      #modal-certificate.show {
         position: fixed !important;
         left: 0 !important;
         top: 0 !important;
@@ -162,10 +213,10 @@
         page-break-inside: avoid !important;
         margin: auto !important;
       }
-      #modal-batch-badges, #modal-batch-badges * {
+      #modal-batch-badges.show, #modal-batch-badges.show * {
         visibility: visible !important;
       }
-      #modal-batch-badges {
+      #modal-batch-badges.show {
         position: fixed !important;
         left: 0 !important;
         top: 0 !important;
@@ -179,10 +230,10 @@
       #modal-stage-rollcall .modal-footer {
         display: none !important;
       }
-      #modal-stage-rollcall, #modal-stage-rollcall * {
+      #modal-stage-rollcall.show, #modal-stage-rollcall.show * {
         visibility: visible !important;
       }
-      #modal-stage-rollcall {
+      #modal-stage-rollcall.show {
         position: fixed !important;
         left: 0 !important;
         top: 0 !important;
@@ -742,6 +793,10 @@
                 <span class="material-symbols-outlined text-[16px]">category</span>
                 <span>Categories</span>
               </button>
+              <button id="btn-print-events" onclick="window.print()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition-colors cursor-pointer" type="button" title="Print Programmes List">
+                <span class="material-symbols-outlined text-[16px]">print</span>
+                <span>Print</span>
+              </button>
               <button id="btn-open-add-event" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#7F011F] hover:bg-[#640118] text-white font-semibold text-xs transition-colors cursor-pointer" type="button">
                 <span class="material-symbols-outlined text-[16px]">add_circle</span>
                 <span>Add Programme</span>
@@ -1129,6 +1184,10 @@
                 <span class="material-symbols-outlined text-[16px] text-slate-500">download</span>
                 <span>Export CSV</span>
               </button>
+              <button id="btn-print-participants" onclick="window.print()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition-colors cursor-pointer" type="button">
+                <span class="material-symbols-outlined text-[16px]">print</span>
+                <span>Print List</span>
+              </button>
             </div>
           </div>
 
@@ -1262,6 +1321,10 @@
                 <option value="active">Active Only</option>
                 <option value="suspended">Suspended</option>
               </select>
+              <button id="btn-print-team-leaders" onclick="window.print()" type="button" class="h-9 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer">
+                <span class="material-symbols-outlined text-[16px]">print</span>
+                <span>Print Teams</span>
+              </button>
             </div>
           </div>
 
@@ -2363,6 +2426,10 @@
                 <span class="material-symbols-outlined text-[16px]">gavel</span>
                 <span>Judge Portal</span>
               </a>
+              <button type="button" id="btn-print-blank-judge-grid" class="px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 font-semibold text-xs inline-flex items-center gap-1.5 transition-colors cursor-pointer" title="Print Blank Paper Scoring Grid for Judges">
+                <span class="material-symbols-outlined text-[16px]">table_chart</span>
+                <span>Print Blank Grid</span>
+              </button>
               <a href="judgment.html" target="_blank" class="px-3 py-1.5 rounded-lg bg-[#7F011F] hover:bg-[#640118] text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-colors">
                 <span class="material-symbols-outlined text-[16px]">public</span>
                 <span>Public Judgments</span>
@@ -5214,6 +5281,9 @@
       </div>
     </div>
   </div>
+
+  <!-- Blank Judge Grid Print Area (Hidden on Screen) -->
+  <div id="admin-blank-grid-print-area" class="hidden"></div>
 
   <!-- Toast Notification Container -->
   <div id="toast-container"></div>

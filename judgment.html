@@ -41,6 +41,15 @@
         overflow-x: hidden;
       }
     }
+    @media print {
+      html, body { background: #FFFFFF !important; color: #0F172A !important; }
+      header, nav, footer, button, a[href="home.html"], #public-show-all-wrap { display: none !important; }
+      main { padding-top: 0 !important; }
+      #public-judgment-title { color: #0F172A !important; font-size: 22px !important; }
+      #public-judgment-subtitle { color: #475569 !important; }
+      table { width: 100%; border-collapse: collapse; }
+      th, td { border: 1px solid #CBD5E1; }
+    }
   </style>
 </head>
 <body class="text-neutral-900 antialiased flex flex-col min-h-screen">

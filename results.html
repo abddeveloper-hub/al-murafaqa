@@ -120,6 +120,24 @@
     .modal-animate {
       animation: modalSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
+    @media print {
+      body { background: #FFFFFF !important; color: #0F172A !important; }
+      header, nav, footer, #mobile-drawer, #drawer-backdrop, #modal-result-detail,
+      #btn-download-results-csv, #btn-print-results, #standings-view-tabs,
+      #results-category-chips, #results-search-input, .animate-orb-1, .animate-orb-2 {
+        display: none !important;
+      }
+      main { padding-top: 0 !important; }
+      #team-standings-section, .result-card {
+        box-shadow: none !important;
+        border: 1px solid #CBD5E1 !important;
+        break-inside: avoid;
+      }
+      .print-only-header { display: block !important; }
+    }
+    @media screen {
+      .print-only-header { display: none !important; }
+    }
   </style>
 </head>
 <body class="bg-[#F5EBD0] text-neutral-800 font-body antialiased min-h-screen relative selection:bg-fest-orange/30 selection:text-fest-red">
@@ -364,6 +382,10 @@
     </div>
 
     <!-- Overall Team Championship Standings Card -->
+    <div class="print-only-header border-b-2 border-slate-900 pb-3 mb-4">
+      <div class="text-[10px] font-extrabold uppercase tracking-widest text-[#7F011F]">Al Murafaqa • QUINTA EDICION</div>
+      <h2 class="text-xl font-black text-slate-900">Official Certified Results &amp; Championship Standings</h2>
+    </div>
     <div id="team-standings-section" class="w-full bg-white/90 backdrop-blur-md rounded-3xl p-5 sm:p-6 border border-neutral-200/90 shadow-sm flex flex-col gap-4">
       <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-neutral-200/70">
         <div class="flex items-center gap-2.5">

@@ -2110,6 +2110,29 @@ function renderRegistrationsTab() {
     return;
   }
 
+  // Order registrations and students by Team / School, then code/name
+  filteredRegs.sort((a, b) => {
+    const teamA = String(a.college_name || a.team_name || 'General').trim();
+    const teamB = String(b.college_name || b.team_name || 'General').trim();
+    const cmp = teamA.localeCompare(teamB, undefined, { sensitivity: 'base' });
+    if (cmp !== 0) return cmp;
+    return String(a.leader_name || '').localeCompare(String(b.leader_name || ''), undefined, { sensitivity: 'base' });
+  });
+
+  filteredStudents.sort((a, b) => {
+    const leaderA = leadersById.get(a.team_leader_id);
+    const leaderB = leadersById.get(b.team_leader_id);
+    const teamA = String(leaderA?.institution_name || leaderA?.team_name || 'Team').trim();
+    const teamB = String(leaderB?.institution_name || leaderB?.team_name || 'Team').trim();
+    const cmp = teamA.localeCompare(teamB, undefined, { sensitivity: 'base' });
+    if (cmp !== 0) return cmp;
+    const codeA = String(a.chest_number || a.student_code || '');
+    const codeB = String(b.chest_number || b.student_code || '');
+    const codeCmp = codeA.localeCompare(codeB, undefined, { numeric: true, sensitivity: 'base' });
+    if (codeCmp !== 0) return codeCmp;
+    return String(a.student_name || '').localeCompare(String(b.student_name || ''), undefined, { sensitivity: 'base' });
+  });
+
   const regRowsHtml = filteredRegs
     .map((r) => {
       const evt = eventsById.get(r.event_id) || r.events;
@@ -11125,6 +11148,125 @@ function setupJudgmentsControls() {
   document.getElementById('btn-workflow-approve-prog')?.addEventListener('click', () => runProgrammeTransition('approve', 'Approved & locked programme results'));
   document.getElementById('btn-workflow-publish-prog')?.addEventListener('click', () => runProgrammeTransition('publish', 'Published verified results publicly'));
   document.getElementById('btn-workflow-unpublish-prog')?.addEventListener('click', () => runProgrammeTransition('unpublish', 'Unpublished results to Approved state'));
+
+  document.getElementById('btn-print-blank-judge-grid')?.addEventListener('click', async () => {
+    const eventId = document.getElementById('eval-filter-event')?.value;
+    const printArea = document.getElementById('admin-blank-grid-print-area');
+    if (!eventId || !printArea) {
+      showToast('Select a specific Programme in the filter below first to print its Blank Judge Grid.', 'warning');
+      return;
+    }
+    const evt = (cachedEvents || []).find((e) => e.id === eventId);
+    if (!evt) return;
+
+    let criteria = [];
+    try {
+      const cfg = db.getProgrammeScoringConfig ? await db.getProgrammeScoringConfig(eventId) : null;
+      criteria = Array.isArray(cfg?.criteria) && cfg.criteria.length > 0 ? cfg.criteria : [];
+    } catch (_) {}
+    if (criteria.length === 0) {
+      criteria = [
+        { name: 'Content & Accuracy', max_marks: 40 },
+        { name: 'Presentation & Delivery', max_marks: 35 },
+        { name: 'Originality & Impact', max_marks: 25 },
+      ];
+    }
+
+    const leadersById = new Map((cachedTeamLeaders || []).map((l) => [l.id, l]));
+    const contenders = [];
+    (cachedTeamStudents || []).forEach((s) => {
+      const assigned = Array.isArray(s.assigned_events) ? s.assigned_events : [];
+      if (assigned.some((ae) => ae?.event_id === eventId)) {
+        const ldr = leadersById.get(s.team_leader_id);
+        contenders.push({
+          code: s.chest_number || s.student_code || '—',
+          name: s.student_name || 'Student',
+          team: ldr?.institution_name || ldr?.team_name || 'Team',
+        });
+      }
+    });
+    (cachedRegistrations || []).forEach((r) => {
+      if (r.event_id === eventId) {
+        contenders.push({
+          code: r.ticket_code || '—',
+          name: r.leader_name || 'Delegate',
+          team: r.college_name || r.team_name || '—',
+        });
+      }
+    });
+    contenders.sort((a, b) => a.team.localeCompare(b.team) || a.code.localeCompare(b.code, undefined, { numeric: true }));
+
+    const maxTotal = criteria.reduce((s, c) => s + Number(c.max_marks || 0), 0) || 100;
+    const critHeaders = criteria.map((c) => `
+      <th style="text-align: center; min-width: 72px;">
+        ${escapeHtml(c.name || c.title || 'Criterion')}<br/>
+        <span style="font-weight: 500; font-size: 9px; color: #475569;">(Max ${Number(c.max_marks || 0)})</span>
+      </th>
+    `).join('');
+
+    const rowsHtml = contenders.length === 0
+      ? `<tr><td colspan="${criteria.length + 7}" style="text-align: center; padding: 18px; color: #64748B;">No contenders assigned to this programme yet.</td></tr>`
+      : contenders.map((c, idx) => `
+          <tr>
+            <td style="text-align: center; font-weight: 700;">${idx + 1}</td>
+            <td style="font-family: monospace; font-weight: 700;">${escapeHtml(c.code)}</td>
+            <td style="font-weight: 700;">${escapeHtml(c.name)}</td>
+            <td>${escapeHtml(c.team)}</td>
+            ${criteria.map(() => '<td style="height: 28px;"></td>').join('')}
+            <td style="height: 28px;"></td>
+            <td style="height: 28px;"></td>
+            <td style="min-width: 100px;"></td>
+          </tr>
+        `).join('');
+
+    printArea.innerHTML = `
+      <div style="font-family: Inter, sans-serif; color: #0F172A;">
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 2px solid #0F172A; padding-bottom: 10px; margin-bottom: 12px;">
+          <div>
+            <div style="font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.08em; color: #7F011F;">
+              Al Murafaqa • QUINTA EDICION • Blank Jury Adjudication Grid
+            </div>
+            <h1 style="font-size: 18px; font-weight: 800; margin: 2px 0 0;">${escapeHtml((evt.code ? `[${evt.code}] ` : '') + evt.title)}</h1>
+            <div style="font-size: 11px; color: #475569; margin-top: 2px;">
+              Category: <strong>${escapeHtml(evt.category || 'General')}</strong> • Venue: <strong>${escapeHtml(evt.venue || 'Stage')}</strong>
+            </div>
+          </div>
+          <div style="text-align: right; font-size: 11px; color: #334155;">
+            <div>Judge Name: _______________________</div>
+            <div style="margin-top: 4px;">Printed: <strong>${escapeHtml(new Date().toLocaleDateString())}</strong></div>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th style="width: 32px; text-align: center;">#</th>
+              <th style="width: 78px;">Code</th>
+              <th>Contender / Squad</th>
+              <th>Team / School</th>
+              ${critHeaders}
+              <th style="width: 54px; text-align: center;">Penalty</th>
+              <th style="width: 66px; text-align: center;">Total<br/><span style="font-weight: 500; font-size: 9px;">(/${maxTotal})</span></th>
+              <th>Remarks</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        <div style="display: flex; justify-content: space-between; align-items: flex-end; margin-top: 28px; padding-top: 12px; border-top: 1px solid #CBD5E1; font-size: 11px;">
+          <div><strong>Jury Certification:</strong> Marks recorded above reflect impartial evaluation per Al Murafaqa rules.</div>
+          <div style="text-align: center; min-width: 180px;">
+            <div style="height: 28px; border-bottom: 1px solid #475569; margin-bottom: 4px;"></div>
+            <span style="font-size: 10px; font-weight: 700; text-transform: uppercase;">Adjudicator Signature &amp; Date</span>
+          </div>
+        </div>
+      </div>
+    `;
+
+    document.body.classList.add('printing-admin-blank-grid');
+    const cleanup = () => document.body.classList.remove('printing-admin-blank-grid');
+    window.addEventListener('afterprint', cleanup, { once: true });
+    setTimeout(cleanup, 2500);
+    window.print();
+  });
 
   document.getElementById('btn-verify-judge-cloud')?.addEventListener('click', async () => {
     const syncBtn = document.getElementById('btn-verify-judge-cloud');

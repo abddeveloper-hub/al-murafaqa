@@ -95,6 +95,12 @@
     .modal-animate {
       animation: modalSlideUp 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
+    @media print {
+      body { background: #FFFFFF !important; }
+      header, nav, footer, #mobile-drawer, #drawer-backdrop, #modal-participant-id, #btn-print-participants-dir { display: none !important; }
+      #participants-grid { gap: 10px !important; }
+      .participant-card { break-inside: avoid; box-shadow: none !important; border: 1px solid #cbd5e1 !important; }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-fest-orange selection:text-white">
@@ -326,6 +332,10 @@
           <span class="material-symbols-outlined text-[16px]">calendar_month</span>
           <span>View Competition Schedule</span>
         </a>
+        <button type="button" id="btn-print-participants-dir" onclick="window.print()" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white text-[#45101F] hover:bg-fest-cream font-bold text-xs transition-all shadow-md cursor-pointer">
+          <span class="material-symbols-outlined text-[16px]">print</span>
+          <span>Print Roster</span>
+        </button>
       </div>
     </div>
 

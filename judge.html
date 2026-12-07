@@ -63,6 +63,38 @@
       background: #CBD5E1;
       border-radius: 4px;
     }
+    @media print {
+      body {
+        background: #FFFFFF !important;
+        color: #000000 !important;
+      }
+      header, .no-print, #judge-toast-container, #view-judge-auth {
+        display: none !important;
+      }
+      body.printing-judge-grid #view-judge-dashboard {
+        display: none !important;
+      }
+      body.printing-judge-grid #judge-print-grid-container {
+        display: block !important;
+        padding: 0 !important;
+      }
+      #judge-print-grid-container table {
+        width: 100%;
+        border-collapse: collapse;
+        font-size: 11px;
+      }
+      #judge-print-grid-container th,
+      #judge-print-grid-container td {
+        border: 1px solid #334155;
+        padding: 6px 8px;
+        text-align: left;
+      }
+      #judge-print-grid-container th {
+        background: #F1F5F9 !important;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col font-body selection:bg-brand-600 selection:text-white">
@@ -175,6 +207,14 @@
             <span class="material-symbols-outlined text-[15px]">public</span>
             <span>View Public Page</span>
           </a>
+          <button type="button" id="btn-print-judge-filled-grid" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer">
+            <span class="material-symbols-outlined text-[15px]">grid_on</span>
+            <span>Print Filled Grid</span>
+          </button>
+          <button type="button" id="btn-print-judge-blank-grid" class="px-3 py-1.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-200 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer">
+            <span class="material-symbols-outlined text-[15px]">table_chart</span>
+            <span>Print Blank Grid</span>
+          </button>
           <button type="button" id="btn-print-judge-sheet" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer">
             <span class="material-symbols-outlined text-[15px]">print</span>
             <span>Print Jury Sheet</span>
@@ -620,6 +660,9 @@
       </div>
     </div>
   </div>
+
+  <!-- Printable Jury Scoring Grid Container (Hidden on Screen) -->
+  <div id="judge-print-grid-container" class="hidden"></div>
 
   <script type="module" src="./judge.js"></script>
 </body>
