@@ -1894,7 +1894,7 @@
             </a>
           `).join('');
           tracksEl.className = 'animate-tracks-marquee flex flex-nowrap items-center gap-3 px-2';
-          const durationSec = Math.max(24, Math.min(90, realEvents.length * 3));
+          const durationSec = Math.max(28, realEvents.length * 6);
           tracksEl.style.animationDuration = `${durationSec}s`;
           tracksEl.innerHTML = cardsHtml + cardsHtml;
         }
@@ -2574,7 +2574,7 @@
 
       grid.className = 'animate-media-marquee flex flex-nowrap items-stretch gap-4 px-2';
       const itemCount = Math.max(4, filtered.length);
-      grid.style.animationDuration = `${Math.max(18, itemCount * 5)}s`;
+      grid.style.animationDuration = `${Math.max(24, itemCount * 7)}s`;
       grid.innerHTML = baseCards + baseCards;
     }
 
