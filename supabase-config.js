@@ -96,6 +96,7 @@ export const STORAGE_KEYS = {
   EVENTS: 'almurafaqa_events',
   REGISTRATIONS: 'almurafaqa_registrations',
   ANNOUNCEMENTS: 'almurafaqa_announcements',
+  MEDIA_ITEMS: 'almurafaqa_media_items',
   WINNERS: 'almurafaqa_winners',
   SCORES: 'almurafaqa_scores',
   AUDIT_LOGS: 'almurafaqa_audit_logs',
@@ -2002,6 +2003,218 @@ export const db = {
     const filtered = list.filter((a) => a.id !== id);
     localStorage.setItem('almurafaqa_announcements', JSON.stringify(filtered));
     return true;
+  },
+
+  // Media Gallery Operations (uses fest_media table if available, else fest_settings.site_restrictions._media_items + localStorage)
+  async getMediaItems({ publishedOnly = false } = {}) {
+    const filterAndSort = (arr) => {
+      const clean = (Array.isArray(arr) ? arr : []).filter((m) => m && m.media_url);
+      clean.sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+      return publishedOnly ? clean.filter((m) => m.published !== false) : clean;
+    };
+
+    if (this.isLive()) {
+      try {
+        let data = null;
+        let error = null;
+        if (supabase) {
+          ({ data, error } = await supabase
+            .from('fest_media')
+            .select('*')
+            .order('created_at', { ascending: false }));
+        } else {
+          ({ data, error } = await restSelect('fest_media', 'select=*&order=created_at.desc'));
+        }
+        if (!error && Array.isArray(data)) {
+          try { localStorage.setItem(STORAGE_KEYS.MEDIA_ITEMS, JSON.stringify(data)); } catch (_) {}
+          return filterAndSort(data);
+        }
+      } catch (_) {}
+
+      try {
+        const settings = await this.getSettings();
+        const embedded = settings?.site_restrictions?._media_items;
+        if (Array.isArray(embedded)) {
+          try { localStorage.setItem(STORAGE_KEYS.MEDIA_ITEMS, JSON.stringify(embedded)); } catch (_) {}
+          return filterAndSort(embedded);
+        }
+      } catch (_) {}
+    }
+
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(STORAGE_KEYS.MEDIA_ITEMS) : null;
+    const parsed = safeParseJson(raw, []);
+    return filterAndSort(Array.isArray(parsed) ? parsed : []);
+  },
+
+  async saveMediaItem(item) {
+    const nowIso = new Date().toISOString();
+    const record = {
+      id: item.id || generateUuid(),
+      title: sanitizePlainText(item.title || 'Untitled Media', 180),
+      caption: sanitizePlainText(item.caption || '', 600),
+      media_type: ['photo', 'video', 'poster'].includes(item.media_type) ? item.media_type : 'photo',
+      media_url: String(item.media_url || '').trim(),
+      thumbnail_url: String(item.thumbnail_url || '').trim(),
+      category: sanitizePlainText(item.category || 'Highlights', 60) || 'Highlights',
+      is_featured: Boolean(item.is_featured),
+      published: item.published !== false,
+      created_at: item.created_at || nowIso,
+      updated_at: nowIso,
+    };
+    if (!record.media_url) throw new Error('Please provide a photo/video file or URL.');
+
+    if (this.isLive()) {
+      try {
+        const client = await getSupabaseClient();
+        if (client) {
+          if (item.id && isUuid(item.id)) {
+            const { data: updated, error } = await client
+              .from('fest_media')
+              .update(record)
+              .eq('id', item.id)
+              .select()
+              .single();
+            if (!error && updated) {
+              const all = await this.getMediaItems();
+              try { localStorage.setItem(STORAGE_KEYS.MEDIA_ITEMS, JSON.stringify(all)); } catch (_) {}
+              return updated;
+            }
+            if (error && !isMissingRelationOrFnError(error)) throw error;
+          } else {
+            const payload = { ...record };
+            delete payload.id;
+            const { data: inserted, error } = await client
+              .from('fest_media')
+              .insert([payload])
+              .select()
+              .single();
+            if (!error && inserted) {
+              const all = await this.getMediaItems();
+              try { localStorage.setItem(STORAGE_KEYS.MEDIA_ITEMS, JSON.stringify(all)); } catch (_) {}
+              return inserted;
+            }
+            if (error && !isMissingRelationOrFnError(error)) throw error;
+          }
+        }
+      } catch (err) {
+        if (!isMissingRelationOrFnError(err)) throw err;
+      }
+
+      // Seamless cloud fallback inside fest_settings.site_restrictions._media_items
+      const settings = await this.getSettings();
+      const prevItems = Array.isArray(settings?.site_restrictions?._media_items)
+        ? [...settings.site_restrictions._media_items]
+        : [];
+      const idx = prevItems.findIndex((m) => m.id === record.id);
+      if (idx >= 0) prevItems[idx] = { ...prevItems[idx], ...record };
+      else prevItems.unshift(record);
+      const nextRestr = { ...(settings?.site_restrictions || {}), _media_items: prevItems };
+      await this.updateSettings({ site_restrictions: nextRestr });
+      try { localStorage.setItem(STORAGE_KEYS.MEDIA_ITEMS, JSON.stringify(prevItems)); } catch (_) {}
+      return record;
+    }
+
+    const list = await this.getMediaItems();
+    const idx = list.findIndex((m) => m.id === record.id);
+    if (idx >= 0) list[idx] = { ...list[idx], ...record };
+    else list.unshift(record);
+    try { localStorage.setItem(STORAGE_KEYS.MEDIA_ITEMS, JSON.stringify(list)); } catch (_) {}
+    return record;
+  },
+
+  async deleteMediaItem(id) {
+    if (!id) return false;
+    if (this.isLive()) {
+      try {
+        const client = await getSupabaseClient();
+        if (client) {
+          const { error } = await client.from('fest_media').delete().eq('id', id);
+          if (!error) {
+            const all = await this.getMediaItems();
+            try { localStorage.setItem(STORAGE_KEYS.MEDIA_ITEMS, JSON.stringify(all)); } catch (_) {}
+            return true;
+          }
+          if (!isMissingRelationOrFnError(error)) throw error;
+        }
+      } catch (err) {
+        if (!isMissingRelationOrFnError(err)) throw err;
+      }
+
+      const settings = await this.getSettings();
+      const prevItems = Array.isArray(settings?.site_restrictions?._media_items)
+        ? settings.site_restrictions._media_items
+        : [];
+      const filtered = prevItems.filter((m) => m.id !== id);
+      const nextRestr = { ...(settings?.site_restrictions || {}), _media_items: filtered };
+      await this.updateSettings({ site_restrictions: nextRestr });
+      try { localStorage.setItem(STORAGE_KEYS.MEDIA_ITEMS, JSON.stringify(filtered)); } catch (_) {}
+      return true;
+    }
+
+    const list = await this.getMediaItems();
+    const filtered = list.filter((m) => m.id !== id);
+    try { localStorage.setItem(STORAGE_KEYS.MEDIA_ITEMS, JSON.stringify(filtered)); } catch (_) {}
+    return true;
+  },
+
+  async uploadMediaFile(file) {
+    if (!file) throw new Error('No file selected.');
+    if (this.isLive()) {
+      try {
+        const client = await getSupabaseClient();
+        if (client?.storage) {
+          const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
+          const path = `uploads/${Date.now()}_${generateUuid().slice(0, 8)}.${ext}`;
+          const { error: upErr } = await client.storage.from('fest-media').upload(path, file, {
+            cacheControl: '3600',
+            upsert: false,
+            contentType: file.type || undefined,
+          });
+          if (!upErr) {
+            const { data: pubData } = client.storage.from('fest-media').getPublicUrl(path);
+            if (pubData?.publicUrl) return pubData.publicUrl;
+          }
+        }
+      } catch (_) {}
+    }
+
+    if (file.type && file.type.startsWith('image/')) {
+      return await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onerror = () => reject(new Error('Could not read image file.'));
+        reader.onload = () => {
+          const img = new Image();
+          img.onerror = () => resolve(String(reader.result || ''));
+          img.onload = () => {
+            const maxDim = 1200;
+            let { width, height } = img;
+            if (width > maxDim || height > maxDim) {
+              if (width >= height) {
+                height = Math.round((height * maxDim) / width);
+                width = maxDim;
+              } else {
+                width = Math.round((width * maxDim) / height);
+                height = maxDim;
+              }
+            }
+            const canvas = document.createElement('canvas');
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) {
+              resolve(String(reader.result || ''));
+              return;
+            }
+            ctx.drawImage(img, 0, 0, width, height);
+            resolve(canvas.toDataURL('image/jpeg', 0.82));
+          };
+          img.src = String(reader.result || '');
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    throw new Error('Video files require a Supabase "fest-media" storage bucket or a YouTube / direct video URL.');
   },
 
   // Winners Operations
@@ -7162,4 +7375,34 @@ export function computeScoringAnalytics({
     scoreDistribution: distBuckets,
     pendingReport: byProgramme.filter((p) => p.pendingCount > 0),
   };
+}
+
+export function resolveMediaEmbed(rawUrl, mediaType = 'photo') {
+  const url = String(rawUrl || '').trim();
+  if (!url) return { kind: 'image', embedUrl: '', thumbUrl: '' };
+
+  const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i);
+  if (ytMatch && ytMatch[1]) {
+    const id = ytMatch[1];
+    return {
+      kind: 'youtube',
+      embedUrl: `https://www.youtube.com/embed/${id}?rel=0`,
+      thumbUrl: `https://img.youtube.com/vi/${id}/hqdefault.jpg`,
+    };
+  }
+
+  const vimeoMatch = url.match(/vimeo\.com\/(?:video\/)?(\d+)/i);
+  if (vimeoMatch && vimeoMatch[1]) {
+    return {
+      kind: 'vimeo',
+      embedUrl: `https://player.vimeo.com/video/${vimeoMatch[1]}`,
+      thumbUrl: '',
+    };
+  }
+
+  if (mediaType === 'video' || /\.(mp4|webm|ogg)(\?.*)?$/i.test(url)) {
+    return { kind: 'video', embedUrl: url, thumbUrl: '' };
+  }
+
+  return { kind: 'image', embedUrl: url, thumbUrl: url };
 }

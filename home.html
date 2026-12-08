@@ -514,6 +514,17 @@
             </div>
             <span class="material-symbols-outlined text-white/30 text-[18px] group-hover:text-fest-gold group-hover:translate-x-0.5 transition-all">chevron_right</span>
           </a>
+
+          <!-- Media Gallery -->
+          <a href="media.html" class="drawer-link group flex items-center justify-between px-3.5 py-2.5 rounded-xl text-white/90 hover:bg-white/10 border border-transparent hover:border-fest-gold/25 transition-all">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-8 h-8 rounded-lg bg-white/5 border border-white/10 flex items-center justify-center text-fest-gold group-hover:bg-fest-gold/20 group-hover:border-fest-gold/40 transition-all shrink-0">
+                <span class="material-symbols-outlined text-[18px]">perm_media</span>
+              </div>
+              <span class="font-medium text-xs sm:text-sm text-white/90 group-hover:text-white transition-colors truncate">Media &amp; Highlights</span>
+            </div>
+            <span class="material-symbols-outlined text-white/30 text-[18px] group-hover:text-fest-gold group-hover:translate-x-0.5 transition-all">chevron_right</span>
+          </a>
         </div>
 
         <!-- Category: PORTALS -->
@@ -808,6 +819,35 @@
             </div>
           </div>
         </div>
+      </section>
+
+      <!-- ================= MEDIA & HIGHLIGHTS GALLERY SECTION ================= -->
+      <section id="media-gallery" class="hidden reveal-slide-up w-full max-w-7xl mx-auto px-4 sm:px-6 mt-10 flex flex-col gap-4 scroll-mt-24">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#570018] to-[#7F011F] text-amber-300 flex items-center justify-center shadow-md shrink-0">
+              <span class="material-symbols-outlined text-[22px]">perm_media</span>
+            </div>
+            <div>
+              <h2 class="font-headline text-[19px] sm:text-[24px] text-neutral-900 font-extrabold tracking-tight">Media &amp; Highlights</h2>
+              <p class="font-body text-xs text-neutral-600">Festival stage photos, official posters, and video highlights.</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 flex-wrap">
+            <div id="home-media-filter-chips" class="inline-flex items-center gap-1 p-1 rounded-xl bg-white/90 border border-neutral-200 text-xs">
+              <button type="button" data-media-type="all" class="home-media-chip px-3 py-1 rounded-lg font-bold bg-fest-red text-white cursor-pointer">All</button>
+              <button type="button" data-media-type="photo" class="home-media-chip px-3 py-1 rounded-lg font-semibold text-neutral-600 hover:text-neutral-900 cursor-pointer">Photos</button>
+              <button type="button" data-media-type="video" class="home-media-chip px-3 py-1 rounded-lg font-semibold text-neutral-600 hover:text-neutral-900 cursor-pointer">Videos</button>
+              <button type="button" data-media-type="poster" class="home-media-chip px-3 py-1 rounded-lg font-semibold text-neutral-600 hover:text-neutral-900 cursor-pointer">Posters</button>
+            </div>
+            <a href="media.html" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-fest-red hover:bg-fest-red-light text-white text-xs font-bold shadow-sm transition-all shrink-0">
+              <span>View All Media</span>
+              <span class="material-symbols-outlined text-[15px]">arrow_forward</span>
+            </a>
+          </div>
+        </div>
+
+        <div id="home-media-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4"></div>
       </section>
 
       <!-- ================= PALLIDARS: THE PRIMAL SOURCE OF KNOWLEDGE SECTION ================= -->
@@ -1380,7 +1420,8 @@
       formatFestDateShort,
       computeChampionshipStandings,
       buildQrImageUrl,
-      buildFallbackQrDataUri
+      buildFallbackQrDataUri,
+      resolveMediaEmbed
     } from './supabase-config.js';
 
     let latestSettings = null;
@@ -2438,8 +2479,134 @@
 
     // Auto-load results on load
     loadOfficialResults();
+
+    // -------------------------------------------------------------------------
+    // MEDIA GALLERY & LIGHTBOX
+    // -------------------------------------------------------------------------
+    let cachedHomeMedia = [];
+    let activeHomeMediaFilter = 'all';
+
+    function renderHomeMediaGrid() {
+      const section = document.getElementById('media-gallery');
+      const grid = document.getElementById('home-media-grid');
+      if (!section || !grid) return;
+
+      if (!cachedHomeMedia || cachedHomeMedia.length === 0) {
+        section.classList.add('hidden');
+        return;
+      }
+
+      section.classList.remove('hidden');
+      const filtered = cachedHomeMedia
+        .filter((m) => activeHomeMediaFilter === 'all' || m.media_type === activeHomeMediaFilter)
+        .slice(0, 6);
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '<div class="col-span-full py-8 text-center text-xs text-neutral-500 bg-white/80 rounded-2xl border border-neutral-200">No items in this media category yet.</div>';
+        return;
+      }
+
+      grid.innerHTML = filtered.map((item) => {
+        const resolved = resolveMediaEmbed(item.media_url, item.media_type);
+        const thumb = item.thumbnail_url || resolved.thumbUrl;
+        const isVideo = item.media_type === 'video' || resolved.kind === 'youtube' || resolved.kind === 'vimeo' || resolved.kind === 'video';
+        const coverHtml = thumb
+          ? `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(item.title)}" class="w-full h-48 object-cover group-hover:scale-105 transition-transform duration-300">`
+          : `<div class="w-full h-48 bg-gradient-to-br from-[#3B0B1E] to-[#16050B] flex flex-col items-center justify-center text-amber-300 gap-2"><span class="material-symbols-outlined text-[42px]">play_circle</span><span class="text-[11px] font-bold uppercase tracking-wider">Watch Video</span></div>`;
+
+        return `
+          <div onclick="window.openHomeMediaLightbox('${escapeHtml(item.id)}')" class="group cursor-pointer rounded-2xl bg-white border border-neutral-200/90 overflow-hidden shadow-sm hover:shadow-lg transition-all flex flex-col">
+            <div class="relative overflow-hidden bg-neutral-100">
+              ${coverHtml}
+              ${isVideo ? '<div class="absolute inset-0 bg-black/25 flex items-center justify-center"><span class="w-12 h-12 rounded-full bg-fest-red/90 text-white flex items-center justify-center shadow-lg"><span class="material-symbols-outlined text-[28px]">play_arrow</span></span></div>' : ''}
+              <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-black/70 text-white backdrop-blur-xs">${escapeHtml(item.category || item.media_type)}</span>
+            </div>
+            <div class="p-4 flex-1 flex flex-col justify-between gap-1.5">
+              <div>
+                <h3 class="font-headline font-bold text-sm text-neutral-900 line-clamp-1 group-hover:text-fest-red transition-colors">${escapeHtml(item.title)}</h3>
+                ${item.caption ? `<p class="font-body text-xs text-neutral-500 line-clamp-2 mt-1">${escapeHtml(item.caption)}</p>` : ''}
+              </div>
+              <span class="text-[11px] font-bold text-fest-red inline-flex items-center gap-1 mt-1">${isVideo ? 'Play Highlight' : 'View Full Size'} <span class="material-symbols-outlined text-[14px]">open_in_full</span></span>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.openHomeMediaLightbox = function (id) {
+      const item = (cachedHomeMedia || []).find((m) => m.id === id);
+      const modal = document.getElementById('modal-media-lightbox');
+      const body = document.getElementById('media-lightbox-body');
+      const title = document.getElementById('media-lightbox-title');
+      const caption = document.getElementById('media-lightbox-caption');
+      if (!item || !modal || !body) return;
+
+      const resolved = resolveMediaEmbed(item.media_url, item.media_type);
+      if (title) title.textContent = item.title || 'Media';
+      if (caption) caption.textContent = item.caption || '';
+
+      if (resolved.kind === 'youtube' || resolved.kind === 'vimeo') {
+        body.innerHTML = `<iframe class="w-full aspect-video rounded-xl" src="${escapeHtml(resolved.embedUrl)}" title="${escapeHtml(item.title)}" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+      } else if (resolved.kind === 'video') {
+        body.innerHTML = `<video class="w-full max-h-[70vh] rounded-xl bg-black" controls autoplay src="${escapeHtml(resolved.embedUrl)}"></video>`;
+      } else {
+        body.innerHTML = `<img src="${escapeHtml(resolved.embedUrl)}" alt="${escapeHtml(item.title)}" class="w-full max-h-[75vh] object-contain rounded-xl mx-auto"/>`;
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.closeHomeMediaLightbox = function () {
+      const modal = document.getElementById('modal-media-lightbox');
+      const body = document.getElementById('media-lightbox-body');
+      if (body) body.innerHTML = '';
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    };
+
+    async function loadHomeMediaGallery() {
+      try {
+        cachedHomeMedia = db.getMediaItems ? await db.getMediaItems({ publishedOnly: true }) : [];
+        renderHomeMediaGrid();
+      } catch (err) {
+        console.warn('Media gallery load skipped:', err);
+      }
+      document.querySelectorAll('.home-media-chip').forEach((btn) => {
+        if (btn.dataset.bound) return;
+        btn.dataset.bound = 'true';
+        btn.addEventListener('click', () => {
+          activeHomeMediaFilter = btn.getAttribute('data-media-type') || 'all';
+          document.querySelectorAll('.home-media-chip').forEach((b) => {
+            b.className = 'home-media-chip px-3 py-1 rounded-lg font-semibold text-neutral-600 hover:text-neutral-900 cursor-pointer';
+          });
+          btn.className = 'home-media-chip px-3 py-1 rounded-lg font-bold bg-fest-red text-white cursor-pointer';
+          renderHomeMediaGrid();
+        });
+      });
+    }
+
+    loadHomeMediaGallery();
     
   </script>
+
+  <!-- Media Lightbox Modal -->
+  <div id="modal-media-lightbox" class="fixed inset-0 z-[90] bg-black/85 backdrop-blur-sm hidden items-center justify-center p-4" onclick="if (event.target === this) window.closeHomeMediaLightbox()">
+    <div class="max-w-4xl w-full bg-[#1C0710] border border-fest-gold/30 rounded-3xl overflow-hidden shadow-2xl text-white">
+      <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h3 id="media-lightbox-title" class="font-headline font-bold text-base truncate">Media</h3>
+          <p id="media-lightbox-caption" class="text-xs text-fest-cream/70 truncate"></p>
+        </div>
+        <button type="button" onclick="window.closeHomeMediaLightbox()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer shrink-0">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+      <div id="media-lightbox-body" class="p-4 bg-black/40"></div>
+    </div>
+  </div>
   
 </body>
 </html>

@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+  <meta charset="utf-8"/>
+  <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport"/>
+  <title>Media &amp; Highlights Gallery • Al Murafaqa QUINTA EDICION</title>
+
+  <link href="https://fonts.googleapis.com" rel="preconnect"/>
+  <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+  <link href="https://api.fontshare.com/v2/css?f[]=clash-display@400,500,600,700&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet"/>
+
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            "fest-red": "#7F011F",
+            "fest-red-dark": "#570018",
+            "fest-red-light": "#A72A47",
+            "fest-orange": "#9C2644",
+            "fest-gold": "#F5EBD0",
+            "fest-cream": "#F5EBD0",
+            "fest-dark": "#2D101A"
+          },
+          fontFamily: {
+            headline: ["Clash Display", "Inter", "Noto Sans Arabic", "sans-serif"],
+            body: ["Inter", "Noto Sans Arabic", "sans-serif"]
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    html, body {
+      font-family: "Inter", "Noto Sans Arabic", sans-serif;
+      background-color: #F5EBD0;
+      color: #2D101A;
+      overflow-x: clip;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Header -->
+  <header class="sticky top-0 z-50 bg-fest-red-dark/95 backdrop-blur-md border-b border-fest-gold/25 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 sm:h-20 flex items-center justify-between gap-3">
+      <a href="home.html" class="flex items-center gap-2.5 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-white p-1.5 flex items-center justify-center shrink-0">
+          <img alt="Al Murafaqa Emblem" class="w-full h-full object-contain" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDgF_8Y9_ssJtGnBq04GAqwwyugVdb3z0cz182Kswx4BmtqK2Qp0X5redY6rgTHbegf3h7fpiZO_iKOe5SsiTEWErIj1QHTO6OdLD0jXrl-b4khZNM6wAR66KEYjeSUgmeK0eAEoIrQjNz8ihWX2cl8xIzDigKySMrMWlUzfxKpgah3KPaiI_SfeJVonNmH9ENyzj7YXTnLLIVFoJIbwGGIIflTnELi3FaKroX_ElpMybiekHNP6N8FIA">
+        </div>
+        <div class="min-w-0">
+          <span class="font-headline text-lg sm:text-2xl font-extrabold text-white block leading-none truncate">Al Murafaqa</span>
+          <span class="text-[10px] font-bold uppercase tracking-widest text-fest-gold block truncate">Media &amp; Highlights</span>
+        </div>
+      </a>
+
+      <nav class="flex items-center gap-2 shrink-0 text-xs font-bold">
+        <a href="home.html" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 transition-colors">Home</a>
+        <a href="results.html" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 transition-colors">Results</a>
+        <a href="participants.html" class="hidden sm:inline-flex px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white border border-white/15 transition-colors">Participants</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-8 space-y-6">
+    <!-- Hero Banner -->
+    <div class="rounded-3xl bg-gradient-to-br from-[#45101F] via-[#570018] to-[#2D101A] p-6 sm:p-8 text-white shadow-xl border border-fest-gold/25 flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+      <div class="space-y-2">
+        <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 border border-white/20 text-fest-gold text-[10px] font-bold uppercase tracking-widest">
+          <span class="material-symbols-outlined text-[14px]">perm_media</span>
+          <span>QUINTA EDICION • GALLERY</span>
+        </span>
+        <h1 class="font-headline text-2xl sm:text-4xl font-extrabold tracking-tight">Festival Media &amp; Highlights</h1>
+        <p class="text-xs sm:text-sm text-fest-cream/85 max-w-2xl">Explore stage photography, official posters, and competition video highlights from Al Murafaqa.</p>
+      </div>
+      <div id="media-count-badge" class="px-3.5 py-2 rounded-xl bg-white/10 border border-white/20 text-xs font-bold text-fest-gold shrink-0 self-start sm:self-auto">
+        0 Items
+      </div>
+    </div>
+
+    <!-- Filters -->
+    <div class="bg-white rounded-2xl p-4 border border-neutral-200 shadow-sm flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <div class="flex items-center gap-1.5 overflow-x-auto pb-1 md:pb-0 text-xs">
+        <button type="button" data-type="all" class="media-type-btn px-3.5 py-2 rounded-xl font-bold bg-fest-red text-white shrink-0 cursor-pointer">All Media</button>
+        <button type="button" data-type="photo" class="media-type-btn px-3.5 py-2 rounded-xl font-semibold bg-neutral-100 text-neutral-700 hover:bg-neutral-200 shrink-0 cursor-pointer">Photos</button>
+        <button type="button" data-type="video" class="media-type-btn px-3.5 py-2 rounded-xl font-semibold bg-neutral-100 text-neutral-700 hover:bg-neutral-200 shrink-0 cursor-pointer">Videos</button>
+        <button type="button" data-type="poster" class="media-type-btn px-3.5 py-2 rounded-xl font-semibold bg-neutral-100 text-neutral-700 hover:bg-neutral-200 shrink-0 cursor-pointer">Posters</button>
+      </div>
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+        <select id="media-album-filter" class="h-10 px-3 bg-neutral-50 border border-neutral-200 rounded-xl text-xs font-semibold text-neutral-800">
+          <option value="all">All Albums</option>
+        </select>
+        <div class="relative sm:w-64">
+          <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-[18px]">search</span>
+          <input type="text" id="media-search-input" placeholder="Search title or caption..." class="w-full h-10 pl-9 pr-3 bg-neutral-50 border border-neutral-200 rounded-xl text-xs focus:outline-none focus:border-fest-red focus:bg-white"/>
+        </div>
+      </div>
+    </div>
+
+    <!-- Media Grid -->
+    <div id="media-page-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+      <div class="col-span-full py-12 text-center text-xs font-semibold text-neutral-500">Loading media gallery...</div>
+    </div>
+  </main>
+
+  <footer class="w-full bg-[#45101F] text-fest-cream py-6 px-4 border-t border-fest-gold/30 text-center text-xs">
+    Al Murafaqa Cultural &amp; Literary Gathering • QUINTA EDICION
+  </footer>
+
+  <!-- Lightbox Modal -->
+  <div id="modal-media-lightbox" class="fixed inset-0 z-[90] bg-black/85 backdrop-blur-sm hidden items-center justify-center p-4" onclick="if (event.target === this) window.closeMediaLightbox()">
+    <div class="max-w-4xl w-full bg-[#1C0710] border border-fest-gold/30 rounded-3xl overflow-hidden shadow-2xl text-white">
+      <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h3 id="media-lightbox-title" class="font-headline font-bold text-base truncate">Media</h3>
+          <p id="media-lightbox-caption" class="text-xs text-fest-cream/70 truncate"></p>
+        </div>
+        <button type="button" onclick="window.closeMediaLightbox()" class="w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center text-white cursor-pointer shrink-0">
+          <span class="material-symbols-outlined text-[20px]">close</span>
+        </button>
+      </div>
+      <div id="media-lightbox-body" class="p-4 bg-black/40"></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { db, resolveMediaEmbed } from './supabase-config.js';
+
+    let allMedia = [];
+    let activeType = 'all';
+    let activeAlbum = 'all';
+    let searchQuery = '';
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    function renderMediaPageGrid() {
+      const grid = document.getElementById('media-page-grid');
+      const badge = document.getElementById('media-count-badge');
+      if (!grid) return;
+
+      const filtered = allMedia.filter((m) => {
+        const matchType = activeType === 'all' || m.media_type === activeType;
+        const matchAlbum = activeAlbum === 'all' || (m.category || 'Highlights') === activeAlbum;
+        const matchSearch = !searchQuery ||
+          (m.title || '').toLowerCase().includes(searchQuery) ||
+          (m.caption || '').toLowerCase().includes(searchQuery) ||
+          (m.category || '').toLowerCase().includes(searchQuery);
+        return matchType && matchAlbum && matchSearch;
+      });
+
+      if (badge) badge.textContent = `${filtered.length} Item${filtered.length === 1 ? '' : 's'}`;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full py-14 px-6 text-center bg-white rounded-3xl border border-dashed border-neutral-300">
+            <span class="material-symbols-outlined text-[36px] text-fest-red/60 mb-2">perm_media</span>
+            <h3 class="font-headline font-bold text-base text-neutral-800">No Media Items Yet</h3>
+            <p class="text-xs text-neutral-500 mt-1">Festival photos, posters, and video highlights published by Admin will appear here.</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered.map((item) => {
+        const resolved = resolveMediaEmbed(item.media_url, item.media_type);
+        const thumb = item.thumbnail_url || resolved.thumbUrl;
+        const isVideo = item.media_type === 'video' || resolved.kind === 'youtube' || resolved.kind === 'vimeo' || resolved.kind === 'video';
+        const coverHtml = thumb
+          ? `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(item.title)}" class="w-full h-52 object-cover group-hover:scale-105 transition-transform duration-300">`
+          : `<div class="w-full h-52 bg-gradient-to-br from-[#3B0B1E] to-[#16050B] flex flex-col items-center justify-center text-amber-300 gap-2"><span class="material-symbols-outlined text-[42px]">play_circle</span><span class="text-[11px] font-bold uppercase tracking-wider">Watch Video</span></div>`;
+
+        return `
+          <div onclick="window.openMediaLightbox('${escapeHtml(item.id)}')" class="group cursor-pointer rounded-3xl bg-white border border-neutral-200 overflow-hidden shadow-sm hover:shadow-xl transition-all flex flex-col">
+            <div class="relative overflow-hidden bg-neutral-100">
+              ${coverHtml}
+              ${isVideo ? '<div class="absolute inset-0 bg-black/25 flex items-center justify-center"><span class="w-12 h-12 rounded-full bg-fest-red/90 text-white flex items-center justify-center shadow-lg"><span class="material-symbols-outlined text-[28px]">play_arrow</span></span></div>' : ''}
+              <span class="absolute top-3 left-3 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-black/70 text-white">${escapeHtml(item.category || item.media_type)}</span>
+            </div>
+            <div class="p-4 flex-1 flex flex-col justify-between gap-2">
+              <div>
+                <h3 class="font-headline font-bold text-base text-neutral-900 line-clamp-1 group-hover:text-fest-red transition-colors">${escapeHtml(item.title)}</h3>
+                ${item.caption ? `<p class="text-xs text-neutral-600 line-clamp-2 mt-1">${escapeHtml(item.caption)}</p>` : ''}
+              </div>
+              <div class="text-[11px] font-bold text-fest-red flex items-center gap-1 pt-1">
+                <span>${isVideo ? 'Play Video' : 'View Full Size'}</span>
+                <span class="material-symbols-outlined text-[14px]">open_in_full</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window.openMediaLightbox = function (id) {
+      const item = allMedia.find((m) => m.id === id);
+      const modal = document.getElementById('modal-media-lightbox');
+      const body = document.getElementById('media-lightbox-body');
+      const title = document.getElementById('media-lightbox-title');
+      const caption = document.getElementById('media-lightbox-caption');
+      if (!item || !modal || !body) return;
+
+      const resolved = resolveMediaEmbed(item.media_url, item.media_type);
+      if (title) title.textContent = item.title || 'Media';
+      if (caption) caption.textContent = item.caption || '';
+
+      if (resolved.kind === 'youtube' || resolved.kind === 'vimeo') {
+        body.innerHTML = `<iframe class="w-full aspect-video rounded-xl" src="${escapeHtml(resolved.embedUrl)}" title="${escapeHtml(item.title)}" frameborder="0" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+      } else if (resolved.kind === 'video') {
+        body.innerHTML = `<video class="w-full max-h-[70vh] rounded-xl bg-black" controls autoplay src="${escapeHtml(resolved.embedUrl)}"></video>`;
+      } else {
+        body.innerHTML = `<img src="${escapeHtml(resolved.embedUrl)}" alt="${escapeHtml(item.title)}" class="w-full max-h-[75vh] object-contain rounded-xl mx-auto"/>`;
+      }
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    };
+
+    window.closeMediaLightbox = function () {
+      const modal = document.getElementById('modal-media-lightbox');
+      const body = document.getElementById('media-lightbox-body');
+      if (body) body.innerHTML = '';
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+    };
+
+    async function initMediaPage() {
+      try {
+        allMedia = db.getMediaItems ? await db.getMediaItems({ publishedOnly: true }) : [];
+      } catch (err) {
+        console.warn('Media load error:', err);
+        allMedia = [];
+      }
+
+      const albumSel = document.getElementById('media-album-filter');
+      if (albumSel) {
+        const albums = Array.from(new Set(allMedia.map((m) => (m.category || 'Highlights').trim()).filter(Boolean))).sort();
+        albumSel.innerHTML = '<option value="all">All Albums</option>' +
+          albums.map((a) => `<option value="${escapeHtml(a)}">${escapeHtml(a)}</option>`).join('');
+        albumSel.addEventListener('change', (e) => {
+          activeAlbum = e.target.value || 'all';
+          renderMediaPageGrid();
+        });
+      }
+
+      document.querySelectorAll('.media-type-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeType = btn.getAttribute('data-type') || 'all';
+          document.querySelectorAll('.media-type-btn').forEach((b) => {
+            b.className = 'media-type-btn px-3.5 py-2 rounded-xl font-semibold bg-neutral-100 text-neutral-700 hover:bg-neutral-200 shrink-0 cursor-pointer';
+          });
+          btn.className = 'media-type-btn px-3.5 py-2 rounded-xl font-bold bg-fest-red text-white shrink-0 cursor-pointer';
+          renderMediaPageGrid();
+        });
+      });
+
+      document.getElementById('media-search-input')?.addEventListener('input', (e) => {
+        searchQuery = (e.target.value || '').trim().toLowerCase();
+        renderMediaPageGrid();
+      });
+
+      renderMediaPageGrid();
+    }
+
+    initMediaPage();
+  </script>
+</body>
+</html>

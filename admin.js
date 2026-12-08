@@ -33,6 +33,7 @@ import {
   getEventStageStatus,
   buildStageRollCallRows,
   parseCsvRows,
+  resolveMediaEmbed,
   sortEventsList,
   buildFallbackQrDataUri,
   buildQrImageUrl,
@@ -443,6 +444,7 @@ function setupEventListeners() {
   setupStageRestrictionsControls();
   setupDirectRestrictionSearch();
   setupBroadcastVideoModalControls();
+  setupMediaControls();
   setupTeamLeaderControls();
   setupCategoryControls();
   setupFestDatesControls();
@@ -500,6 +502,7 @@ function renderCurrentTab(tabId = currentTab) {
 
   if (tabId === 'overview') renderOverview();
   else if (tabId === 'announcements') renderAnnouncementsTab();
+  else if (tabId === 'media') renderMediaTab();
   else if (tabId === 'events') renderEventsTab();
   else if (tabId === 'registrations') renderRegistrationsTab();
   else if (tabId === 'checkin') renderCheckInTab();
@@ -920,17 +923,51 @@ function renderOverviewTelemetry() {
 let currentOverviewCategory = 'all';
 let currentOverviewDay = 'all';
 
+function syncOverviewCategoryChips() {
+  const wrap = document.getElementById('overview-category-chips');
+  if (!wrap) return;
+
+  const seen = new Map();
+  (cachedCategories || []).forEach((c) => {
+    const name = String(c?.name || '').trim();
+    if (name && !seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), name);
+  });
+  (cachedEvents || []).forEach((e) => {
+    const name = String(e?.category || '').trim();
+    if (name && !seen.has(name.toLowerCase())) seen.set(name.toLowerCase(), name);
+  });
+
+  const cats = Array.from(seen.values());
+  if (currentOverviewCategory !== 'all' && !seen.has(currentOverviewCategory.toLowerCase())) {
+    currentOverviewCategory = 'all';
+  }
+
+  const activeCls = 'px-3 py-1 rounded-md bg-[#7F011F] text-white text-xs font-semibold transition-colors cursor-pointer';
+  const idleCls = 'px-3 py-1 rounded-md bg-transparent hover:bg-white text-slate-600 text-xs font-medium transition-colors cursor-pointer';
+
+  wrap.innerHTML = [
+    `<button type="button" class="${currentOverviewCategory === 'all' ? activeCls : idleCls}" onclick="window.filterOverviewSchedule('all', this)">All</button>`,
+    ...cats.map((cat) => {
+      const isAct = currentOverviewCategory.toLowerCase() === cat.toLowerCase();
+      return `<button type="button" class="${isAct ? activeCls : idleCls}" data-cat="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`;
+    }),
+  ].join('');
+
+  wrap.querySelectorAll('button[data-cat]').forEach((btn) => {
+    btn.addEventListener('click', () => window.filterOverviewSchedule(btn.getAttribute('data-cat') || 'all', btn));
+  });
+}
+
 function renderOverviewProgrammes() {
+  syncOverviewCategoryChips();
   const tbody = document.getElementById('overview-programmes-table-body');
   if (!tbody) return;
 
   let list = cachedEvents;
   if (currentOverviewCategory && currentOverviewCategory !== 'all') {
-    const fLower = currentOverviewCategory.toLowerCase();
+    const fLower = currentOverviewCategory.trim().toLowerCase();
     list = list.filter(
-      (e) =>
-        (e.category && e.category.toLowerCase().includes(fLower)) ||
-        (e.title && e.title.toLowerCase().includes(fLower))
+      (e) => e.category && e.category.trim().toLowerCase() === fLower
     );
   }
 
@@ -12262,3 +12299,174 @@ function setupEnhancedAdminFeatures() {
     showToast('Roll-call CSV downloaded!', 'success');
   });
 }
+
+
+// ==============================================================================
+// MEDIA GALLERY MANAGER (Photos, Posters, Videos)
+// ==============================================================================
+let cachedMediaItems = [];
+
+async function renderMediaTab() {
+  const grid = document.getElementById('admin-media-grid');
+  const countEl = document.getElementById('admin-media-count');
+  const typeFilter = document.getElementById('admin-media-filter-type')?.value || 'all';
+  if (!grid) return;
+
+  try {
+    cachedMediaItems = db.getMediaItems ? await db.getMediaItems() : [];
+  } catch (err) {
+    console.warn('[Admin Media]', err);
+  }
+
+  const filtered = (cachedMediaItems || []).filter(
+    (m) => typeFilter === 'all' || m.media_type === typeFilter
+  );
+  if (countEl) countEl.textContent = String(filtered.length);
+
+  if (filtered.length === 0) {
+    grid.innerHTML = `
+      <div class="col-span-full py-12 text-center border border-dashed border-slate-200 rounded-xl text-xs text-slate-400">
+        No media items yet. Upload a photo or paste a YouTube/video link on the left.
+      </div>
+    `;
+    return;
+  }
+
+  grid.innerHTML = filtered.map((item) => {
+    const resolved = resolveMediaEmbed(item.media_url, item.media_type);
+    const thumb = item.thumbnail_url || resolved.thumbUrl;
+    const isVideo = item.media_type === 'video' || resolved.kind === 'youtube' || resolved.kind === 'vimeo' || resolved.kind === 'video';
+    const previewHtml = thumb
+      ? `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(item.title)}" class="w-full h-36 object-cover bg-slate-100">`
+      : `<div class="w-full h-36 bg-slate-900 text-white flex flex-col items-center justify-center gap-1"><span class="material-symbols-outlined text-[28px] text-amber-400">play_circle</span><span class="text-[10px] uppercase tracking-wider font-bold">Video Link</span></div>`;
+
+    return `
+      <div class="border border-slate-200 rounded-xl overflow-hidden bg-white flex flex-col justify-between">
+        <div class="relative">
+          ${previewHtml}
+          <span class="absolute top-2 left-2 px-2 py-0.5 rounded-md text-[10px] font-bold uppercase ${isVideo ? 'bg-red-600 text-white' : 'bg-slate-900/80 text-white'}">
+            ${escapeHtml(item.media_type)}
+          </span>
+          <span class="absolute top-2 right-2 px-2 py-0.5 rounded-md text-[10px] font-bold ${item.published !== false ? 'bg-emerald-600 text-white' : 'bg-amber-500 text-white'}">
+            ${item.published !== false ? 'Published' : 'Hidden'}
+          </span>
+        </div>
+        <div class="p-3 space-y-1.5 flex-1">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[10px] font-bold uppercase tracking-wider text-[#7F011F]">${escapeHtml(item.category || 'Highlights')}</span>
+            ${item.is_featured ? '<span class="text-[10px] font-bold text-amber-700 bg-amber-50 px-1.5 py-0.5 rounded">Featured</span>' : ''}
+          </div>
+          <h4 class="font-bold text-xs text-slate-900 line-clamp-1">${escapeHtml(item.title)}</h4>
+          ${item.caption ? `<p class="text-[11px] text-slate-500 line-clamp-2">${escapeHtml(item.caption)}</p>` : ''}
+        </div>
+        <div class="px-3 py-2 bg-slate-50 border-t border-slate-100 flex items-center justify-between gap-1.5 text-[11px]">
+          <button type="button" onclick="window.toggleMediaPublish('${escapeHtml(item.id)}')" class="px-2 py-1 rounded bg-white border border-slate-200 hover:bg-slate-100 font-semibold text-slate-700 cursor-pointer">
+            ${item.published !== false ? 'Hide' : 'Publish'}
+          </button>
+          <div class="flex items-center gap-1">
+            <button type="button" onclick="window.editMediaItem('${escapeHtml(item.id)}')" class="px-2 py-1 rounded bg-white border border-slate-200 hover:bg-slate-100 font-semibold text-slate-700 cursor-pointer">Edit</button>
+            <button type="button" onclick="window.deleteMediaItem('${escapeHtml(item.id)}')" class="px-2 py-1 rounded bg-white border border-red-200 hover:bg-red-50 font-semibold text-red-700 cursor-pointer">Delete</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+function resetMediaForm() {
+  document.getElementById('media-edit-id').value = '';
+  document.getElementById('media-item-form')?.reset();
+  const pub = document.getElementById('media-form-published');
+  if (pub) pub.checked = true;
+  document.getElementById('btn-media-reset-form')?.classList.add('hidden');
+}
+
+function setupMediaControls() {
+  const form = document.getElementById('media-item-form');
+  const filterSel = document.getElementById('admin-media-filter-type');
+  const resetBtn = document.getElementById('btn-media-reset-form');
+
+  if (filterSel) filterSel.addEventListener('change', renderMediaTab);
+  if (resetBtn) resetBtn.addEventListener('click', resetMediaForm);
+
+  if (form && !form.dataset.bound) {
+    form.dataset.bound = 'true';
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const saveBtn = document.getElementById('btn-save-media-item');
+      const fileInput = document.getElementById('media-form-file');
+      const urlInput = document.getElementById('media-form-url');
+      const editId = document.getElementById('media-edit-id')?.value || '';
+
+      if (saveBtn) saveBtn.disabled = true;
+      try {
+        let finalUrl = (urlInput?.value || '').trim();
+        const file = fileInput?.files?.[0];
+        if (file) {
+          finalUrl = await db.uploadMediaFile(file);
+        }
+        if (!finalUrl) {
+          showToast('Please upload a file or enter an image/video URL.', 'warning');
+          return;
+        }
+
+        const payload = {
+          id: editId || undefined,
+          title: document.getElementById('media-form-title')?.value.trim(),
+          media_type: document.getElementById('media-form-type')?.value || 'photo',
+          category: document.getElementById('media-form-category')?.value || 'Highlights',
+          media_url: finalUrl,
+          caption: document.getElementById('media-form-caption')?.value.trim() || '',
+          published: Boolean(document.getElementById('media-form-published')?.checked),
+          is_featured: Boolean(document.getElementById('media-form-featured')?.checked),
+        };
+
+        await db.saveMediaItem(payload);
+        showToast(editId ? 'Media item updated!' : 'Media item added to gallery!', 'success');
+        resetMediaForm();
+        await renderMediaTab();
+      } catch (err) {
+        showToast('Failed to save media: ' + err.message, 'error');
+      } finally {
+        if (saveBtn) saveBtn.disabled = false;
+      }
+    });
+  }
+}
+
+window.editMediaItem = function (id) {
+  const item = (cachedMediaItems || []).find((m) => m.id === id);
+  if (!item) return;
+  document.getElementById('media-edit-id').value = item.id;
+  document.getElementById('media-form-title').value = item.title || '';
+  document.getElementById('media-form-type').value = item.media_type || 'photo';
+  document.getElementById('media-form-category').value = item.category || 'Highlights';
+  document.getElementById('media-form-url').value = item.media_url || '';
+  document.getElementById('media-form-caption').value = item.caption || '';
+  document.getElementById('media-form-published').checked = item.published !== false;
+  document.getElementById('media-form-featured').checked = Boolean(item.is_featured);
+  document.getElementById('btn-media-reset-form')?.classList.remove('hidden');
+};
+
+window.toggleMediaPublish = async function (id) {
+  const item = (cachedMediaItems || []).find((m) => m.id === id);
+  if (!item) return;
+  try {
+    await db.saveMediaItem({ ...item, published: item.published === false });
+    await renderMediaTab();
+    showToast(item.published === false ? 'Media published publicly' : 'Media hidden from public', 'info');
+  } catch (err) {
+    showToast('Failed to update media: ' + err.message, 'error');
+  }
+};
+
+window.deleteMediaItem = async function (id) {
+  if (!confirm('Remove this media item from the gallery?')) return;
+  try {
+    await db.deleteMediaItem(id);
+    await renderMediaTab();
+    showToast('Media item removed', 'info');
+  } catch (err) {
+    showToast('Failed to delete media: ' + err.message, 'error');
+  }
+};

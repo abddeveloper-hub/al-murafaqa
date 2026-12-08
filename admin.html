@@ -454,6 +454,9 @@
             <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium transition-colors w-full text-left" data-tab="announcements">
               <span class="material-symbols-outlined text-[18px]">campaign</span><span>Notices</span>
             </button>
+            <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium transition-colors w-full text-left" data-tab="media">
+              <span class="material-symbols-outlined text-[18px]">perm_media</span><span>Media Gallery</span>
+            </button>
             <button type="button" class="nav-item flex items-center gap-2.5 px-3 py-1.5 rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900 font-medium transition-colors w-full text-left" data-tab="restrictions">
               <span class="material-symbols-outlined text-[18px]">shield_lock</span><span>Locks &amp; Rules</span>
               <span id="badge-restricted-count" class="ml-auto px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-700" style="display:none">0</span>
@@ -709,22 +712,10 @@
                 </span>
               </div>
 
-              <!-- Segmented Filtering Chips -->
-              <div class="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-100 border border-slate-200">
-                <button class="px-3 py-1 rounded-md bg-[#7F011F] text-white text-xs font-semibold transition-colors" onclick="window.filterOverviewSchedule('all', this)">
+              <!-- Segmented Filtering Chips (Dynamically populated from your Categories) -->
+              <div id="overview-category-chips" class="inline-flex flex-wrap items-center gap-1 p-1 rounded-lg bg-slate-100 border border-slate-200">
+                <button type="button" class="px-3 py-1 rounded-md bg-[#7F011F] text-white text-xs font-semibold transition-colors" onclick="window.filterOverviewSchedule('all', this)">
                   All
-                </button>
-                <button class="px-3 py-1 rounded-md bg-transparent hover:bg-white text-slate-600 text-xs font-medium transition-colors" onclick="window.filterOverviewSchedule('Senior', this)">
-                  Senior
-                </button>
-                <button class="px-3 py-1 rounded-md bg-transparent hover:bg-white text-slate-600 text-xs font-medium transition-colors" onclick="window.filterOverviewSchedule('Junior', this)">
-                  Junior
-                </button>
-                <button class="px-3 py-1 rounded-md bg-transparent hover:bg-white text-slate-600 text-xs font-medium transition-colors" onclick="window.filterOverviewSchedule('Sub-Junior', this)">
-                  Sub-Junior
-                </button>
-                <button class="px-3 py-1 rounded-md bg-transparent hover:bg-white text-slate-600 text-xs font-medium transition-colors" onclick="window.filterOverviewSchedule('General', this)">
-                  General
                 </button>
               </div>
             </div>
@@ -1396,17 +1387,48 @@
           </div>
 
           <!-- Assigned Programmes Table -->
+          <!-- Collapsible Assigned Programmes Table -->
           <div id="admin-teams-assignments-section" class="space-y-4">
             <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
               <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
+            <details class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+              <summary class="p-4 sm:p-5 cursor-pointer select-none list-none flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors">
                 <div>
                   <h3 class="text-base font-bold text-slate-900">Assigned Programmes</h3>
                   <p class="text-xs text-slate-500 mt-0.5">Shows which teams and students are entered in each programme.</p>
+                  <h3 class="text-sm sm:text-base font-bold text-slate-900">Assigned Programmes <span class="text-xs font-normal text-slate-500">(Optional View)</span></h3>
+                  <p class="text-xs text-slate-500 mt-0.5">Expand to view or edit which teams and students are entered in each programme.</p>
                 </div>
                 <button type="button" onclick="window.openAdminAssignProgrammeModal()" class="px-3.5 py-2 rounded-lg bg-[#7F011F] hover:bg-[#640118] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0">
                   <span class="material-symbols-outlined text-[16px]">add_task</span>
                   <span>Assign to Programme</span>
                 </button>
+                <span class="material-symbols-outlined text-[20px] text-slate-400">expand_more</span>
+              </summary>
+              <div class="border-t border-slate-100">
+                <div class="p-3.5 bg-slate-50/70 border-b border-slate-100 flex items-center justify-end">
+                  <button type="button" onclick="window.openAdminAssignProgrammeModal()" class="px-3.5 py-2 rounded-lg bg-[#7F011F] hover:bg-[#640118] text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer shrink-0">
+                    <span class="material-symbols-outlined text-[16px]">add_task</span>
+                    <span>Assign to Programme</span>
+                  </button>
+                </div>
+                <div class="overflow-x-auto">
+                  <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
+                        <th class="py-3 px-4">Team / School</th>
+                        <th class="py-3 px-4">Programme</th>
+                        <th class="py-3 px-4">Assigned Students</th>
+                        <th class="py-3 px-4 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody id="admin-team-assignments-body" class="divide-y divide-slate-100 text-slate-700">
+                      <tr>
+                        <td colspan="4" class="py-8 text-center text-slate-400">Loading programme assignments...</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
               </div>
               <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse text-xs">
@@ -1426,6 +1448,7 @@
                 </table>
               </div>
             </div>
+            </details>
 
             <!-- Collapsible Optional Group Squads -->
             <details class="bg-white rounded-2xl border border-slate-200 p-4">
@@ -1654,6 +1677,121 @@
       </section>
 
       <!-- ================= TAB 5: PASSES & ACCREDITATION / VENUE GATE DESK ================= -->
+      <!-- ================= TAB: MEDIA GALLERY MANAGER ================= -->
+      <section id="tab-media" class="tab-pane hidden">
+        <div class="flex flex-col w-full space-y-6 text-slate-900 mt-6">
+          <div class="bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h2 class="text-xl font-bold text-slate-900 tracking-tight">Festival Media Gallery</h2>
+              <p class="text-xs text-slate-500 mt-1">Upload photos, posters, or YouTube/video highlights to display on the main page and Media page.</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <a href="home.html#media-gallery" target="_blank" class="px-3.5 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold inline-flex items-center gap-1.5 transition-colors">
+                <span class="material-symbols-outlined text-[16px]">open_in_new</span>
+                <span>View on Home</span>
+              </a>
+              <a href="media.html" target="_blank" class="px-3.5 py-2 rounded-lg bg-[#7F011F] hover:bg-[#640118] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors">
+                <span class="material-symbols-outlined text-[16px]">perm_media</span>
+                <span>Open Media Page</span>
+              </a>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <!-- Add / Edit Media Form -->
+            <div class="lg:col-span-5 bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 space-y-4">
+              <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 id="media-form-heading" class="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <span class="material-symbols-outlined text-[#7F011F] text-[20px]">add_photo_alternate</span>
+                  <span>Add Photo / Video / Poster</span>
+                </h3>
+                <button type="button" id="btn-media-reset-form" class="hidden text-xs font-semibold text-slate-500 hover:text-slate-900 cursor-pointer">Cancel Edit</button>
+              </div>
+
+              <form id="media-item-form" class="space-y-3.5 text-xs">
+                <input type="hidden" id="media-edit-id" value=""/>
+
+                <div>
+                  <label for="media-form-title" class="block font-bold text-slate-700 mb-1">Title *</label>
+                  <input type="text" id="media-form-title" required placeholder="e.g. Inaugural Ceremony Highlights" class="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-900 focus:outline-none focus:border-[#7F011F] focus:bg-white"/>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label for="media-form-type" class="block font-bold text-slate-700 mb-1">Type</label>
+                    <select id="media-form-type" class="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#7F011F]">
+                      <option value="photo">Photo</option>
+                      <option value="video">Video / YouTube</option>
+                      <option value="poster">Poster / Flyer</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label for="media-form-category" class="block font-bold text-slate-700 mb-1">Tag / Album</label>
+                    <select id="media-form-category" class="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 focus:outline-none focus:border-[#7F011F]">
+                      <option value="Highlights">Highlights</option>
+                      <option value="Stage">Stage</option>
+                      <option value="Posters">Posters</option>
+                      <option value="Winners">Winners</option>
+                      <option value="Behind the Scenes">Behind the Scenes</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label for="media-form-file" class="block font-bold text-slate-700 mb-1">Upload Image from Device</label>
+                  <input type="file" id="media-form-file" accept="image/*,video/*" class="block w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-[#7F011F]/10 file:text-[#7F011F] hover:file:bg-[#7F011F]/20 cursor-pointer"/>
+                  <p class="text-[11px] text-slate-400 mt-1">Photos are automatically optimized. Or paste a link below.</p>
+                </div>
+
+                <div>
+                  <label for="media-form-url" class="block font-bold text-slate-700 mb-1">Or Image / YouTube / Video URL</label>
+                  <input type="url" id="media-form-url" placeholder="https://youtu.be/... or https://.../image.jpg" class="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-[#7F011F] focus:bg-white"/>
+                </div>
+
+                <div>
+                  <label for="media-form-caption" class="block font-bold text-slate-700 mb-1">Caption / Credit (Optional)</label>
+                  <textarea id="media-form-caption" rows="2" placeholder="Short description or photographer credit..." class="w-full p-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-[#7F011F] focus:bg-white"></textarea>
+                </div>
+
+                <div class="flex items-center gap-4 pt-1">
+                  <label class="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+                    <input type="checkbox" id="media-form-published" class="w-4 h-4 text-[#7F011F] rounded" checked/>
+                    <span>Publish publicly</span>
+                  </label>
+                  <label class="inline-flex items-center gap-2 font-semibold text-slate-700 cursor-pointer">
+                    <input type="checkbox" id="media-form-featured" class="w-4 h-4 text-amber-600 rounded"/>
+                    <span>Featured</span>
+                  </label>
+                </div>
+
+                <button type="submit" id="btn-save-media-item" class="w-full h-10 rounded-xl bg-[#7F011F] hover:bg-[#640118] text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-colors cursor-pointer">
+                  <span class="material-symbols-outlined text-[18px]">cloud_upload</span>
+                  <span>Save Media Item</span>
+                </button>
+              </form>
+            </div>
+
+            <!-- Media Library Grid -->
+            <div class="lg:col-span-7 bg-white p-5 sm:p-6 rounded-2xl border border-slate-200 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <h3 class="text-base font-bold text-slate-900">Uploaded Media (<span id="admin-media-count">0</span>)</h3>
+                <div class="flex items-center gap-1.5 text-xs">
+                  <select id="admin-media-filter-type" class="h-8 px-2.5 bg-slate-50 border border-slate-200 rounded-lg text-xs font-semibold text-slate-700">
+                    <option value="all">All Types</option>
+                    <option value="photo">Photos</option>
+                    <option value="video">Videos</option>
+                    <option value="poster">Posters</option>
+                  </select>
+                </div>
+              </div>
+              <div id="admin-media-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="col-span-full py-10 text-center text-xs text-slate-400">Loading media gallery...</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section id="tab-checkin" class="tab-pane hidden">
         <div class="flex flex-col w-full space-y-space-lg text-slate-900 mt-6">
           <div class="bg-white p-6 rounded-xl border border-slate-200 shadow-sm">
