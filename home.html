@@ -34,7 +34,7 @@
   <link href="https://fonts.googleapis.com" rel="preconnect">
   <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
   <link href="https://api.fontshare.com/v2/css?f[]=clash-display@200,300,400,500,600,700&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+Arabic:wght@400;500;600;700&family=Playfair+Display:wght@700;800;900&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script id="tailwind-config">
@@ -1016,44 +1016,43 @@
           </div>
         </div>
 
-        <!-- Team Championship Podium -->
-        <div id="home-team-podium" class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#FFFAED] via-[#FFF7E2] to-[#F5EBD0]/70 border border-amber-300/60 shadow-[0_12px_36px_-12px_rgba(75,10,31,0.12)] p-4 sm:p-6">
-          <!-- Subtle decorative corner glow -->
-          <div class="pointer-events-none absolute -top-16 -right-16 w-48 h-48 rounded-full bg-amber-400/15 blur-2xl"></div>
-          <div class="pointer-events-none absolute -bottom-16 -left-16 w-48 h-48 rounded-full bg-fest-red/10 blur-2xl"></div>
-
-          <!-- Podium Header -->
-          <div class="relative flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-4 mb-5 border-b border-amber-900/10">
-            <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-[#570018] to-[#7F011F] text-amber-300 flex items-center justify-center shadow-md ring-1 ring-amber-400/30 shrink-0">
-                <span class="material-symbols-outlined text-[22px]">military_tech</span>
-              </div>
+        <!-- Team Championship Podium (Broadsheet Ledger) -->
+        <div id="home-team-podium" class="relative overflow-hidden rounded-2xl bg-[#FFF9E9] text-[#1F0707] border border-[#780000]/25 shadow-[0_14px_38px_-14px_rgba(66,0,0,0.18)] p-4 sm:p-7">
+          <!-- Broadsheet Masthead -->
+          <div class="pb-4 mb-5 border-b-4 border-double border-[#780000]">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] sm:text-xs font-['JetBrains_Mono',monospace] uppercase tracking-widest text-[#780000] pb-2.5 border-b border-[#DEC9A6]">
+              <span>AL MURAFAQA OFFICIAL GAZETTE · LIVE EDITION</span>
+              <span id="podium-gazette-status" class="tabular-nums">LIVE CHAMPIONSHIP STANDINGS</span>
+            </div>
+            <div class="pt-3.5 flex flex-col sm:flex-row sm:items-end justify-between gap-3.5">
               <div>
-                <div class="flex items-center gap-2">
-                  <h3 class="font-headline text-base sm:text-lg font-extrabold text-[#2D101A] tracking-tight">Team Championship Podium</h3>
-                  <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[10px] font-extrabold uppercase tracking-wider text-amber-900">
-                    <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-                    Standings
-                  </span>
-                </div>
-                <p class="font-body text-[11px] sm:text-xs text-neutral-600 mt-0.5">Live institutional leaderboard based on certified jury points</p>
+                <h3 class="font-['Playfair_Display',serif] text-2xl sm:text-4xl font-black tracking-tight text-[#780000] leading-tight">
+                  Championship Podium
+                </h3>
+                <p class="font-body text-xs sm:text-sm text-[#5E4242] mt-1">
+                  Official institutional standings certified by the festival jury.
+                </p>
+              </div>
+              <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
+                <a href="results.html#team-standings-section" class="px-3.5 py-2 border border-[#780000] text-[11px] font-bold uppercase tracking-wider text-[#780000] hover:bg-[#780000] hover:text-[#FFF9E9] transition-colors">
+                  Full Leaderboard
+                </a>
+                <a href="results.html" class="px-3.5 py-2 bg-[#780000] text-[#FFF9E9] text-[11px] font-bold uppercase tracking-wider hover:bg-[#420000] transition-colors">
+                  View All Results →
+                </a>
               </div>
             </div>
-            <a href="results.html#team-standings-section" class="inline-flex items-center gap-1.5 self-start sm:self-auto px-3.5 py-1.5 rounded-xl bg-white/90 hover:bg-white border border-amber-900/15 text-fest-red text-xs font-bold shadow-xs hover:shadow-sm transition-all group shrink-0">
-              <span>Full Leaderboard</span>
-              <span class="material-symbols-outlined text-[15px] group-hover:translate-x-0.5 transition-transform">arrow_forward</span>
-            </a>
           </div>
 
-          <!-- Podium Stage (Top 3) -->
-          <div id="home-standings-strip" class="relative grid grid-cols-1 sm:grid-cols-3 items-end gap-3.5 sm:gap-4">
-            <div class="col-span-full py-6 text-center text-xs font-semibold text-neutral-500">
-              Syncing championship podium...
+          <!-- Broadsheet Two-Column Championship Proclamation -->
+          <div id="home-standings-strip" class="grid grid-cols-1 lg:grid-cols-12 border-y border-[#780000]">
+            <div class="col-span-full py-8 text-center font-['JetBrains_Mono',monospace] text-xs uppercase tracking-widest text-[#5E4242]">
+              Syncing championship ledger...
             </div>
           </div>
 
-          <!-- Runners-Up Strip (4th+ place if available) -->
-          <div id="home-podium-runners" class="hidden relative mt-4 pt-3.5 border-t border-amber-900/10 flex-wrap items-center justify-between gap-2"></div>
+          <!-- Ruled Chasing Pack Ledger (4th+ place if available) -->
+          <div id="home-podium-runners" class="hidden mt-6 flex-col gap-3"></div>
         </div>
 
         <!-- Filter Bar: Category Chips & Search -->
@@ -2243,136 +2242,150 @@
         }));
       }
 
-      const topThree = teams.slice(0, 3);
-      const hasFullPodium = topThree.length >= 3;
+      const gazetteStatusEl = document.getElementById('podium-gazette-status');
+      const declaredCount = new Set(
+        (cachedWinnersList || [])
+          .filter(w => {
+            const ev = cachedEventsMap[w.event_id];
+            return !ev || ev.is_published !== false;
+          })
+          .map(w => w.event_id)
+          .filter(Boolean)
+      ).size;
+      if (gazetteStatusEl) {
+        gazetteStatusEl.textContent = declaredCount > 0
+          ? `${declaredCount} PROGRAMME${declaredCount === 1 ? '' : 'S'} DECLARED · ${teams.length} TEAMS RANKED`
+          : 'AWAITING OFFICIAL DECLARATIONS';
+      }
 
-      // Adapt grid columns when fewer than 3 teams have scored; keep 3-column Olympic stage on both mobile and desktop
-      standingsStrip.className = topThree.length === 1
-        ? 'relative grid grid-cols-1 max-w-xs sm:max-w-md mx-auto items-end gap-4 pt-5'
-        : topThree.length === 2
-          ? 'relative grid grid-cols-2 max-w-2xl mx-auto items-end gap-2.5 sm:gap-5 pt-5'
-          : 'relative grid grid-cols-3 items-end gap-1.5 sm:gap-4 md:gap-5 pt-6';
+      const first = teams[0];
+      const second = teams[1];
+      const third = teams[2];
+      const firstPts = Number(first?.points || 0);
+      const formatPts = (n) => Number(n || 0).toLocaleString();
+      const formatDiff = (pts) => {
+        const diff = Math.max(0, firstPts - Number(pts || 0));
+        return diff === 0 ? 'TIED FOR 1ST' : `-${formatPts(diff)} PTS`;
+      };
 
-      const podiumConfigs = [
-        {
-          // 1st Place — Champion (Always center column when 3 teams exist)
-          orderClass: hasFullPodium ? 'order-2' : 'order-1',
-          isChampion: true,
-          cardClass: 'bg-gradient-to-b from-[#5B0823] via-[#4B0A1F] to-[#2D101A] border-2 border-b-0 border-amber-400/80 text-[#FFFAED] shadow-[0_18px_40px_-10px_rgba(245,158,11,0.45)] min-h-[156px] sm:min-h-[196px]',
-          badgeClass: 'bg-gradient-to-r from-amber-300 via-amber-400 to-yellow-300 text-[#2D101A] shadow-sm',
-          badgeText: 'Champion',
-          rankCircleClass: 'bg-gradient-to-br from-amber-200 via-amber-400 to-amber-500 text-[#2D101A] ring-2 ring-amber-200/70 shadow-lg',
-          medalEmoji: '🥇',
-          titleClass: 'text-[#FFFAED]',
-          metaClass: 'text-amber-100/90 bg-white/10 border-white/15',
-          pointsClass: 'text-amber-300',
-          ptsLabelClass: 'text-amber-200/75',
-          pedestalClass: 'h-12 sm:h-16 bg-gradient-to-b from-amber-300 via-amber-400 to-yellow-500 text-[#2D101A] border-x-2 border-b-2 border-amber-400/80 shadow-[0_10px_25px_-8px_rgba(245,158,11,0.5)]',
-          stepNum: '1',
-          stepNumClass: 'text-2xl sm:text-3xl'
-        },
-        {
-          // 2nd Place — Silver (Left column on Olympic podium)
-          orderClass: hasFullPodium ? 'order-1' : 'order-2',
-          isChampion: false,
-          cardClass: 'bg-gradient-to-b from-white to-slate-50/95 border border-b-0 border-slate-300/90 text-neutral-900 shadow-sm min-h-[138px] sm:min-h-[172px]',
-          badgeClass: 'bg-gradient-to-r from-slate-200 to-slate-300 text-slate-800',
-          badgeText: '2nd Place',
-          rankCircleClass: 'bg-gradient-to-br from-slate-100 via-slate-300 to-slate-400 text-slate-900 ring-2 ring-white shadow-sm',
-          medalEmoji: '🥈',
-          titleClass: 'text-neutral-900',
-          metaClass: 'text-neutral-600 bg-slate-100/90 border-slate-200/90',
-          pointsClass: 'text-fest-red',
-          ptsLabelClass: 'text-neutral-400',
-          pedestalClass: 'h-8 sm:h-11 bg-gradient-to-b from-slate-200 via-slate-300 to-slate-400 text-slate-800 border-x border-b border-slate-300',
-          stepNum: '2',
-          stepNumClass: 'text-lg sm:text-2xl'
-        },
-        {
-          // 3rd Place — Bronze (Right column on Olympic podium)
-          orderClass: 'order-3',
-          isChampion: false,
-          cardClass: 'bg-gradient-to-b from-white to-orange-50/40 border border-b-0 border-amber-700/25 text-neutral-900 shadow-sm min-h-[128px] sm:min-h-[158px]',
-          badgeClass: 'bg-gradient-to-r from-orange-200 to-amber-200 text-amber-950',
-          badgeText: '3rd Place',
-          rankCircleClass: 'bg-gradient-to-br from-orange-300 via-amber-600 to-orange-700 text-white ring-2 ring-orange-100 shadow-sm',
-          medalEmoji: '🥉',
-          titleClass: 'text-neutral-900',
-          metaClass: 'text-neutral-600 bg-orange-50/90 border-orange-200/80',
-          pointsClass: 'text-fest-red',
-          ptsLabelClass: 'text-neutral-400',
-          pedestalClass: 'h-5 sm:h-8 bg-gradient-to-b from-amber-500 via-orange-500 to-amber-700 text-white border-x border-b border-amber-700/40',
-          stepNum: '3',
-          stepNumClass: 'text-sm sm:text-xl'
-        }
-      ];
+      const runnersCards = [
+        second ? { team: second, label: 'No. 02 · Silver' } : null,
+        third ? { team: third, label: 'No. 03 · Bronze' } : null
+      ].filter(Boolean);
 
-      standingsStrip.innerHTML = topThree.map((team, idx) => {
-        const cfg = podiumConfigs[idx];
-        return `
-          <div class="${cfg.orderClass} relative min-w-0 flex flex-col justify-end group transition-transform duration-300 hover:-translate-y-1">
-            ${cfg.isChampion ? `
-              <div class="absolute -top-4 left-1/2 -translate-x-1/2 z-10 px-2.5 py-0.5 rounded-full bg-gradient-to-r from-amber-300 via-yellow-300 to-amber-400 text-[#2D101A] text-[9px] sm:text-[10px] font-black uppercase tracking-widest shadow-md whitespace-nowrap flex items-center gap-1 border border-amber-100/70">
-                <span>👑</span><span class="hidden sm:inline">Leader</span><span class="sm:hidden">1st</span>
-              </div>
-            ` : ''}
+      standingsStrip.className = 'grid grid-cols-1 lg:grid-cols-12 border-y border-[#780000]';
+      standingsStrip.innerHTML = `
+        <!-- Left 7 Cols: #1 Champion Proclamation -->
+        <article class="${runnersCards.length ? 'lg:col-span-7 lg:border-r border-[#780000]' : 'lg:col-span-12'} p-5 sm:p-8 bg-[#780000] text-[#FFF9E9] flex flex-col justify-between gap-6">
+          <div class="flex items-center justify-between border-b border-[#FFC928]/40 pb-3">
+            <span class="font-['JetBrains_Mono',monospace] text-[11px] sm:text-xs font-bold uppercase tracking-widest text-[#FFC928]">
+              1st Place · Reigning Leader
+            </span>
+            <span class="material-symbols-outlined text-2xl text-[#FFC928]" style="font-variation-settings: 'FILL' 1;" aria-hidden="true">emoji_events</span>
+          </div>
 
-            <!-- Podium Card -->
-            <div class="rounded-t-xl sm:rounded-t-2xl ${cfg.cardClass} px-1.5 py-3 sm:p-4 flex flex-col items-center justify-between text-center gap-2 sm:gap-3">
-              <!-- Medal & Rank Pill -->
-              <div class="flex flex-col items-center gap-1.5">
-                <span class="w-8 h-8 sm:w-10 sm:h-10 rounded-full ${cfg.rankCircleClass} flex items-center justify-center text-base sm:text-lg shrink-0">
-                  ${cfg.medalEmoji}
-                </span>
-                <span class="px-2 py-0.5 rounded-full text-[8px] sm:text-[10px] font-extrabold uppercase tracking-wider ${cfg.badgeClass} whitespace-nowrap">
-                  ${cfg.badgeText}
-                </span>
-              </div>
+          <div>
+            <h4 class="font-['Playfair_Display',serif] text-3xl sm:text-5xl font-black text-[#FFF9E9] leading-[1.08] tracking-tight break-words">
+              ${escapeHtml(first.institution)}
+            </h4>
+            <p class="font-body text-xs sm:text-sm text-[#FFF9E9]/80 mt-2">
+              ${declaredCount > 0
+                ? `Certified by the Al Murafaqa Jury across ${declaredCount} declared programme${declaredCount === 1 ? '' : 's'}.`
+                : 'Awaiting initial jury results from ongoing stage & off-stage competitions.'}
+            </p>
+          </div>
 
-              <!-- Team Name -->
-              <h4 class="font-headline font-bold text-[11px] sm:text-sm md:text-base leading-tight line-clamp-2 break-words w-full min-h-[1.75rem] sm:min-h-[2.5rem] flex items-center justify-center ${cfg.titleClass}" title="${escapeHtml(team.institution)}">
-                ${escapeHtml(team.institution)}
-              </h4>
-
-              <!-- Points & Medal Breakdown -->
-              <div class="flex flex-col items-center gap-1.5 w-full">
-                <div class="flex flex-col items-center">
-                  <span class="font-headline font-black text-xl sm:text-3xl leading-none ${cfg.pointsClass}">${team.points}</span>
-                  <span class="text-[8px] sm:text-[9px] font-bold uppercase tracking-widest mt-0.5 ${cfg.ptsLabelClass}">Points</span>
-                </div>
-                <div class="inline-flex items-center justify-center gap-1.5 sm:gap-2 px-1.5 sm:px-2.5 py-0.5 sm:py-1 rounded-full border text-[9px] sm:text-[11px] font-bold ${cfg.metaClass} max-w-full">
-                  <span title="1st Place">🥇${team.first}</span>
-                  <span title="2nd Place">🥈${team.second}</span>
-                  <span title="3rd Place">🥉${team.third}</span>
-                </div>
-              </div>
+          <div class="flex flex-wrap items-end justify-between gap-4 pt-4 border-t border-[#FFC928]/40">
+            <div>
+              <span class="font-['JetBrains_Mono',monospace] text-[10px] sm:text-xs uppercase tracking-widest text-[#FFC928] block">
+                Championship Points
+              </span>
+              <p class="font-['JetBrains_Mono',monospace] text-4xl sm:text-5xl font-bold text-[#FFC928] tabular-nums leading-none mt-1">
+                ${formatPts(first.points)}
+              </p>
             </div>
-
-            <!-- Stepped Podium Pedestal -->
-            <div class="w-full ${cfg.pedestalClass} rounded-b-xl sm:rounded-b-2xl border-t border-white/40 flex items-center justify-center shadow-inner">
-              <span class="font-headline font-black ${cfg.stepNumClass} leading-none tracking-tight opacity-90 drop-shadow-xs">${cfg.stepNum}</span>
+            <div class="font-['JetBrains_Mono',monospace] text-[11px] sm:text-xs font-bold text-[#FFF9E9] tabular-nums">
+              ${first.first} Gold | ${first.second} Silver | ${first.third} Bronze
             </div>
           </div>
-        `;
-      }).join('');
+        </article>
+
+        ${runnersCards.length ? `
+          <!-- Right 5 Cols: #2 and #3 Ruled Ledger -->
+          <div class="lg:col-span-5 flex flex-col divide-y divide-[#780000] bg-[#FFF9E9] border-t lg:border-t-0 border-[#780000]">
+            ${runnersCards.map(({ team, label }) => `
+              <article class="flex-1 p-5 sm:p-7 flex flex-col justify-between gap-3.5">
+                <div class="flex items-baseline justify-between gap-2">
+                  <span class="font-['JetBrains_Mono',monospace] text-[11px] sm:text-xs font-bold uppercase tracking-widest text-[#780000]">
+                    ${label}
+                  </span>
+                  <span class="font-['JetBrains_Mono',monospace] text-[11px] sm:text-xs text-[#5E4242] tabular-nums">
+                    ${formatDiff(team.points)}
+                  </span>
+                </div>
+                <div class="flex items-baseline justify-between gap-4">
+                  <h4 class="font-['Playfair_Display',serif] text-xl sm:text-2xl font-extrabold text-[#1F0707] leading-snug break-words">
+                    ${escapeHtml(team.institution)}
+                  </h4>
+                  <span class="font-['JetBrains_Mono',monospace] text-2xl sm:text-3xl font-bold text-[#780000] tabular-nums shrink-0">
+                    ${formatPts(team.points)}
+                  </span>
+                </div>
+                <p class="font-['JetBrains_Mono',monospace] text-[11px] sm:text-xs text-[#5E4242] tabular-nums">
+                  ${team.first} Gold | ${team.second} Silver | ${team.third} Bronze
+                </p>
+              </article>
+            `).join('')}
+          </div>
+        ` : ''}
+      `;
 
       if (runnersEl) {
-        const runners = isAwaitingResults ? [] : teams.slice(3, 6);
+        const runners = isAwaitingResults ? [] : teams.slice(3, 8);
         if (runners.length > 0) {
-          const remaining = teams.length - 6;
+          const remaining = teams.length - 8;
           runnersEl.innerHTML = `
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-[10px] font-extrabold uppercase tracking-wider text-neutral-500 mr-1">Chasing Pack:</span>
-              ${runners.map((t, i) => `
-                <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-white/85 border border-amber-900/10 text-xs font-semibold text-neutral-800 shadow-2xs">
-                  <span class="font-mono font-extrabold text-[10px] text-fest-red">#${i + 4}</span>
-                  <span class="truncate max-w-[140px]">${escapeHtml(t.institution)}</span>
-                  <span class="font-mono font-bold text-[11px] text-neutral-500">${t.points} pts</span>
-                </span>
-              `).join('')}
-              ${remaining > 0 ? `<a href="results.html#team-standings-section" class="text-[11px] font-bold text-fest-red hover:underline px-1.5">+${remaining} more</a>` : ''}
+            <div class="flex items-baseline justify-between border-b-2 border-[#780000] pb-2">
+              <h4 class="font-['Playfair_Display',serif] text-lg sm:text-xl font-bold text-[#780000]">
+                Institutional Ledger — Chasing Pack
+              </h4>
+              <span class="font-['JetBrains_Mono',monospace] text-[11px] text-[#5E4242]">
+                ${teams.length} Institutions Ranked
+              </span>
             </div>
-            <span class="text-[11px] font-semibold text-neutral-500">${teams.length} Teams Ranked</span>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                <thead class="border-b border-[#780000] font-['JetBrains_Mono',monospace] text-[10px] sm:text-xs uppercase text-[#780000]">
+                  <tr>
+                    <th scope="col" class="py-2.5 pr-3">Pos</th>
+                    <th scope="col" class="py-2.5 pr-3">Institution</th>
+                    <th scope="col" class="py-2.5 px-2 sm:px-3 text-center">Gold</th>
+                    <th scope="col" class="py-2.5 px-2 sm:px-3 text-center">Silver</th>
+                    <th scope="col" class="py-2.5 px-2 sm:px-3 text-center">Bronze</th>
+                    <th scope="col" class="py-2.5 pl-3 text-right">Points</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-[#DEC9A6]">
+                  ${runners.map((t, i) => `
+                    <tr>
+                      <td class="py-2.5 pr-3 font-['JetBrains_Mono',monospace] text-[#5E4242]">${String(i + 4).padStart(2, '0')}</td>
+                      <td class="py-2.5 pr-3 font-['Playfair_Display',serif] font-bold text-[#1F0707]">${escapeHtml(t.institution)}</td>
+                      <td class="py-2.5 px-2 sm:px-3 text-center font-['JetBrains_Mono',monospace] tabular-nums">${t.first}</td>
+                      <td class="py-2.5 px-2 sm:px-3 text-center font-['JetBrains_Mono',monospace] tabular-nums">${t.second}</td>
+                      <td class="py-2.5 px-2 sm:px-3 text-center font-['JetBrains_Mono',monospace] tabular-nums">${t.third}</td>
+                      <td class="py-2.5 pl-3 text-right font-['JetBrains_Mono',monospace] font-bold text-[#780000] tabular-nums">${formatPts(t.points)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+            ${remaining > 0 ? `
+              <div class="flex justify-end pt-1">
+                <a href="results.html#team-standings-section" class="font-['JetBrains_Mono',monospace] text-[11px] font-bold uppercase tracking-wider text-[#780000] hover:underline">
+                  View +${remaining} more institutions →
+                </a>
+              </div>
+            ` : ''}
           `;
           runnersEl.classList.remove('hidden');
           runnersEl.classList.add('flex');
