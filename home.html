@@ -33,8 +33,8 @@
   </script>
   <link href="https://fonts.googleapis.com" rel="preconnect">
   <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
-  <link href="https://api.fontshare.com/v2/css?f[]=clash-display@200,300,400,500,600,700&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+Arabic:wght@400;500;600;700&family=Playfair+Display:wght@700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script id="tailwind-config">
@@ -101,11 +101,11 @@
             "surface-tint": "#7F011F"
           },
           fontFamily: {
-            headline: ["Clash Display", "Noto Sans Arabic", "sans-serif"],
-            body: ["Clash Display", "Noto Sans Arabic", "sans-serif"],
-            display: ["Clash Display", "Noto Sans Arabic", "sans-serif"],
-            label: ["Clash Display", "Noto Sans Arabic", "sans-serif"],
-            sans: ["Clash Display", "Noto Sans Arabic", "sans-serif"]
+            headline: ["Outfit", "Noto Sans Arabic", "sans-serif"],
+            body: ["Outfit", "Noto Sans Arabic", "sans-serif"],
+            display: ["Outfit", "Noto Sans Arabic", "sans-serif"],
+            label: ["Outfit", "Noto Sans Arabic", "sans-serif"],
+            sans: ["Outfit", "Noto Sans Arabic", "sans-serif"]
           },
           borderRadius: {
             DEFAULT: "0.25rem",
@@ -126,16 +126,16 @@
         margin: 0;
         padding: 0;
         min-height: 100%;
-        font-family: 'Clash Display', 'Noto Sans Arabic', sans-serif;
+        font-family: 'Outfit', 'Noto Sans Arabic', sans-serif;
       }
       body {
         overscroll-behavior-y: none;
         -webkit-tap-highlight-color: transparent;
         min-height: max(884px, 100dvh);
-        font-family: 'Clash Display', 'Noto Sans Arabic', sans-serif;
+        font-family: 'Outfit', 'Noto Sans Arabic', sans-serif;
       }
       button, input, select, textarea {
-        font-family: 'Clash Display', 'Noto Sans Arabic', sans-serif;
+        font-family: 'Outfit', 'Noto Sans Arabic', sans-serif;
       }
       .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
       .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
@@ -1026,7 +1026,7 @@
             </div>
             <div class="pt-3.5 flex flex-col sm:flex-row sm:items-end justify-between gap-3.5">
               <div>
-                <h3 class="font-['Playfair_Display',serif] text-2xl sm:text-4xl font-black tracking-tight text-[#780000] leading-tight">
+                <h3 class="font-headline text-2xl sm:text-4xl font-black tracking-tight text-[#780000] leading-tight">
                   Championship Podium
                 </h3>
                 <p class="font-body text-xs sm:text-sm text-[#5E4242] mt-1">
@@ -2285,7 +2285,7 @@
           </div>
 
           <div>
-            <h4 class="font-['Playfair_Display',serif] text-3xl sm:text-5xl font-black text-[#FFF9E9] leading-[1.08] tracking-tight break-words">
+            <h4 class="font-headline text-3xl sm:text-5xl font-black text-[#FFF9E9] leading-[1.08] tracking-tight break-words">
               ${escapeHtml(first.institution)}
             </h4>
             <p class="font-body text-xs sm:text-sm text-[#FFF9E9]/80 mt-2">
@@ -2324,7 +2324,7 @@
                   </span>
                 </div>
                 <div class="flex items-baseline justify-between gap-4">
-                  <h4 class="font-['Playfair_Display',serif] text-xl sm:text-2xl font-extrabold text-[#1F0707] leading-snug break-words">
+                  <h4 class="font-headline text-xl sm:text-2xl font-extrabold text-[#1F0707] leading-snug break-words">
                     ${escapeHtml(team.institution)}
                   </h4>
                   <span class="font-['JetBrains_Mono',monospace] text-2xl sm:text-3xl font-bold text-[#780000] tabular-nums shrink-0">
@@ -2346,7 +2346,7 @@
           const remaining = teams.length - 8;
           runnersEl.innerHTML = `
             <div class="flex items-baseline justify-between border-b-2 border-[#780000] pb-2">
-              <h4 class="font-['Playfair_Display',serif] text-lg sm:text-xl font-bold text-[#780000]">
+              <h4 class="font-headline text-lg sm:text-xl font-bold text-[#780000]">
                 Institutional Ledger — Chasing Pack
               </h4>
               <span class="font-['JetBrains_Mono',monospace] text-[11px] text-[#5E4242]">
@@ -2369,7 +2369,7 @@
                   ${runners.map((t, i) => `
                     <tr>
                       <td class="py-2.5 pr-3 font-['JetBrains_Mono',monospace] text-[#5E4242]">${String(i + 4).padStart(2, '0')}</td>
-                      <td class="py-2.5 pr-3 font-['Playfair_Display',serif] font-bold text-[#1F0707]">${escapeHtml(t.institution)}</td>
+                      <td class="py-2.5 pr-3 font-headline font-bold text-[#1F0707]">${escapeHtml(t.institution)}</td>
                       <td class="py-2.5 px-2 sm:px-3 text-center font-['JetBrains_Mono',monospace] tabular-nums">${t.first}</td>
                       <td class="py-2.5 px-2 sm:px-3 text-center font-['JetBrains_Mono',monospace] tabular-nums">${t.second}</td>
                       <td class="py-2.5 px-2 sm:px-3 text-center font-['JetBrains_Mono',monospace] tabular-nums">${t.third}</td>
