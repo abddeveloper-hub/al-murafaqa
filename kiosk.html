@@ -218,13 +218,14 @@
 
     async function refreshBoard() {
       try {
-        const [settings, events, stageOps, restrictions, announcements, winners] = await Promise.all([
+        const [settings, events, stageOps, restrictions, announcements, winners, leadersList] = await Promise.all([
           db.getSettings(),
           db.getEvents(),
           db.getStageOps(),
           db.getRestrictions(),
           db.getAnnouncements(),
-          db.getWinners()
+          db.getWinners(),
+          db.getTeamLeaders().catch(() => [])
         ]);
 
         // Live Fest Badge
@@ -275,11 +276,35 @@
         const stagesGrid = document.getElementById('kiosk-stages-grid');
         const stageList = Array.isArray(stageOps?.stages) ? stageOps.stages : [];
         // Unified Championship Standings (Full Broadsheet Ledger Podium from Main Page)
-        const standingsData = computeChampionshipStandings(winners || [], events || [], { publishedOnly: true });
+        const rankPts = settings?.rank_points || { first: 10, second: 5, third: 3 };
+        const standingsData = computeChampionshipStandings(winners || [], events || [], {
+          publishedOnly: true,
+          defaultPoints: {
+            1: Number(rankPts?.first ?? 10),
+            2: Number(rankPts?.second ?? 5),
+            3: Number(rankPts?.third ?? 3)
+          }
+        });
         const standingsEl = document.getElementById('kiosk-standings-list');
         const runnersEl = document.getElementById('kiosk-podium-runners');
         const podiumStatusEl = document.getElementById('kiosk-podium-status');
-        const teams = standingsData.teams || [];
+        let teams = standingsData.teams || [];
+        const isAwaitingResults = teams.length === 0;
+        if (isAwaitingResults) {
+          const registeredTeams = (Array.isArray(leadersList) ? leadersList : [])
+            .map((l) => (l?.institution_name || l?.team_name || '').trim())
+            .filter(Boolean);
+          const uniqueTeams = Array.from(new Set(registeredTeams)).slice(0, 3);
+          teams = [0, 1, 2].map((i) => ({
+            institution: uniqueTeams[i] || (i === 0 ? 'Awaiting 1st Champion' : i === 1 ? 'Awaiting 2nd Place' : 'Awaiting 3rd Place'),
+            points: 0,
+            first: 0,
+            second: 0,
+            third: 0,
+            placeholder: !uniqueTeams[i]
+          }));
+        }
+
         const publishedProgCount = new Set(
           (winners || [])
             .filter((w) => w.published !== false && w.is_published !== false)
@@ -292,85 +317,65 @@
             : 'AWAITING OFFICIAL DECLARATIONS';
         }
         if (standingsEl) {
-          if (teams.length === 0) {
-            standingsEl.innerHTML = `
-              <article class="xl:col-span-12 p-5 sm:p-8 bg-[#780000] text-[#FFF9E9] flex flex-col justify-between gap-5">
-                <div class="flex items-center justify-between border-b border-[#FFC928]/40 pb-3">
-                  <span class="font-mono text-[11px] sm:text-xs font-bold uppercase tracking-widest text-[#FFC928]">1st Place · Reigning Leader</span>
-                  <span class="material-symbols-outlined text-2xl text-[#FFC928]" style="font-variation-settings: 'FILL' 1;">emoji_events</span>
-                </div>
-                <div>
-                  <h3 class="font-headline text-3xl sm:text-4xl font-black text-[#FFF9E9] leading-tight">Awaiting Official Results</h3>
-                  <p class="text-xs sm:text-sm text-[#FFF9E9]/80 mt-2">Awaiting initial jury results from ongoing stage &amp; off-stage competitions.</p>
-                </div>
-                <div class="flex flex-wrap items-end justify-between gap-4 pt-4 border-t border-[#FFC928]/40">
-                  <div>
-                    <span class="font-mono text-[10px] sm:text-xs uppercase tracking-widest text-[#FFC928] block">Championship Points</span>
-                    <p class="font-mono text-4xl sm:text-5xl font-bold text-[#FFC928] tabular-nums leading-none mt-1">0</p>
-                  </div>
-                  <div class="font-mono text-[11px] sm:text-xs font-bold text-[#FFF9E9] tabular-nums">0 Gold | 0 Silver | 0 Bronze</div>
-                </div>
-              </article>
-            `;
-          } else {
-            const first = teams[0];
-            const firstPts = Number(first.points || 0);
-            const runnersCards = [
-              teams[1] ? { team: teams[1], label: 'No. 02 · Silver' } : null,
-              teams[2] ? { team: teams[2], label: 'No. 03 · Bronze' } : null,
-            ].filter(Boolean);
-            const fmtDiff = (pts) => {
-              const d = Math.max(0, firstPts - Number(pts || 0));
-              return d === 0 ? 'TIED FOR 1ST' : `-${d.toLocaleString()} PTS`;
-            };
+          const first = teams[0];
+          const firstPts = Number(first.points || 0);
+          const runnersCards = [
+            teams[1] ? { team: teams[1], label: 'No. 02 · Silver' } : null,
+            teams[2] ? { team: teams[2], label: 'No. 03 · Bronze' } : null,
+          ].filter(Boolean);
+          const fmtDiff = (pts) => {
+            const d = Math.max(0, firstPts - Number(pts || 0));
+            return d === 0 ? 'TIED FOR 1ST' : `-${d.toLocaleString()} PTS`;
+          };
 
-            standingsEl.innerHTML = `
-              <!-- Left 7 Cols: #1 Champion Proclamation -->
-              <article class="${runnersCards.length ? 'xl:col-span-7 xl:border-r border-[#780000]' : 'xl:col-span-12'} p-5 sm:p-8 bg-[#780000] text-[#FFF9E9] flex flex-col justify-between gap-6">
-                <div class="flex items-center justify-between border-b border-[#FFC928]/40 pb-3">
-                  <span class="font-mono text-[11px] sm:text-xs font-bold uppercase tracking-widest text-[#FFC928]">1st Place · Reigning Leader</span>
-                  <span class="material-symbols-outlined text-2xl text-[#FFC928]" style="font-variation-settings: 'FILL' 1;">emoji_events</span>
-                </div>
+          standingsEl.innerHTML = `
+            <!-- Left 7 Cols: #1 Champion Proclamation -->
+            <article class="${runnersCards.length ? 'xl:col-span-7 xl:border-r border-[#780000]' : 'xl:col-span-12'} p-5 sm:p-8 bg-[#780000] text-[#FFF9E9] flex flex-col justify-between gap-6">
+              <div class="flex items-center justify-between border-b border-[#FFC928]/40 pb-3">
+                <span class="font-mono text-[11px] sm:text-xs font-bold uppercase tracking-widest text-[#FFC928]">1st Place · Reigning Leader</span>
+                <span class="material-symbols-outlined text-2xl text-[#FFC928]" style="font-variation-settings: 'FILL' 1;">emoji_events</span>
+              </div>
+              <div>
+                <h3 class="font-headline text-3xl sm:text-5xl font-black text-[#FFF9E9] leading-[1.08] tracking-tight break-words">${esc(first.institution)}</h3>
+                <p class="text-xs sm:text-sm text-[#FFF9E9]/80 mt-2">
+                  ${publishedProgCount > 0
+                    ? `Certified by the Al Murafaqa Jury across ${publishedProgCount} declared programme${publishedProgCount === 1 ? '' : 's'}.`
+                    : 'Awaiting initial jury results from ongoing stage &amp; off-stage competitions.'}
+                </p>
+              </div>
+              <div class="flex flex-wrap items-end justify-between gap-4 pt-4 border-t border-[#FFC928]/40">
                 <div>
-                  <h3 class="font-headline text-3xl sm:text-5xl font-black text-[#FFF9E9] leading-[1.08] tracking-tight break-words">${esc(first.institution)}</h3>
-                  <p class="text-xs sm:text-sm text-[#FFF9E9]/80 mt-2">
-                    Certified by the Al Murafaqa Jury across ${publishedProgCount} declared programme${publishedProgCount === 1 ? '' : 's'}.
-                  </p>
+                  <span class="font-mono text-[10px] sm:text-xs uppercase tracking-widest text-[#FFC928] block">Championship Points</span>
+                  <p class="font-mono text-4xl sm:text-5xl font-bold text-[#FFC928] tabular-nums leading-none mt-1">${Number(first.points || 0).toLocaleString()}</p>
                 </div>
-                <div class="flex flex-wrap items-end justify-between gap-4 pt-4 border-t border-[#FFC928]/40">
-                  <div>
-                    <span class="font-mono text-[10px] sm:text-xs uppercase tracking-widest text-[#FFC928] block">Championship Points</span>
-                    <p class="font-mono text-4xl sm:text-5xl font-bold text-[#FFC928] tabular-nums leading-none mt-1">${Number(first.points || 0).toLocaleString()}</p>
-                  </div>
-                  <div class="font-mono text-[11px] sm:text-xs font-bold text-[#FFF9E9] tabular-nums">
-                    ${first.first} Gold | ${first.second} Silver | ${first.third} Bronze
-                  </div>
+                <div class="font-mono text-[11px] sm:text-xs font-bold text-[#FFF9E9] tabular-nums">
+                  ${first.first} Gold | ${first.second} Silver | ${first.third} Bronze
                 </div>
-              </article>
-              ${runnersCards.length ? `
-                <!-- Right 5 Cols: #2 and #3 Ruled Ledger -->
-                <div class="xl:col-span-5 flex flex-col divide-y divide-[#780000] bg-[#FFF9E9] border-t xl:border-t-0 border-[#780000]">
-                  ${runnersCards.map(({ team, label }) => `
-                    <article class="flex-1 p-5 sm:p-6 flex flex-col justify-between gap-3.5">
-                      <div class="flex items-baseline justify-between gap-2">
-                        <span class="font-mono text-[11px] sm:text-xs font-bold uppercase tracking-widest text-[#780000]">${label}</span>
-                        <span class="font-mono text-[11px] sm:text-xs text-[#5E4242] tabular-nums">${fmtDiff(team.points)}</span>
-                      </div>
-                      <div class="flex items-baseline justify-between gap-4">
-                        <h4 class="font-headline text-xl sm:text-2xl font-extrabold text-[#1F0707] leading-snug break-words">${esc(team.institution)}</h4>
-                        <span class="font-mono text-2xl sm:text-3xl font-bold text-[#780000] tabular-nums shrink-0">${Number(team.points || 0).toLocaleString()}</span>
-                      </div>
-                      <p class="font-mono text-[11px] sm:text-xs text-[#5E4242] tabular-nums">${team.first} Gold | ${team.second} Silver | ${team.third} Bronze</p>
-                    </article>
-                  `).join('')}
-                </div>
-              ` : ''}
-            `;
-          }
+              </div>
+            </article>
+            ${runnersCards.length ? `
+              <!-- Right 5 Cols: #2 and #3 Ruled Ledger -->
+              <div class="xl:col-span-5 flex flex-col divide-y divide-[#780000] bg-[#FFF9E9] border-t xl:border-t-0 border-[#780000]">
+                ${runnersCards.map(({ team, label }) => `
+                  <article class="flex-1 p-5 sm:p-6 flex flex-col justify-between gap-3.5">
+                    <div class="flex items-baseline justify-between gap-2">
+                      <span class="font-mono text-[11px] sm:text-xs font-bold uppercase tracking-widest text-[#780000]">${label}</span>
+                      <span class="font-mono text-[11px] sm:text-xs text-[#5E4242] tabular-nums">${fmtDiff(team.points)}</span>
+                    </div>
+                    <div class="flex items-baseline justify-between gap-4">
+                      <h4 class="font-headline text-xl sm:text-2xl font-extrabold text-[#1F0707] leading-snug break-words">${esc(team.institution)}</h4>
+                      <span class="font-mono text-2xl sm:text-3xl font-bold text-[#780000] tabular-nums shrink-0">${Number(team.points || 0).toLocaleString()}</span>
+                    </div>
+                    <p class="font-mono text-[11px] sm:text-xs text-[#5E4242] tabular-nums">${team.first} Gold | ${team.second} Silver | ${team.third} Bronze</p>
+                  </article>
+                `).join('')}
+              </div>
+            ` : ''}
+          `;
         }
 
         if (runnersEl) {
-          const chasing = teams.slice(3, 8);
+          const chasing = isAwaitingResults ? [] : teams.slice(3, 8);
           if (chasing.length > 0) {
             const remaining = teams.length - 8;
             runnersEl.innerHTML = `
