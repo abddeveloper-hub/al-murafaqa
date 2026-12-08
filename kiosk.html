@@ -107,55 +107,52 @@
 
     <!-- Primary Auditorium Dashboard Grid -->
     <main class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 flex-1 min-w-0">
-      <!-- Left: Now On Stage + Up Next -->
-      <section class="lg:col-span-7 flex flex-col gap-4 min-w-0">
-        <div class="rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md p-4 sm:p-5 flex flex-col gap-4">
-          <div class="flex items-center justify-between gap-2">
-            <div>
-              <span class="text-[10px] font-bold uppercase tracking-[0.2em] text-[#D4AF37]">Live Venue Telemetry</span>
-              <h2 class="font-headline font-extrabold text-xl sm:text-2xl text-white">Now On Stage</h2>
+      <!-- Left: Entire Broadsheet Championship Podium (from Main Page) -->
+      <section class="lg:col-span-8 flex flex-col gap-4 min-w-0">
+        <div class="rounded-2xl bg-[#FFF9E9] text-[#1F0707] border border-[#780000]/30 shadow-2xl p-4 sm:p-7 flex flex-col">
+          <!-- Broadsheet Masthead -->
+          <div class="pb-4 mb-5 border-b-4 border-double border-[#780000]">
+            <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] sm:text-xs font-mono uppercase tracking-widest text-[#780000] pb-2.5 border-b border-[#DEC9A6]">
+              <span>AL MURAFAQA OFFICIAL GAZETTE · LIVE EDITION</span>
+              <span id="kiosk-podium-status" class="tabular-nums">LIVE CHAMPIONSHIP STANDINGS</span>
             </div>
-            <span id="kiosk-spotlight-pill" class="px-3 py-1 rounded-full text-[11px] font-bold bg-[#D4AF37]/15 text-[#D4AF37] border border-[#D4AF37]/30">
-              Spotlight: Stages
-            </span>
+            <div class="pt-3.5 flex flex-col sm:flex-row sm:items-end justify-between gap-3.5">
+              <div>
+                <h2 class="font-headline text-2xl sm:text-4xl font-black tracking-tight text-[#780000] leading-tight">
+                  Championship Podium
+                </h2>
+                <p class="text-xs sm:text-sm text-[#5E4242] mt-1">
+                  Official institutional standings certified by the festival jury.
+                </p>
+              </div>
+              <div class="flex items-center gap-2.5 shrink-0 flex-wrap">
+                <a href="results.html#team-standings-section" class="px-3.5 py-2 border border-[#780000] text-[11px] font-bold uppercase tracking-wider text-[#780000] hover:bg-[#780000] hover:text-[#FFF9E9] transition-colors">
+                  Full Leaderboard
+                </a>
+                <a href="results.html" class="px-3.5 py-2 bg-[#780000] text-[#FFF9E9] text-[11px] font-bold uppercase tracking-wider hover:bg-[#420000] transition-colors">
+                  View All Results →
+                </a>
+              </div>
+            </div>
           </div>
 
-          <div id="kiosk-stages-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-            <div class="col-span-full py-10 text-center text-white/60 text-sm">Loading live stage feed...</div>
+          <!-- Broadsheet Two-Column Championship Proclamation -->
+          <div id="kiosk-standings-list" class="grid grid-cols-1 xl:grid-cols-12 border-y border-[#780000]">
+            <div class="col-span-full py-8 text-center font-mono text-xs uppercase tracking-widest text-[#5E4242]">
+              Syncing championship ledger...
+            </div>
           </div>
-        </div>
 
-        <!-- Up Next Queue -->
-        <div class="rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md p-4 sm:p-5 flex flex-col gap-3">
-          <div class="flex items-center justify-between gap-2">
-            <h2 class="font-headline font-extrabold text-lg sm:text-xl text-white">Up Next & Stage Schedule</h2>
-            <a href="schedule.html" class="text-xs font-bold text-[#D4AF37] hover:underline">Full Schedule →</a>
-          </div>
-          <div id="kiosk-upnext-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div class="col-span-full py-6 text-center text-white/55 text-xs">Checking upcoming programmes...</div>
-          </div>
+          <!-- Star Performer Callout -->
+          <div id="kiosk-top-individual" class="hidden mt-4 rounded-lg bg-[#FFC928]/20 border border-[#780000]/30 px-3.5 py-2.5 text-xs text-[#1F0707]"></div>
+
+          <!-- Ruled Chasing Pack Ledger (4th+ place if available) -->
+          <div id="kiosk-podium-runners" class="hidden mt-6 flex-col gap-3"></div>
         </div>
       </section>
 
-      <!-- Right: Live Standings + Latest Podium + Scan QR -->
-      <section class="lg:col-span-5 flex flex-col gap-4 min-w-0">
-        <!-- Team Championship Standings (Broadsheet Ledger Podium) -->
-        <div class="rounded-2xl bg-[#FFF9E9] text-[#1F0707] border border-[#780000]/30 shadow-xl p-4 sm:p-5 flex flex-col gap-3.5">
-          <div class="pb-3 border-b-4 border-double border-[#780000]">
-            <div class="flex flex-wrap items-center justify-between gap-2 text-[10px] font-mono uppercase tracking-widest text-[#780000] pb-2 border-b border-[#DEC9A6]">
-              <span>OFFICIAL GAZETTE · LIVE TALLY</span>
-              <span id="kiosk-podium-status" class="tabular-nums">LIVE STANDINGS</span>
-            </div>
-            <div class="pt-2.5 flex items-end justify-between gap-2">
-              <h2 class="font-headline font-black text-xl sm:text-2xl tracking-tight text-[#780000] leading-none">Championship Podium</h2>
-              <a href="results.html" class="px-2.5 py-1 border border-[#780000] text-[10px] font-bold uppercase tracking-wider text-[#780000] hover:bg-[#780000] hover:text-[#FFF9E9] transition-colors shrink-0">Details →</a>
-            </div>
-          </div>
-          <div id="kiosk-standings-list" class="border-y border-[#780000]">
-            <div class="py-6 text-center font-mono text-xs uppercase tracking-widest text-[#5E4242]">Syncing championship ledger...</div>
-          </div>
-          <div id="kiosk-top-individual" class="hidden rounded-lg bg-[#FFC928]/20 border border-[#780000]/30 px-3 py-2 text-xs text-[#1F0707]"></div>
-        </div>
+      <!-- Right: Latest Podium + Scan QR -->
+      <section class="lg:col-span-4 flex flex-col gap-4 min-w-0">
 
         <!-- Latest Declared Results -->
         <div class="rounded-2xl bg-white/5 border border-white/10 backdrop-blur-md p-4 sm:p-5 flex flex-col gap-3">
@@ -277,83 +274,12 @@
         // Stages Grid
         const stagesGrid = document.getElementById('kiosk-stages-grid');
         const stageList = Array.isArray(stageOps?.stages) ? stageOps.stages : [];
-        if (stagesGrid) {
-          if (stageList.length === 0) {
-            const activeEvts = (events || []).filter((e) => ['ongoing', 'upcoming', 'open'].includes((e.status || '').toLowerCase())).slice(0, 4);
-            if (activeEvts.length === 0) {
-              stagesGrid.innerHTML = `<div class="col-span-full py-8 text-center text-white/60 text-sm">Stage controllers are standing by.</div>`;
-            } else {
-              stagesGrid.innerHTML = activeEvts.map((ev) => {
-                const st = getEventStageStatus(stageOps, ev);
-                return `
-                  <div class="rounded-xl bg-black/30 border border-white/15 p-4 flex flex-col gap-2">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="text-[11px] font-bold uppercase tracking-wider text-[#D4AF37]">${esc(ev.venue || 'Main Stage')}</span>
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${ev.status === 'ongoing' ? 'bg-emerald-500/20 text-emerald-300' : 'bg-white/10 text-white/80'}">${esc(ev.status || 'Scheduled')}</span>
-                    </div>
-                    <h3 class="font-headline font-bold text-base text-white leading-snug">${esc(ev.title)}</h3>
-                    <p class="text-xs text-white/70">${esc(ev.category || 'General')} • ${esc(st.shiftedTimeSlot || ev.time_slot || 'TBA')}</p>
-                    ${st.delayMinutes > 0 ? `<p class="text-[11px] font-bold text-amber-300">+${st.delayMinutes}m Stage Delay</p>` : ''}
-                  </div>
-                `;
-              }).join('');
-            }
-          } else {
-            stagesGrid.innerHTML = stageList.map((st, idx) => {
-              const name = st.stage_name || st.name || `Stage ${idx + 1}`;
-              const delay = Number(st.delay_minutes || st.delay || 0);
-              const performer = st.current_performer || st.active_performer || st.performer || st.current_event || 'Standby / Soundcheck';
-              const isLive = Boolean(st.is_live || st.active || performer !== 'Standby / Soundcheck');
-              return `
-                <div class="rounded-xl bg-gradient-to-br from-white/10 to-black/30 border ${isLive ? 'border-[#D4AF37]/45' : 'border-white/15'} p-4 flex flex-col gap-2 shadow-lg">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#D4AF37]">${esc(name)}</span>
-                    ${delay > 0
-                      ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30">+${delay}m Delay</span>`
-                      : `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${isLive ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/30' : 'bg-white/10 text-white/65'}">${isLive ? 'On Stage' : 'Standby'}</span>`
-                    }
-                  </div>
-                  <div class="font-headline font-bold text-base sm:text-lg text-white leading-snug">${esc(performer)}</div>
-                  ${st.current_event ? `<div class="text-xs text-white/70">Programme: <span class="text-white font-semibold">${esc(st.current_event)}</span></div>` : ''}
-                  ${st.note ? `<div class="text-[11px] text-amber-200/80">${esc(st.note)}</div>` : ''}
-                </div>
-              `;
-            }).join('');
-          }
-        }
-
-        // Up Next queue
-        const upNextEl = document.getElementById('kiosk-upnext-list');
-        if (upNextEl) {
-          const upcoming = (events || [])
-            .filter((e) => !['completed', 'closed'].includes((e.status || '').toLowerCase()))
-            .slice(0, 6);
-          if (upcoming.length === 0) {
-            upNextEl.innerHTML = `<div class="col-span-full py-4 text-center text-white/55 text-xs">All scheduled sessions have concluded or are awaiting publish.</div>`;
-          } else {
-            upNextEl.innerHTML = upcoming.map((ev) => {
-              const st = getEventStageStatus(stageOps, ev);
-              return `
-                <div class="rounded-xl bg-black/25 border border-white/10 p-3 flex flex-col gap-1 min-w-0">
-                  <div class="flex items-center justify-between gap-2">
-                    <span class="text-[10px] font-bold uppercase tracking-wider text-[#D4AF37] truncate">${esc(ev.venue || 'Main Venue')}</span>
-                    <span class="text-[10px] font-mono text-white/70 shrink-0">Day ${esc(ev.day_number || 1)}</span>
-                  </div>
-                  <div class="font-bold text-sm text-white truncate">${esc(ev.title)}</div>
-                  <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/65">
-                    <span>${esc(ev.category || 'General')}</span>
-                    <span class="font-mono ${st.delayMinutes > 0 ? 'text-amber-300 font-bold' : ''}">${esc(st.shiftedTimeSlot || ev.time_slot || 'TBA')}${st.delayMinutes > 0 ? ` (+${st.delayMinutes}m)` : ''}</span>
-                  </div>
-                </div>
-              `;
-            }).join('');
-          }
-        }
-
-        // Unified Championship Standings (Broadsheet Ledger Podium)
+        // Unified Championship Standings (Full Broadsheet Ledger Podium from Main Page)
         const standingsData = computeChampionshipStandings(winners || [], events || [], { publishedOnly: true });
         const standingsEl = document.getElementById('kiosk-standings-list');
+        const runnersEl = document.getElementById('kiosk-podium-runners');
         const podiumStatusEl = document.getElementById('kiosk-podium-status');
+        const teams = standingsData.teams || [];
         const publishedProgCount = new Set(
           (winners || [])
             .filter((w) => w.published !== false && w.is_published !== false)
@@ -362,82 +288,129 @@
         ).size;
         if (podiumStatusEl) {
           podiumStatusEl.textContent = publishedProgCount > 0
-            ? `${publishedProgCount} DECLARED · ${standingsData.teams.length} TEAMS`
-            : 'AWAITING DECLARATIONS';
+            ? `${publishedProgCount} PROGRAMME${publishedProgCount === 1 ? '' : 'S'} DECLARED · ${teams.length} TEAMS RANKED`
+            : 'AWAITING OFFICIAL DECLARATIONS';
         }
         if (standingsEl) {
-          if (standingsData.teams.length === 0) {
+          if (teams.length === 0) {
             standingsEl.innerHTML = `
-              <div class="p-4 sm:p-5 bg-[#780000] text-[#FFF9E9] flex flex-col gap-3">
-                <div class="flex items-center justify-between border-b border-[#FFC928]/40 pb-2">
-                  <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#FFC928]">1st Place · Reigning Leader</span>
-                  <span class="material-symbols-outlined text-xl text-[#FFC928]" style="font-variation-settings: 'FILL' 1;">emoji_events</span>
+              <article class="xl:col-span-12 p-5 sm:p-8 bg-[#780000] text-[#FFF9E9] flex flex-col justify-between gap-5">
+                <div class="flex items-center justify-between border-b border-[#FFC928]/40 pb-3">
+                  <span class="font-mono text-[11px] sm:text-xs font-bold uppercase tracking-widest text-[#FFC928]">1st Place · Reigning Leader</span>
+                  <span class="material-symbols-outlined text-2xl text-[#FFC928]" style="font-variation-settings: 'FILL' 1;">emoji_events</span>
                 </div>
-                <div class="font-headline text-xl sm:text-2xl font-black text-[#FFF9E9]">Awaiting Official Results</div>
-                <p class="text-xs text-[#FFF9E9]/80">Standings will appear here automatically as soon as the first programme results are published.</p>
-              </div>
+                <div>
+                  <h3 class="font-headline text-3xl sm:text-4xl font-black text-[#FFF9E9] leading-tight">Awaiting Official Results</h3>
+                  <p class="text-xs sm:text-sm text-[#FFF9E9]/80 mt-2">Awaiting initial jury results from ongoing stage &amp; off-stage competitions.</p>
+                </div>
+                <div class="flex flex-wrap items-end justify-between gap-4 pt-4 border-t border-[#FFC928]/40">
+                  <div>
+                    <span class="font-mono text-[10px] sm:text-xs uppercase tracking-widest text-[#FFC928] block">Championship Points</span>
+                    <p class="font-mono text-4xl sm:text-5xl font-bold text-[#FFC928] tabular-nums leading-none mt-1">0</p>
+                  </div>
+                  <div class="font-mono text-[11px] sm:text-xs font-bold text-[#FFF9E9] tabular-nums">0 Gold | 0 Silver | 0 Bronze</div>
+                </div>
+              </article>
             `;
           } else {
-            const first = standingsData.teams[0];
+            const first = teams[0];
             const firstPts = Number(first.points || 0);
-            const runners = [
-              standingsData.teams[1] ? { team: standingsData.teams[1], label: 'No. 02 · Silver' } : null,
-              standingsData.teams[2] ? { team: standingsData.teams[2], label: 'No. 03 · Bronze' } : null,
+            const runnersCards = [
+              teams[1] ? { team: teams[1], label: 'No. 02 · Silver' } : null,
+              teams[2] ? { team: teams[2], label: 'No. 03 · Bronze' } : null,
             ].filter(Boolean);
-            const chasing = standingsData.teams.slice(3, 5);
             const fmtDiff = (pts) => {
               const d = Math.max(0, firstPts - Number(pts || 0));
               return d === 0 ? 'TIED FOR 1ST' : `-${d.toLocaleString()} PTS`;
             };
 
             standingsEl.innerHTML = `
-              <article class="p-4 sm:p-5 bg-[#780000] text-[#FFF9E9] flex flex-col justify-between gap-4">
-                <div class="flex items-center justify-between border-b border-[#FFC928]/40 pb-2">
-                  <span class="font-mono text-[10px] sm:text-xs font-bold uppercase tracking-widest text-[#FFC928]">1st Place · Reigning Leader</span>
-                  <span class="material-symbols-outlined text-xl text-[#FFC928]" style="font-variation-settings: 'FILL' 1;">emoji_events</span>
+              <!-- Left 7 Cols: #1 Champion Proclamation -->
+              <article class="${runnersCards.length ? 'xl:col-span-7 xl:border-r border-[#780000]' : 'xl:col-span-12'} p-5 sm:p-8 bg-[#780000] text-[#FFF9E9] flex flex-col justify-between gap-6">
+                <div class="flex items-center justify-between border-b border-[#FFC928]/40 pb-3">
+                  <span class="font-mono text-[11px] sm:text-xs font-bold uppercase tracking-widest text-[#FFC928]">1st Place · Reigning Leader</span>
+                  <span class="material-symbols-outlined text-2xl text-[#FFC928]" style="font-variation-settings: 'FILL' 1;">emoji_events</span>
                 </div>
-                <h3 class="font-headline text-2xl sm:text-3xl font-black text-[#FFF9E9] leading-tight break-words">${esc(first.institution)}</h3>
-                <div class="flex flex-wrap items-end justify-between gap-3 pt-3 border-t border-[#FFC928]/40">
+                <div>
+                  <h3 class="font-headline text-3xl sm:text-5xl font-black text-[#FFF9E9] leading-[1.08] tracking-tight break-words">${esc(first.institution)}</h3>
+                  <p class="text-xs sm:text-sm text-[#FFF9E9]/80 mt-2">
+                    Certified by the Al Murafaqa Jury across ${publishedProgCount} declared programme${publishedProgCount === 1 ? '' : 's'}.
+                  </p>
+                </div>
+                <div class="flex flex-wrap items-end justify-between gap-4 pt-4 border-t border-[#FFC928]/40">
                   <div>
-                    <span class="font-mono text-[9px] uppercase tracking-widest text-[#FFC928] block">Championship Points</span>
-                    <span class="font-mono text-3xl sm:text-4xl font-bold text-[#FFC928] tabular-nums leading-none">${Number(first.points || 0).toLocaleString()}</span>
+                    <span class="font-mono text-[10px] sm:text-xs uppercase tracking-widest text-[#FFC928] block">Championship Points</span>
+                    <p class="font-mono text-4xl sm:text-5xl font-bold text-[#FFC928] tabular-nums leading-none mt-1">${Number(first.points || 0).toLocaleString()}</p>
                   </div>
-                  <div class="font-mono text-[11px] font-bold text-[#FFF9E9] tabular-nums">
+                  <div class="font-mono text-[11px] sm:text-xs font-bold text-[#FFF9E9] tabular-nums">
                     ${first.first} Gold | ${first.second} Silver | ${first.third} Bronze
                   </div>
                 </div>
               </article>
-              ${runners.length ? `
-                <div class="divide-y divide-[#780000] border-t border-[#780000] bg-[#FFF9E9]">
-                  ${runners.map(({ team, label }) => `
-                    <article class="p-3.5 sm:p-4 flex flex-col gap-1.5">
+              ${runnersCards.length ? `
+                <!-- Right 5 Cols: #2 and #3 Ruled Ledger -->
+                <div class="xl:col-span-5 flex flex-col divide-y divide-[#780000] bg-[#FFF9E9] border-t xl:border-t-0 border-[#780000]">
+                  ${runnersCards.map(({ team, label }) => `
+                    <article class="flex-1 p-5 sm:p-6 flex flex-col justify-between gap-3.5">
                       <div class="flex items-baseline justify-between gap-2">
-                        <span class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#780000]">${label}</span>
-                        <span class="font-mono text-[10px] text-[#5E4242] tabular-nums">${fmtDiff(team.points)}</span>
+                        <span class="font-mono text-[11px] sm:text-xs font-bold uppercase tracking-widest text-[#780000]">${label}</span>
+                        <span class="font-mono text-[11px] sm:text-xs text-[#5E4242] tabular-nums">${fmtDiff(team.points)}</span>
                       </div>
-                      <div class="flex items-baseline justify-between gap-3">
-                        <h4 class="font-headline text-base sm:text-lg font-extrabold text-[#1F0707] truncate">${esc(team.institution)}</h4>
-                        <span class="font-mono text-xl sm:text-2xl font-bold text-[#780000] tabular-nums shrink-0">${Number(team.points || 0).toLocaleString()}</span>
+                      <div class="flex items-baseline justify-between gap-4">
+                        <h4 class="font-headline text-xl sm:text-2xl font-extrabold text-[#1F0707] leading-snug break-words">${esc(team.institution)}</h4>
+                        <span class="font-mono text-2xl sm:text-3xl font-bold text-[#780000] tabular-nums shrink-0">${Number(team.points || 0).toLocaleString()}</span>
                       </div>
-                      <p class="font-mono text-[10px] text-[#5E4242] tabular-nums">${team.first} Gold | ${team.second} Silver | ${team.third} Bronze</p>
+                      <p class="font-mono text-[11px] sm:text-xs text-[#5E4242] tabular-nums">${team.first} Gold | ${team.second} Silver | ${team.third} Bronze</p>
                     </article>
                   `).join('')}
                 </div>
               ` : ''}
-              ${chasing.length ? `
-                <div class="divide-y divide-[#DEC9A6] border-t border-[#780000] bg-[#FFF9E9] px-3.5 py-1.5">
-                  ${chasing.map((t, i) => `
-                    <div class="py-1.5 flex items-center justify-between gap-2 text-xs">
-                      <div class="flex items-center gap-2 min-w-0">
-                        <span class="font-mono text-[10px] font-bold text-[#5E4242]">0${i + 4}</span>
-                        <span class="font-bold text-[#1F0707] truncate">${esc(t.institution)}</span>
-                      </div>
-                      <span class="font-mono font-bold text-[#780000] tabular-nums shrink-0">${Number(t.points || 0).toLocaleString()}</span>
-                    </div>
-                  `).join('')}
-                </div>
-              ` : ''}
             `;
+          }
+        }
+
+        if (runnersEl) {
+          const chasing = teams.slice(3, 8);
+          if (chasing.length > 0) {
+            const remaining = teams.length - 8;
+            runnersEl.innerHTML = `
+              <div class="flex items-baseline justify-between border-b-2 border-[#780000] pb-2">
+                <h4 class="font-headline text-lg sm:text-xl font-bold text-[#780000]">Institutional Ledger — Chasing Pack</h4>
+                <span class="font-mono text-[11px] text-[#5E4242]">${teams.length} Institutions Ranked</span>
+              </div>
+              <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                  <thead class="border-b border-[#780000] font-mono text-[10px] sm:text-xs uppercase text-[#780000]">
+                    <tr>
+                      <th scope="col" class="py-2.5 pr-3">Pos</th>
+                      <th scope="col" class="py-2.5 pr-3">Institution</th>
+                      <th scope="col" class="py-2.5 px-2 sm:px-3 text-center">Gold</th>
+                      <th scope="col" class="py-2.5 px-2 sm:px-3 text-center">Silver</th>
+                      <th scope="col" class="py-2.5 px-2 sm:px-3 text-center">Bronze</th>
+                      <th scope="col" class="py-2.5 pl-3 text-right">Points</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-[#DEC9A6]">
+                    ${chasing.map((t, i) => `
+                      <tr>
+                        <td class="py-2.5 pr-3 font-mono text-[#5E4242]">${String(i + 4).padStart(2, '0')}</td>
+                        <td class="py-2.5 pr-3 font-headline font-bold text-[#1F0707]">${esc(t.institution)}</td>
+                        <td class="py-2.5 px-2 sm:px-3 text-center font-mono tabular-nums">${t.first}</td>
+                        <td class="py-2.5 px-2 sm:px-3 text-center font-mono tabular-nums">${t.second}</td>
+                        <td class="py-2.5 px-2 sm:px-3 text-center font-mono tabular-nums">${t.third}</td>
+                        <td class="py-2.5 pl-3 text-right font-mono font-bold text-[#780000] tabular-nums">${Number(t.points || 0).toLocaleString()}</td>
+                      </tr>
+                    `).join('')}
+                  </tbody>
+                </table>
+              </div>
+              ${remaining > 0 ? `<div class="flex justify-end pt-1"><a href="results.html#team-standings-section" class="font-mono text-[11px] font-bold uppercase tracking-wider text-[#780000] hover:underline">View +${remaining} more institutions →</a></div>` : ''}
+            `;
+            runnersEl.classList.remove('hidden');
+            runnersEl.classList.add('flex');
+          } else {
+            runnersEl.classList.add('hidden');
+            runnersEl.classList.remove('flex');
           }
         }
 
