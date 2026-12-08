@@ -2922,46 +2922,7 @@ function displayAttendeeCheckInCard(lookup) {
 // ==============================================================================
 
 function getPlacesSelectableCandidates(eventId) {
-  const programmeComps = eventId ? getEventCompetitors(eventId) : [];
-  const list = [...programmeComps];
-  const seen = new Set(list.map((c) => `${(c.name || '').trim().toLowerCase()}__${(c.college || '').trim().toLowerCase()}`));
-  const leaderMap = new Map((cachedTeamLeaders || []).map((l) => [l.id, l]));
-
-  (cachedTeamStudents || []).forEach((stu) => {
-    const cleanName = (stu.student_name || '').trim();
-    if (!cleanName) return;
-    const leader = leaderMap.get(stu.team_leader_id);
-    const inst = (leader?.institution_name || leader?.team_name || 'Team').trim();
-    const key = `${cleanName.toLowerCase()}__${inst.toLowerCase()}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    list.push({
-      key: `stu_${stu.id}`,
-      chest: stu.chest_number || stu.student_code || '',
-      name: cleanName,
-      college: inst,
-      source: stu.chest_number || stu.student_code || 'Student',
-      unassignedPool: true,
-    });
-  });
-
-  (cachedTeamLeaders || []).forEach((l) => {
-    const inst = (l.institution_name || l.team_name || '').trim();
-    if (!inst) return;
-    const key = `${inst.toLowerCase()}__${inst.toLowerCase()}`;
-    if (seen.has(key)) return;
-    seen.add(key);
-    list.push({
-      key: `team_${l.id}`,
-      chest: '',
-      name: inst,
-      college: inst,
-      source: 'Team',
-      unassignedPool: true,
-    });
-  });
-
-  return list;
+  return eventId ? getEventCompetitors(eventId) : [];
 }
 
 function setPlaceSelection(pos, winnerName, winnerCollege) {
@@ -3014,8 +2975,6 @@ function populatePlacesDropdowns(eventId) {
   });
 
   const candidates = getPlacesSelectableCandidates(eventId);
-  const inProg = candidates.filter((c) => !c.unassignedPool);
-  const otherPool = candidates.filter((c) => c.unassignedPool);
 
   [1, 2, 3].forEach((pos) => {
     const sel = document.getElementById(`win-${pos}-select`);
@@ -3023,10 +2982,12 @@ function populatePlacesDropdowns(eventId) {
     sel.innerHTML = '';
     const emptyOpt = document.createElement('option');
     emptyOpt.value = '';
-    emptyOpt.textContent = pos === 1 ? 'Select 1st place winner...' : '— None —';
+    emptyOpt.textContent = candidates.length === 0
+      ? (pos === 1 ? 'No participants assigned to this programme yet' : '— None —')
+      : (pos === 1 ? 'Select 1st place winner...' : '— None —');
     sel.appendChild(emptyOpt);
 
-    const buildOpt = (c, idx) => {
+    candidates.forEach((c, idx) => {
       const opt = document.createElement('option');
       opt.value = c.key || `cand_${idx}_${c.name}`;
       opt.dataset.name = c.name;
@@ -3034,22 +2995,8 @@ function populatePlacesDropdowns(eventId) {
       const codeBit = c.chest ? ` (${c.chest})` : '';
       const colBit = c.college && c.college !== c.name ? ` — ${c.college}` : '';
       opt.textContent = `${c.name}${colBit}${codeBit}`;
-      return opt;
-    };
-
-    if (inProg.length > 0 && otherPool.length > 0) {
-      const grp1 = document.createElement('optgroup');
-      grp1.label = 'In This Programme';
-      inProg.forEach((c, idx) => grp1.appendChild(buildOpt(c, idx)));
-      sel.appendChild(grp1);
-
-      const grp2 = document.createElement('optgroup');
-      grp2.label = 'All Students & Teams';
-      otherPool.forEach((c, idx) => grp2.appendChild(buildOpt(c, inProg.length + idx)));
-      sel.appendChild(grp2);
-    } else {
-      candidates.forEach((c, idx) => sel.appendChild(buildOpt(c, idx)));
-    }
+      sel.appendChild(opt);
+    });
   });
 }
 
@@ -3972,9 +3919,9 @@ function getEventCompetitors(eventId) {
     items.push(entry);
   };
 
-  // 1. Direct Registrations for this event
+  // 1. Direct Registrations for this event (skip ALM-TL-* duplicates covered by team_assignments)
   (cachedRegistrations || [])
-    .filter((r) => r.event_id === eventId && !r.is_restricted)
+    .filter((r) => r.event_id === eventId && !r.is_restricted && !String(r.ticket_code || '').startsWith('ALM-TL-'))
     .forEach((r) => {
       const baseName = r.team_name || r.leader_name || 'Participant';
       addUnique({
