@@ -8,7 +8,7 @@
   <!-- Typography & Google Fonts -->
   <link href="https://fonts.googleapis.com" rel="preconnect">
   <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400..800;1,400..800&display=swap" rel="stylesheet"/>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
 
@@ -34,11 +34,11 @@
             "secondary-container": "#6B1028"
           },
           fontFamily: {
-            headline: ["Outfit", "Noto Sans Arabic", "sans-serif"],
-            body: ["Outfit", "Noto Sans Arabic", "sans-serif"],
-            syne: ["Outfit", "Noto Sans Arabic", "sans-serif"],
-            sans: ["Outfit", "Noto Sans Arabic", "sans-serif"],
-            display: ["Outfit", "Noto Sans Arabic", "sans-serif"]
+            headline: ["Plus Jakarta Sans", "Noto Sans Arabic", "sans-serif"],
+            body: ["Plus Jakarta Sans", "Noto Sans Arabic", "sans-serif"],
+            syne: ["Plus Jakarta Sans", "Noto Sans Arabic", "sans-serif"],
+            sans: ["Plus Jakarta Sans", "Noto Sans Arabic", "sans-serif"],
+            display: ["Plus Jakarta Sans", "Noto Sans Arabic", "sans-serif"]
           }
         }
       }
@@ -49,10 +49,10 @@
     @layer base {
       html, body {
         overflow-x: clip;
-        font-family: 'Outfit', 'Noto Sans Arabic', sans-serif;
+        font-family: 'Plus Jakarta Sans', 'Noto Sans Arabic', sans-serif;
       }
       button, input, select, textarea {
-        font-family: 'Outfit', 'Noto Sans Arabic', sans-serif;
+        font-family: 'Plus Jakarta Sans', 'Noto Sans Arabic', sans-serif;
       }
       .pb-safe {
         padding-bottom: env(safe-area-inset-bottom, 0px);
@@ -140,6 +140,7 @@
       header, nav, footer, #mobile-drawer, #drawer-backdrop, #btn-print-schedule, #btn-schedule-export-ics { display: none !important; }
     }
   </style>
+  <style id="global-italic-style">html, body { font-style: italic; } .material-symbols-outlined, [data-lucide] { font-style: normal !important; }</style>
 </head>
 <body class="bg-[#F5EBD0] text-neutral-800 font-body antialiased min-h-screen relative selection:bg-fest-orange/30 selection:text-fest-red">
 

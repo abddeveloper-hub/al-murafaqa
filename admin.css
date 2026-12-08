@@ -4,7 +4,7 @@
    Typography: Inter (Clean Simple Sans-Serif)
    ============================================================================== */
 
-@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400..800;1,400..800&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap');
 
 :root {
   /* Brand Festive Palette */
@@ -27,8 +27,8 @@
   --border-focus: #7F011F;
 
   /* Clean Inter Typography */
-  --font-display: 'Outfit', 'Noto Sans Arabic', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-body: 'Outfit', 'Noto Sans Arabic', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Plus Jakarta Sans', 'Noto Sans Arabic', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-body: 'Plus Jakarta Sans', 'Noto Sans Arabic', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
 
   /* Text Colors */
   --text-main: #0F172A;
@@ -844,4 +844,12 @@ tr:hover td {
 @keyframes slideToast {
   from { transform: translateX(100%); opacity: 0; }
   to { transform: translateX(0); opacity: 1; }
+}
+
+/* Global True Italic Typography */
+html, body {
+  font-style: italic;
+}
+.material-symbols-outlined, [data-lucide] {
+  font-style: normal !important;
 }

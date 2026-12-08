@@ -33,7 +33,7 @@
   </script>
   <link href="https://fonts.googleapis.com" rel="preconnect">
   <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
-  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet"/>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400..800;1,400..800&display=swap" rel="stylesheet"/>
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
@@ -101,11 +101,11 @@
             "surface-tint": "#7F011F"
           },
           fontFamily: {
-            headline: ["Outfit", "Noto Sans Arabic", "sans-serif"],
-            body: ["Outfit", "Noto Sans Arabic", "sans-serif"],
-            display: ["Outfit", "Noto Sans Arabic", "sans-serif"],
-            label: ["Outfit", "Noto Sans Arabic", "sans-serif"],
-            sans: ["Outfit", "Noto Sans Arabic", "sans-serif"]
+            headline: ["Plus Jakarta Sans", "Noto Sans Arabic", "sans-serif"],
+            body: ["Plus Jakarta Sans", "Noto Sans Arabic", "sans-serif"],
+            display: ["Plus Jakarta Sans", "Noto Sans Arabic", "sans-serif"],
+            label: ["Plus Jakarta Sans", "Noto Sans Arabic", "sans-serif"],
+            sans: ["Plus Jakarta Sans", "Noto Sans Arabic", "sans-serif"]
           },
           borderRadius: {
             DEFAULT: "0.25rem",
@@ -126,16 +126,16 @@
         margin: 0;
         padding: 0;
         min-height: 100%;
-        font-family: 'Outfit', 'Noto Sans Arabic', sans-serif;
+        font-family: 'Plus Jakarta Sans', 'Noto Sans Arabic', sans-serif;
       }
       body {
         overscroll-behavior-y: none;
         -webkit-tap-highlight-color: transparent;
         min-height: max(884px, 100dvh);
-        font-family: 'Outfit', 'Noto Sans Arabic', sans-serif;
+        font-family: 'Plus Jakarta Sans', 'Noto Sans Arabic', sans-serif;
       }
       button, input, select, textarea {
-        font-family: 'Outfit', 'Noto Sans Arabic', sans-serif;
+        font-family: 'Plus Jakarta Sans', 'Noto Sans Arabic', sans-serif;
       }
       .pb-safe { padding-bottom: env(safe-area-inset-bottom, 0px); }
       .pt-safe { padding-top: env(safe-area-inset-top, 0px); }
@@ -339,6 +339,7 @@
       will-change: transform;
     }
   </style>
+  <style id="global-italic-style">html, body { font-style: italic; } .material-symbols-outlined, [data-lucide] { font-style: normal !important; }</style>
 </head>
 <body class="bg-white text-neutral-800 font-body antialiased min-h-screen relative selection:bg-fest-orange/30 selection:text-fest-red">
 
