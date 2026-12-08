@@ -2467,7 +2467,7 @@ function renderRegistrationsTab() {
                      <i data-lucide="check-check" style="width: 16px; height: 16px;"></i>
                    </button>`
             }
-            <button class="btn-icon" title="Assign Programme" onclick="window.openAdminAssignProgrammeModal('${escapeHtml(stu.team_leader_id || '')}')">
+            <button class="btn-icon" title="View Student Details &amp; Assigned Programmes" onclick="window.openStudentDetailsModal('${escapeHtml(stu.id)}')">
               <span class="material-symbols-outlined text-[16px]">assignment_ind</span>
             </button>
           </div>
@@ -2487,6 +2487,146 @@ function renderRegistrationsTab() {
 
   initLucide();
 }
+
+window.openStudentDetailsModal = function (studentId) {
+  const modal = document.getElementById('modal-student-details');
+  const nameEl = document.getElementById('student-details-name');
+  const subtitleEl = document.getElementById('student-details-subtitle');
+  const bodyEl = document.getElementById('student-details-body');
+  const assignBtn = document.getElementById('btn-student-details-assign');
+  if (!modal || !bodyEl) return;
+
+  const stu = (cachedTeamStudents || []).find((s) => s.id === studentId);
+  if (!stu) {
+    showToast('Student record not found.', 'error');
+    return;
+  }
+
+  const leader = (cachedTeamLeaders || []).find((l) => l.id === stu.team_leader_id);
+  const instName = leader?.institution_name || leader?.team_name || 'Team';
+  const code = stu.chest_number || stu.student_code || 'TEAM';
+  const eventsById = new Map((cachedEvents || []).map((e) => [e.id, e]));
+
+  // Merge programmes from stu.assigned_events and cachedTeamAssignments
+  const progMap = new Map();
+  if (Array.isArray(stu.assigned_events)) {
+    stu.assigned_events.forEach((ae) => {
+      if (!ae) return;
+      const evt = eventsById.get(ae.event_id);
+      const key = ae.event_id || ae.event_title;
+      if (!key) return;
+      progMap.set(key, {
+        event_id: ae.event_id || '',
+        title: ae.event_title || evt?.title || 'Programme',
+        category: evt?.category || ae.category || '',
+        venue: evt?.venue || '',
+        type: evt?.event_type || evt?.stage_type || '',
+        squad: '',
+      });
+    });
+  }
+
+  (cachedTeamAssignments || []).forEach((a) => {
+    if (!Array.isArray(a.student_ids) || !a.student_ids.includes(stu.id)) return;
+    const evt = eventsById.get(a.event_id);
+    const key = a.event_id || evt?.title;
+    if (!key) return;
+    const existing = progMap.get(key) || {
+      event_id: a.event_id || '',
+      title: evt?.title || 'Programme',
+      category: evt?.category || '',
+      venue: evt?.venue || '',
+      type: evt?.event_type || evt?.stage_type || '',
+      squad: '',
+    };
+    if (a.squad_name || a.group_name) {
+      existing.squad = a.squad_name || a.group_name;
+    }
+    progMap.set(key, existing);
+  });
+
+  const assignedProgrammes = Array.from(progMap.values());
+
+  if (nameEl) nameEl.textContent = stu.student_name || 'Student';
+  if (subtitleEl) {
+    subtitleEl.textContent = `${code} • ${instName} • ${stu.category || 'General'}`;
+  }
+
+  if (assignBtn) {
+    assignBtn.onclick = () => {
+      modal.classList.remove('show');
+      window.openAdminAssignProgrammeModal(stu.team_leader_id || '');
+    };
+  }
+
+  const extraMeta = [
+    stu.gender ? { label: 'Gender', value: stu.gender } : null,
+    stu.phone ? { label: 'Phone', value: stu.phone } : null,
+    stu.email ? { label: 'Email', value: stu.email } : null,
+    leader?.leader_name ? { label: 'Team Leader', value: leader.leader_name } : null,
+    leader?.leader_phone ? { label: 'Leader Contact', value: leader.leader_phone } : null,
+  ].filter(Boolean);
+
+  bodyEl.innerHTML = `
+    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Chest / Code</div>
+        <div class="font-bold text-sm text-[#7F011F] mt-0.5">${escapeHtml(code)}</div>
+      </div>
+      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Category</div>
+        <div class="font-bold text-sm text-slate-800 mt-0.5">${escapeHtml(stu.category || 'General')}</div>
+      </div>
+      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/80 col-span-2 sm:col-span-1">
+        <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Check-In Status</div>
+        <div class="mt-1">
+          <span class="badge ${stu.checked_in ? 'checked' : ''}" style="${!stu.checked_in ? 'background: #FEF3C7; color: #92400E;' : ''}">
+            ${stu.checked_in ? 'Admitted' : 'Pending Check-In'}
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <div class="p-3.5 rounded-xl bg-slate-50/70 border border-slate-200/80 space-y-2">
+      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Team &amp; Participant Info</div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+        <div><span class="text-slate-400">Team / School:</span> <strong class="text-slate-800">${escapeHtml(instName)}</strong></div>
+        ${extraMeta.map((m) => `<div><span class="text-slate-400">${escapeHtml(m.label)}:</span> <strong class="text-slate-800">${escapeHtml(m.value)}</strong></div>`).join('')}
+      </div>
+    </div>
+
+    <div>
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-600">Assigned Programmes</span>
+        <span class="px-2 py-0.5 rounded-full text-[11px] font-bold bg-[#7F011F]/10 text-[#7F011F]">${assignedProgrammes.length} Assigned</span>
+      </div>
+      ${
+        assignedProgrammes.length > 0
+          ? `<div class="space-y-2">
+              ${assignedProgrammes.map((p, idx) => `
+                <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-white border border-slate-200 shadow-2xs">
+                  <div class="flex items-center gap-2.5 min-w-0">
+                    <span class="w-6 h-6 rounded-lg bg-[#7F011F]/10 text-[#7F011F] font-mono font-bold text-xs flex items-center justify-center shrink-0">${idx + 1}</span>
+                    <div class="min-w-0">
+                      <div class="font-bold text-sm text-slate-900 truncate">${escapeHtml(p.title)}</div>
+                      <div class="text-[11px] text-slate-500 truncate">
+                        ${escapeHtml(p.category || 'General')}${p.venue ? ` • ${escapeHtml(p.venue)}` : ''}${p.type ? ` • ${escapeHtml(p.type)}` : ''}
+                      </div>
+                    </div>
+                  </div>
+                  ${p.squad ? `<span class="px-2 py-0.5 rounded-md bg-indigo-50 text-indigo-700 border border-indigo-200 text-[10px] font-bold shrink-0">${escapeHtml(p.squad)}</span>` : ''}
+                </div>
+              `).join('')}
+            </div>`
+          : `<div class="p-4 rounded-xl bg-amber-50/70 border border-amber-200/80 text-xs text-amber-900 font-medium text-center">
+              No programmes assigned to this student yet.
+            </div>`
+      }
+    </div>
+  `;
+
+  modal.classList.add('show');
+};
 
 window.quickCheckIn = async function (id) {
   try {
