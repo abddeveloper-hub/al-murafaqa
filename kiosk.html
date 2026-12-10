@@ -7,7 +7,11 @@
   <meta name="description" content="Live auditorium projector board for Al Murafaqa Cultural & Literary Festival: On-Stage tracker, schedule delays, and real-time championship standings." />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin />
+  <link rel="preload" href="./fonts/FractulAlt-Bold.ttf" as="font" type="font/ttf" crossorigin />
+  <link rel="modulepreload" href="supabase-config.js" />
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0..1,0&display=swap" rel="stylesheet" />
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -206,7 +210,11 @@
       qrEl.src = buildQrImageUrl(targetUrl, 160);
     }
 
+    let isRefreshing = false;
+
     async function refreshBoard() {
+      if (isRefreshing) return;
+      isRefreshing = true;
       try {
         const [settings, events, stageOps, restrictions, announcements, winners, leadersList] = await Promise.all([
           db.getSettings(),
@@ -464,6 +472,10 @@
         }
       } catch (err) {
         console.warn('Kiosk sync hiccup:', err);
+        const updatedEl = document.getElementById('kiosk-updated');
+        if (updatedEl) updatedEl.textContent = 'Sync issue — retrying';
+      } finally {
+        isRefreshing = false;
       }
     }
 
@@ -480,7 +492,12 @@
     updateClock();
     setInterval(updateClock, 1000);
     refreshBoard();
-    setInterval(refreshBoard, 15000);
+    setInterval(() => {
+      if (!document.hidden) refreshBoard();
+    }, 15000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) refreshBoard();
+    });
   </script>
 </body>
 </html>

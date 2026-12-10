@@ -33,8 +33,11 @@
   </script>
   <link href="https://fonts.googleapis.com" rel="preconnect">
   <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect">
+  <link crossorigin="" href="https://cdn.jsdelivr.net" rel="preconnect">
+  <link rel="preload" href="./fonts/FractulAlt-Bold.ttf" as="font" type="font/ttf" crossorigin>
+  <link rel="modulepreload" href="supabase-config.js">
   <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700&family=Noto+Sans+Arabic:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0..1,0&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
   <script id="tailwind-config">
     tailwind.config = {
@@ -337,17 +340,27 @@
       animation: jarPendulumSwing 3.8s cubic-bezier(0.45, 0.05, 0.55, 0.95) infinite;
       will-change: transform;
     }
+
+    @media (max-width: 768px), (prefers-reduced-motion: reduce) {
+      .animate-orb-1,
+      .animate-orb-2,
+      .animate-orb-3,
+      .animate-emblem {
+        animation: none !important;
+        will-change: auto !important;
+      }
+    }
   </style>
   <style id="fractul-font-face">@font-face { font-family: 'Fractul'; src: url('./fonts/FractulAlt-Bold.ttf') format('truetype'); font-weight: 100 900; font-style: normal; font-display: swap; }</style>
 </head>
 <body class="bg-white text-neutral-800 font-body antialiased min-h-screen relative selection:bg-fest-orange/30 selection:text-fest-red">
 
-  <!-- Ambient Rich Top Atmosphere with Moving Orbs & Floating Emblem (Hardware Accelerated) -->
+  <!-- Ambient Rich Top Atmosphere with Lightweight Radial Glows -->
   <div class="absolute top-0 left-0 right-0 h-[2100px] bg-gradient-to-b from-fest-red-dark via-fest-red to-[#9B1B3A] pointer-events-none z-0 overflow-hidden">
-    <div class="animate-orb-1 absolute -top-32 -left-20 w-[480px] h-[480px] rounded-full bg-fest-orange/30 blur-3xl pointer-events-none"></div>
-    <div class="animate-orb-2 absolute top-44 -right-24 w-[420px] h-[420px] rounded-full bg-fest-gold/25 blur-3xl pointer-events-none"></div>
-    <div class="animate-orb-3 absolute top-[650px] left-1/4 w-[450px] h-[450px] rounded-full bg-fest-orange-warm/20 blur-3xl pointer-events-none"></div>
-    <div class="animate-orb-1 absolute top-[1200px] -right-20 w-[450px] h-[450px] rounded-full bg-fest-gold/20 blur-3xl pointer-events-none"></div>
+    <div class="animate-orb-1 absolute -top-32 -left-20 w-[480px] h-[480px] rounded-full pointer-events-none" style="background: radial-gradient(circle, rgba(156,38,68,0.42) 0%, rgba(156,38,68,0) 70%);"></div>
+    <div class="animate-orb-2 absolute top-44 -right-24 w-[420px] h-[420px] rounded-full pointer-events-none" style="background: radial-gradient(circle, rgba(245,235,208,0.22) 0%, rgba(245,235,208,0) 70%);"></div>
+    <div class="animate-orb-3 absolute top-[650px] left-1/4 w-[450px] h-[450px] rounded-full pointer-events-none" style="background: radial-gradient(circle, rgba(179,66,91,0.28) 0%, rgba(179,66,91,0) 70%);"></div>
+    <div class="animate-orb-1 absolute top-[1200px] -right-20 w-[450px] h-[450px] rounded-full pointer-events-none" style="background: radial-gradient(circle, rgba(245,235,208,0.18) 0%, rgba(245,235,208,0) 70%);"></div>
 
     <!-- Soft transition scrim into pure white lower half -->
     <div class="absolute bottom-0 inset-x-0 h-48 bg-gradient-to-b from-transparent to-[#F5EBD0] z-10"></div>
@@ -359,12 +372,12 @@
       <!-- Logo & Branding -->
       <a href="home.html" class="flex items-center gap-2 sm:gap-3 min-w-0 flex-1 group cursor-pointer">
         <div class="w-10 h-10 sm:w-14 sm:h-14 rounded-xl sm:rounded-2xl bg-white p-1 sm:p-1.5 flex items-center justify-center shadow-lg shadow-black/25 ring-2 ring-white/80 shrink-0 group-hover:scale-105 transition-transform">
-          <img alt="Al Murafaqa Mini" class="w-full h-full object-contain filter drop-shadow-sm" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDgF_8Y9_ssJtGnBq04GAqwwyugVdb3z0cz182Kswx4BmtqK2Qp0X5redY6rgTHbegf3h7fpiZO_iKOe5SsiTEWErIj1QHTO6OdLD0jXrl-b4khZNM6wAR66KEYjeSUgmeK0eAEoIrQjNz8ihWX2cl8xIzDigKySMrMWlUzfxKpgah3KPaiI_SfeJVonNmH9ENyzj7YXTnLLIVFoJIbwGGIIflTnELi3FaKroX_ElpMybiekHNP6N8FIA">
+          <img alt="Al Murafaqa Mini" decoding="async" class="w-full h-full object-contain filter drop-shadow-sm" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDgF_8Y9_ssJtGnBq04GAqwwyugVdb3z0cz182Kswx4BmtqK2Qp0X5redY6rgTHbegf3h7fpiZO_iKOe5SsiTEWErIj1QHTO6OdLD0jXrl-b4khZNM6wAR66KEYjeSUgmeK0eAEoIrQjNz8ihWX2cl8xIzDigKySMrMWlUzfxKpgah3KPaiI_SfeJVonNmH9ENyzj7YXTnLLIVFoJIbwGGIIflTnELi3FaKroX_ElpMybiekHNP6N8FIA">
         </div>
         <div class="flex flex-col min-w-0 flex-1 justify-center">
           <div class="flex items-center gap-1.5 sm:gap-2.5 flex-wrap sm:flex-nowrap min-w-0 max-w-full">
-            <span class="font-headline text-[17px] sm:text-[30px] text-white tracking-tight truncate leading-none font-extrabold drop-shadow-sm">Al Murafaqa</span>
-            <span class="font-headline text-[11px] sm:text-[20px] text-fest-gold font-bold tracking-tight truncate max-w-full drop-shadow-sm bg-white/10 px-2 sm:px-3 py-0.5 sm:py-1.5 rounded-lg sm:rounded-xl border border-fest-gold/30 leading-tight">Muhyissunna Dars Ukkuda</span>
+            <span class="font-headline text-[16px] sm:text-[30px] text-white tracking-tight truncate leading-none font-extrabold drop-shadow-sm">Al Murafaqa</span>
+            <span class="hidden min-[400px]:inline-block font-headline text-[10px] sm:text-[20px] text-fest-gold font-bold tracking-tight truncate max-w-[130px] sm:max-w-full drop-shadow-sm bg-white/10 px-2 sm:px-3 py-0.5 sm:py-1.5 rounded-lg sm:rounded-xl border border-fest-gold/30 leading-tight">Muhyissunna Dars Ukkuda</span>
           </div>
           <div class="flex items-center gap-1.5 mt-0.5 sm:mt-1 min-w-0">
             <span id="header-live-status-text" class="font-body text-[9px] sm:text-[11px] text-fest-gold/85 font-extrabold tracking-widest uppercase truncate drop-shadow-sm">QUINTA EDICION • CULTURAL FEST</span>
@@ -374,17 +387,17 @@
 
       <!-- Right Corner: Navigation Menu Button & Quick Actions -->
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
-        <button id="btn-home-alerts-quick" type="button" aria-label="Festival Notices" class="relative flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-white/10 hover:bg-white/20 border border-fest-gold/30 hover:border-fest-gold/60 text-white transition-all shadow-md cursor-pointer active:scale-95 backdrop-blur-md">
+        <button id="btn-home-alerts-quick" type="button" aria-label="Festival Notices" class="relative flex items-center justify-center gap-1.5 min-h-[40px] px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-white/10 hover:bg-white/20 border border-fest-gold/30 hover:border-fest-gold/60 text-white transition-all shadow-md cursor-pointer active:scale-95 backdrop-blur-md">
           <span class="material-symbols-outlined text-[18px] text-fest-gold">notifications</span>
           <span class="hidden md:inline font-headline text-[12px] font-bold tracking-wide">Alerts</span>
           <span id="home-alerts-badge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-400 text-[#16050B] font-mono text-[10px] font-extrabold flex items-center justify-center shadow">0</span>
         </button>
-        <button id="btn-home-pass-quick" type="button" aria-label="Open Delegate Pass" class="flex items-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-fest-gold/20 hover:bg-fest-gold/30 border border-fest-gold/45 text-white transition-all shadow-md cursor-pointer active:scale-95 backdrop-blur-md">
+        <button id="btn-home-pass-quick" type="button" aria-label="Open Delegate Pass" class="flex items-center justify-center gap-1.5 min-h-[40px] px-2.5 sm:px-3.5 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-fest-gold/20 hover:bg-fest-gold/30 border border-fest-gold/45 text-white transition-all shadow-md cursor-pointer active:scale-95 backdrop-blur-md">
           <span class="material-symbols-outlined text-[18px] text-fest-gold">qr_code_2</span>
           <span class="hidden sm:inline font-headline text-[12px] font-bold tracking-wide">Pass</span>
         </button>
         <!-- Modern Luxury Menu Toggle Button -->
-        <button id="mobile-menu-toggle" aria-label="Open Navigation Menu" class="flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-white/10 hover:bg-white/20 border border-fest-gold/30 hover:border-fest-gold/60 text-white transition-all shadow-md group cursor-pointer active:scale-95 backdrop-blur-md">
+        <button id="mobile-menu-toggle" aria-label="Open Navigation Menu" class="flex items-center justify-center gap-1.5 sm:gap-2 min-h-[40px] px-2.5 sm:px-4 py-1.5 sm:py-2 rounded-xl sm:rounded-2xl bg-white/10 hover:bg-white/20 border border-fest-gold/30 hover:border-fest-gold/60 text-white transition-all shadow-md group cursor-pointer active:scale-95 backdrop-blur-md">
           <span class="font-body text-[11px] sm:text-sm font-bold tracking-wider uppercase text-fest-cream group-hover:text-fest-gold transition-colors">Menu</span>
           <div class="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-fest-red/40 border border-fest-gold/40 flex items-center justify-center text-fest-gold group-hover:bg-fest-red/60 transition-all">
             <span class="material-symbols-outlined text-[16px] sm:text-[18px]">menu</span>
@@ -409,7 +422,7 @@
       <div class="flex items-center justify-between pb-4 border-b border-white/10">
         <div class="flex items-center gap-3">
           <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-amber-200/20 via-fest-red/40 to-black/60 p-1.5 flex items-center justify-center shadow-lg border border-fest-gold/40 shrink-0">
-            <img src="hero-emblem.png" alt="Emblem" class="w-full h-full object-contain filter drop-shadow-sm">
+            <img src="hero-emblem.png" alt="Emblem" loading="lazy" decoding="async" class="w-full h-full object-contain filter drop-shadow-sm">
           </div>
           <div class="flex flex-col min-w-0">
             <span class="font-headline text-lg sm:text-xl font-extrabold text-white leading-tight tracking-tight">Al Murafaqa</span>
@@ -613,23 +626,23 @@
               
               <!-- Diamond Motif Emblem + "al murafaqa" Typography Together -->
               <div class="flex items-center justify-center sm:justify-start gap-3 sm:gap-5 md:gap-6 max-w-full">
-                <img src="hero-emblem.png" alt="Al Murafaqa Diamond Motif Emblem" class="w-32 h-32 sm:w-48 sm:h-48 md:w-56 md:h-56 lg:w-64 lg:h-64 xl:w-72 xl:h-72 object-contain filter drop-shadow-[0_16px_32px_rgba(0,0,0,0.55)] transition-transform duration-500 hover:scale-105 shrink-0">
+                <img src="hero-emblem.png" alt="Al Murafaqa Diamond Motif Emblem" fetchpriority="high" decoding="async" class="w-32 h-32 sm:w-48 sm:h-48 md:w-56 md:h-56 lg:w-64 lg:h-64 xl:w-72 xl:h-72 object-contain filter drop-shadow-[0_16px_32px_rgba(0,0,0,0.55)] transition-transform duration-500 hover:scale-105 shrink-0">
                 <div class="flex flex-col items-start text-left shrink-0">
-                  <img src="hero-title.png" alt="Al Murafaqa Title Typography" class="h-28 sm:h-44 md:h-52 lg:h-60 xl:h-64 w-auto object-contain filter drop-shadow-[0_14px_28px_rgba(0,0,0,0.55)] transition-transform duration-500 hover:scale-105">
+                  <img src="hero-title.png" alt="Al Murafaqa Title Typography" fetchpriority="high" decoding="async" class="h-28 sm:h-44 md:h-52 lg:h-60 xl:h-64 w-auto object-contain filter drop-shadow-[0_14px_28px_rgba(0,0,0,0.55)] transition-transform duration-500 hover:scale-105">
                 </div>
               </div>
 
               <!-- Calligraphy & Dates/Venue (Positioned directly beside title) -->
               <div class="flex flex-col items-center sm:items-start justify-center text-center sm:text-left gap-2.5 sm:gap-3.5 max-w-full">
-                <img src="hero-calligraphy.png" alt="ಅರಿವಿನ ಆದಿಮೂಲ ಪಳ್ಳಿ ದರ್ಸ್" class="w-full max-w-[230px] sm:max-w-[280px] md:max-w-[340px] lg:max-w-[390px] xl:max-w-[430px] object-contain filter drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] transition-transform duration-500 hover:scale-105">
-                <img src="hero-date-venue.png" alt="2027 Jan 08,09,10 @Masjid Ground Ukkuda" class="w-full max-w-[160px] sm:max-w-[170px] md:max-w-[200px] lg:max-w-[230px] xl:max-w-[250px] object-contain filter drop-shadow-[0_5px_12px_rgba(0,0,0,0.4)] opacity-95">
+                <img src="hero-calligraphy.png" decoding="async" alt="ಅರಿವಿನ ಆದಿಮೂಲ ಪಳ್ಳಿ ದರ್ಸ್" class="w-full max-w-[230px] sm:max-w-[280px] md:max-w-[340px] lg:max-w-[390px] xl:max-w-[430px] object-contain filter drop-shadow-[0_12px_24px_rgba(0,0,0,0.5)] transition-transform duration-500 hover:scale-105">
+                <img src="hero-date-venue.png" decoding="async" alt="2027 Jan 08,09,10 @Masjid Ground Ukkuda" class="w-full max-w-[160px] sm:max-w-[170px] md:max-w-[200px] lg:max-w-[230px] xl:max-w-[250px] object-contain filter drop-shadow-[0_5px_12px_rgba(0,0,0,0.4)] opacity-95">
               </div>
 
             </div>
 
             <!-- Right Group: Hanging Traditional Jar with Rope Motion -->
             <div class="shrink-0 flex items-center justify-center lg:justify-end lg:pr-8 xl:pr-12 pt-1 sm:pt-0">
-              <img src="hero-hanging-jar.png" alt="Traditional Andalusian Hanging Jar" class="animate-swinging-jar h-28 sm:h-48 md:h-56 lg:h-64 xl:h-72 w-auto object-contain filter drop-shadow-[0_18px_36px_rgba(0,0,0,0.6)]">
+              <img src="hero-hanging-jar.png" decoding="async" alt="Traditional Andalusian Hanging Jar" class="animate-swinging-jar h-28 sm:h-48 md:h-56 lg:h-64 xl:h-72 w-auto object-contain filter drop-shadow-[0_18px_36px_rgba(0,0,0,0.6)]">
             </div>
 
           </div>
@@ -934,7 +947,7 @@
               <div class="md:col-span-4 lg:col-span-3 flex flex-col items-center justify-center">
                 <div class="relative w-full max-w-[220px] sm:max-w-[250px] aspect-square rounded-2xl bg-black p-2.5 border border-fest-gold/40 shadow-xl shadow-black/25 overflow-hidden flex items-center justify-center group">
                   <div class="absolute inset-0 bg-gradient-to-tr from-fest-red/20 via-transparent to-fest-gold/20 pointer-events-none"></div>
-                  <img src="logo-symbolism.png" alt="Al Murafaqa Theme Motif Diamond" class="w-full h-full object-contain rounded-xl transition-transform duration-500 group-hover:scale-105 relative z-10">
+                  <img src="logo-symbolism.png" alt="Al Murafaqa Theme Motif Diamond" loading="lazy" decoding="async" class="w-full h-full object-contain rounded-xl transition-transform duration-500 group-hover:scale-105 relative z-10">
                 </div>
               </div>
 
@@ -2013,7 +2026,7 @@
         if (maint) maint.classList.remove('hidden');
       }
       setInterval(() => {
-        if (latestSettings) {
+        if (!document.hidden && latestSettings) {
           hydrateLiveDateStatus(latestSettings);
           hydrateVideoSection(latestSettings);
         }
@@ -2558,7 +2571,7 @@
         const thumb = item.thumbnail_url || resolved.thumbUrl;
         const isVideo = item.media_type === 'video' || resolved.kind === 'youtube' || resolved.kind === 'vimeo' || resolved.kind === 'video';
         const coverHtml = thumb
-          ? `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(item.title)}" class="w-full h-44 sm:h-48 object-cover group-hover:scale-105 transition-transform duration-300">`
+          ? `<img src="${escapeHtml(thumb)}" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" class="w-full h-44 sm:h-48 object-cover group-hover:scale-105 transition-transform duration-300">`
           : `<div class="w-full h-44 sm:h-48 bg-gradient-to-br from-[#3B0B1E] to-[#16050B] flex flex-col items-center justify-center text-amber-300 gap-2"><span class="material-symbols-outlined text-[42px]">play_circle</span><span class="text-[11px] font-bold uppercase tracking-wider">Watch Video</span></div>`;
 
         return `
