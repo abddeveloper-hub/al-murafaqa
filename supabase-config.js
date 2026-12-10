@@ -1009,7 +1009,7 @@ export function checkStudentProgrammeEligibility(studentCategory = '', programme
     return { eligible: false, reason: `${progLabel} is restricted to configured eligible zones` };
   }
 
-  if (progBucket === 'track:all_general') {
+  if (progBucket === 'track:all_general' || (progMeta && (progMeta.type === 'genre' || progMeta.type === 'general'))) {
     return { eligible: true, reason: 'Open to all zones (All General)' };
   }
   if (progBucket === 'track:general_a') {
@@ -3520,26 +3520,23 @@ export const db = {
 
     const client = this.isLive() ? await getSupabaseClient() : null;
     if (client) {
-      try {
-        await client
-          .from('team_assignments')
-          .delete()
-          .eq('team_leader_id', teamLeaderId)
-          .eq('event_id', eventId);
+      const { error: delErr } = await client
+        .from('team_assignments')
+        .delete()
+        .eq('team_leader_id', teamLeaderId)
+        .eq('event_id', eventId);
+      if (delErr) throw new Error(`Failed to update assignment: ${delErr.message}`);
 
-        const payload = { ...assignmentRecord };
-        delete payload.id;
-        const { data: insData, error: insErr } = await client
-          .from('team_assignments')
-          .insert([payload])
-          .select()
-          .maybeSingle();
+      const payload = { ...assignmentRecord };
+      delete payload.id;
+      const { data: insData, error: insErr } = await client
+        .from('team_assignments')
+        .insert([payload])
+        .select()
+        .maybeSingle();
 
-        if (insErr) console.warn('[Supabase saveTeamAssignment]', insErr.message);
-        if (insData) assignmentRecord.id = insData.id;
-      } catch (err) {
-        console.warn('[Supabase saveTeamAssignment]', err);
-      }
+      if (insErr) throw new Error(`Failed to save assignment: ${insErr.message}`);
+      if (insData) assignmentRecord.id = insData.id;
     }
 
     const assignments = await this.getTeamAssignments();
@@ -3547,11 +3544,14 @@ export const db = {
     filtered.push(assignmentRecord);
     localStorage.setItem(STORAGE_KEYS.TEAM_ASSIGNMENTS, JSON.stringify(filtered));
 
-    // 3. Update student records' assigned_events
+    // 3. Update only student records whose assignment to this event changed
     for (const student of allStudents) {
       const isAssigned = studentIds.includes(student.id);
-      let studentEvents = Array.isArray(student.assigned_events) ? [...student.assigned_events] : [];
-      studentEvents = studentEvents.filter((ev) => ev.event_id !== eventId);
+      const prevEvents = Array.isArray(student.assigned_events) ? student.assigned_events : [];
+      const wasAssigned = prevEvents.some((ev) => ev.event_id === eventId);
+      if (!wasAssigned && !isAssigned) continue;
+
+      const studentEvents = prevEvents.filter((ev) => ev.event_id !== eventId);
       if (isAssigned) {
         studentEvents.push({
           event_id: event.id,
@@ -3598,10 +3598,12 @@ export const db = {
     const filtered = assignments.filter((a) => !(a.team_leader_id === teamLeaderId && a.event_id === eventId));
     localStorage.setItem(STORAGE_KEYS.TEAM_ASSIGNMENTS, JSON.stringify(filtered));
 
-    // Remove event from all students under this leader
+    // Remove event only from students who actually had it assigned
     const students = await this.getTeamStudents(teamLeaderId);
     for (const student of students) {
-      const studentEvents = (student.assigned_events || []).filter((ev) => ev.event_id !== eventId);
+      const prevEvents = Array.isArray(student.assigned_events) ? student.assigned_events : [];
+      if (!prevEvents.some((ev) => ev.event_id === eventId)) continue;
+      const studentEvents = prevEvents.filter((ev) => ev.event_id !== eventId);
       await this.updateTeamStudent(student.id, { assigned_events: studentEvents });
     }
     return true;
