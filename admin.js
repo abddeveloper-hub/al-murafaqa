@@ -1545,6 +1545,38 @@ function generateProgrammeCode(category = 'Senior') {
   return `${prefix}-${String(nextNum).padStart(3, '0')}`;
 }
 
+function syncQuotaFieldsByParticipationMode(mode = 'individual', { preserveValues = false } = {}) {
+  const minWrap = document.getElementById('evt-team-min-wrap');
+  const maxWrap = document.getElementById('evt-team-max-wrap');
+  const minEl = document.getElementById('evt-team-min');
+  const maxEl = document.getElementById('evt-team-max');
+  const maxInstLabel = document.getElementById('evt-max-inst-label');
+  const maxInstHint = document.getElementById('evt-max-inst-hint');
+
+  if (mode === 'individual') {
+    minWrap?.classList.add('hidden');
+    maxWrap?.classList.add('hidden');
+    if (minEl) minEl.value = '1';
+    if (maxEl) maxEl.value = '1';
+    if (maxInstLabel) maxInstLabel.textContent = 'Max Participants / Team *';
+    if (maxInstHint) maxInstHint.textContent = 'Students per delegation';
+  } else if (mode === 'team') {
+    minWrap?.classList.remove('hidden');
+    maxWrap?.classList.remove('hidden');
+    if (!preserveValues) {
+      if (minEl && Number(minEl.value) <= 1) minEl.value = '2';
+      if (maxEl && Number(maxEl.value) <= 1) maxEl.value = '5';
+    }
+    if (maxInstLabel) maxInstLabel.textContent = 'Max Squads / Team *';
+    if (maxInstHint) maxInstHint.textContent = 'Squads per delegation';
+  } else {
+    minWrap?.classList.remove('hidden');
+    maxWrap?.classList.remove('hidden');
+    if (maxInstLabel) maxInstLabel.textContent = 'Max Entries / Inst *';
+    if (maxInstHint) maxInstHint.textContent = 'Entries per delegation';
+  }
+}
+
 window.openAddProgrammeModal = function () {
   const form = document.getElementById('form-event-editor');
   if (form) form.reset();
@@ -1572,6 +1604,7 @@ window.openAddProgrammeModal = function () {
 
   const maxInst = document.getElementById('evt-max-teams-per-inst');
   if (maxInst) maxInst.value = '1';
+  if (typeof syncQuotaFieldsByParticipationMode === 'function') syncQuotaFieldsByParticipationMode('individual');
 
   const cap = document.getElementById('evt-capacity');
   if (cap) cap.value = '30';
@@ -1873,20 +1906,11 @@ function setupEventControls() {
     });
   }
 
-  // Participation type auto-adjusts team size inputs
+  // Participation type auto-adjusts team size inputs & simplifies solo vs team fields
   const partSelect = document.getElementById('evt-participation-type');
   if (partSelect) {
     partSelect.addEventListener('change', () => {
-      const val = partSelect.value;
-      const minEl = document.getElementById('evt-team-min');
-      const maxEl = document.getElementById('evt-team-max');
-      if (val === 'individual') {
-        if (minEl) minEl.value = '1';
-        if (maxEl) maxEl.value = '1';
-      } else if (val === 'team') {
-        if (minEl && Number(minEl.value) <= 1) minEl.value = '2';
-        if (maxEl && Number(maxEl.value) <= 1) maxEl.value = '5';
-      }
+      syncQuotaFieldsByParticipationMode(partSelect.value);
     });
   }
 
@@ -2150,6 +2174,7 @@ window.openEditEventModal = function (id) {
   if (document.getElementById('evt-max-teams-per-inst')) {
     document.getElementById('evt-max-teams-per-inst').value = evt.max_teams_per_institution || 1;
   }
+  syncQuotaFieldsByParticipationMode(document.getElementById('evt-participation-type')?.value || 'individual', { preserveValues: true });
   document.getElementById('evt-day').value = evt.day_number || 1;
   if (document.getElementById('evt-date')) {
     document.getElementById('evt-date').value = evt.event_date || '';
