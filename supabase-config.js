@@ -563,6 +563,33 @@ export function normalizeRankPoints(raw) {
   };
 }
 
+export const DEFAULT_PROGRAMME_LIMITS = {
+  category_mode: 'per_category', // 'per_category' | 'custom' | 'unlimited'
+  category_max: 5,
+  general_mode: 'unlimited',     // 'unlimited' | 'custom'
+  general_max: 3,
+};
+
+export function normalizeProgrammeLimits(raw) {
+  const src = (raw && typeof raw === 'object') ? raw : {};
+  const catMode = ['per_category', 'custom', 'unlimited'].includes(src.category_mode)
+    ? src.category_mode
+    : DEFAULT_PROGRAMME_LIMITS.category_mode;
+  const genMode = ['unlimited', 'custom'].includes(src.general_mode)
+    ? src.general_mode
+    : DEFAULT_PROGRAMME_LIMITS.general_mode;
+  const parseCap = (val, fallback) => {
+    const n = parseInt(val, 10);
+    return Number.isFinite(n) && n >= 1 ? Math.min(n, 100) : fallback;
+  };
+  return {
+    category_mode: catMode,
+    category_max: parseCap(src.category_max, DEFAULT_PROGRAMME_LIMITS.category_max),
+    general_mode: genMode,
+    general_max: parseCap(src.general_max, DEFAULT_PROGRAMME_LIMITS.general_max),
+  };
+}
+
 const DEFAULT_SETTINGS = {
   id: 1,
   fest_name: 'Al Murafaqa • QUINTA EDICION',
@@ -584,6 +611,7 @@ const DEFAULT_SETTINGS = {
   video_duration_note: '',
   fest_dates: [],
   rank_points: { ...DEFAULT_RANK_POINTS },
+  programme_limits: { ...DEFAULT_PROGRAMME_LIMITS },
   updated_at: '1970-01-01T00:00:00.000Z',
 };
 
@@ -1042,6 +1070,62 @@ export function getProgrammeEligibilityBadgeText(programmeCategory = '') {
   return `${String(programmeCategory || 'Division').trim()} Only`;
 }
 
+export function checkStudentProgrammeQuota(student, targetEvent, allEvents = [], categories = [], programmeLimits = null) {
+  const limits = normalizeProgrammeLimits(programmeLimits);
+  const targetEventId = targetEvent?.id !== undefined && targetEvent?.id !== null ? String(targetEvent.id) : '';
+  const targetCategory = targetEvent?.category || '';
+  const isTargetGeneral = isGeneralTrackCategory(targetCategory, categories);
+
+  const eventCatMap = new Map();
+  (Array.isArray(allEvents) ? allEvents : []).forEach((ev) => {
+    if (ev && ev.id !== undefined && ev.id !== null) {
+      eventCatMap.set(String(ev.id), ev.category || '');
+    }
+  });
+
+  const assigned = Array.isArray(student?.assigned_events) ? student.assigned_events : [];
+  let categoryCount = 0;
+  let generalCount = 0;
+  for (const ae of assigned) {
+    const aeId = ae?.event_id !== undefined && ae?.event_id !== null ? String(ae.event_id) : '';
+    if (targetEventId && aeId === targetEventId) continue;
+    const aeCat = ae?.category || eventCatMap.get(aeId) || '';
+    if (isGeneralTrackCategory(aeCat, categories)) {
+      generalCount++;
+    } else {
+      categoryCount++;
+    }
+  }
+
+  let allowed = null;
+  let used = isTargetGeneral ? generalCount : categoryCount;
+  if (isTargetGeneral) {
+    allowed = limits.general_mode === 'custom' ? limits.general_max : null;
+  } else if (limits.category_mode === 'unlimited') {
+    allowed = null;
+  } else if (limits.category_mode === 'custom') {
+    allowed = limits.category_max;
+  } else {
+    const stuCatNorm = String(student?.category || '').trim().toLowerCase();
+    const catMeta = (Array.isArray(categories) ? categories : []).find(
+      (c) => String(c?.name || '').trim().toLowerCase() === stuCatNorm
+    );
+    allowed = catMeta?.max_events ? Number(catMeta.max_events) : null;
+  }
+
+  const reached = allowed !== null && used >= allowed;
+  const label = isTargetGeneral ? 'General category' : `${student?.category || 'Category'} division`;
+  return {
+    allowed,
+    used,
+    reached,
+    isGeneral: isTargetGeneral,
+    categoryCount,
+    generalCount,
+    reason: reached ? `Reached ${label} limit (${used}/${allowed})` : '',
+  };
+}
+
 export const DEMO_CATEGORY_IDS = new Set([
   'cat_khadima', 'cat_aaliya', 'cat_sanawiyya', 'cat_hifz',
   'cat_oratory', 'cat_arts', 'cat_literature', 'cat_vocal'
@@ -1107,11 +1191,12 @@ export const db = {
 
   // Auth Operations
   async signIn(email, password) {
+    const ADMIN_ACCESS_PASSWORD = 'adminalmurafaqa';
     const normalizedEmail = (email || '').trim().toLowerCase();
     const isAdminCandidate =
       normalizedEmail.includes('admin') ||
-      normalizedEmail === 'director' ||
-      !email;
+      normalizedEmail === 'director';
+    const isValidAdminPassword = password === ADMIN_ACCESS_PASSWORD;
 
     const client = this.isLive() ? await getSupabaseClient() : null;
     if (client) {
@@ -1136,16 +1221,16 @@ export const db = {
         }
         return data;
       } catch (liveErr) {
-        // If live cloud sign-in fails but admin credentials were used, grant master admin bypass
-        if (isAdminCandidate) {
+        // If live cloud sign-in fails but valid admin credentials were used, grant master admin access
+        if (isAdminCandidate && isValidAdminPassword) {
           console.warn('[Supabase Live Sign-In] Cloud sign-in error, falling back to master admin grant:', liveErr.message);
           return this.grantAdminAccess({ email: email || 'admin@almurafaqa.com' });
         }
-        throw liveErr;
+        throw new Error('Invalid credentials. Please verify your administrative email and password.');
       }
     } else {
-      // Local / Demo Mode: Accept any administrator credentials or demo pass
-      if (isAdminCandidate) {
+      // Local / Demo Mode: Require valid administrator email and password
+      if (isAdminCandidate && isValidAdminPassword) {
         return this.grantAdminAccess({ email: email || 'admin@almurafaqa.com' });
       } else {
         throw new Error('Invalid credentials. Please verify your administrative email and password.');
@@ -1211,11 +1296,13 @@ export const db = {
             ? data.fest_dates
             : (Array.isArray(data.fest_dates) && fallbackDates.length === 0 ? data.fest_dates : fallbackDates);
           const cloudRankPoints = normalizeRankPoints(data.rank_points || data.site_restrictions?._rank_points);
+          const cloudLimits = normalizeProgrammeLimits(data.programme_limits || data.site_restrictions?._programme_limits);
           const cloudSettings = {
             ...DEFAULT_SETTINGS,
             ...data,
             fest_dates: normalizeFestDates(cloudDates),
             rank_points: cloudRankPoints,
+            programme_limits: cloudLimits,
           };
           if (!cloudSettings.video_poster_url || cloudSettings.video_poster_url.includes('AB6AXuBI4u7wM1') || cloudSettings.video_poster_url.includes('googleusercontent.com/aida-public')) {
             cloudSettings.video_poster_url = 'video-poster.jpg';
@@ -1232,6 +1319,9 @@ export const db = {
             if (key === 'rank_points') {
               return JSON.stringify(normalizeRankPoints(cachedSettings.rank_points)) !== JSON.stringify(DEFAULT_RANK_POINTS);
             }
+            if (key === 'programme_limits') {
+              return JSON.stringify(normalizeProgrammeLimits(cachedSettings.programme_limits)) !== JSON.stringify(DEFAULT_PROGRAMME_LIMITS);
+            }
             return cachedSettings[key] !== DEFAULT_SETTINGS[key];
           });
           const localUpdatedAt = Date.parse(cachedSettings?.updated_at || '');
@@ -1243,6 +1333,7 @@ export const db = {
             const merged = { ...cloudSettings, ...cachedSettings };
             merged.fest_dates = normalizeFestDates(merged.fest_dates);
             merged.rank_points = normalizeRankPoints(merged.rank_points || merged.site_restrictions?._rank_points);
+            merged.programme_limits = normalizeProgrammeLimits(merged.programme_limits || merged.site_restrictions?._programme_limits);
             if (!merged.video_poster_url || merged.video_poster_url.includes('AB6AXuBI4u7wM1') || merged.video_poster_url.includes('googleusercontent.com/aida-public')) {
               merged.video_poster_url = 'video-poster.jpg';
             }
@@ -1261,24 +1352,28 @@ export const db = {
     if (cachedSettings) {
       cachedSettings.fest_dates = normalizeFestDates(cachedSettings.fest_dates);
       cachedSettings.rank_points = normalizeRankPoints(cachedSettings.rank_points || cachedSettings.site_restrictions?._rank_points);
+      cachedSettings.programme_limits = normalizeProgrammeLimits(cachedSettings.programme_limits || cachedSettings.site_restrictions?._programme_limits);
       if (!cachedSettings.video_poster_url || cachedSettings.video_poster_url.includes('AB6AXuBI4u7wM1') || cachedSettings.video_poster_url.includes('googleusercontent.com/aida-public')) {
         cachedSettings.video_poster_url = 'video-poster.jpg';
       }
       return cachedSettings;
     }
-    return { ...DEFAULT_SETTINGS, rank_points: { ...DEFAULT_RANK_POINTS } };
+    return { ...DEFAULT_SETTINGS, rank_points: { ...DEFAULT_RANK_POINTS }, programme_limits: { ...DEFAULT_PROGRAMME_LIMITS } };
   },
 
   async updateSettings(updates) {
     const hasRankPoints = 'rank_points' in (updates || {});
+    const hasProgrammeLimits = 'programme_limits' in (updates || {});
     const normalizedRankPts = hasRankPoints ? normalizeRankPoints(updates.rank_points) : null;
+    const normalizedLimits = hasProgrammeLimits ? normalizeProgrammeLimits(updates.programme_limits) : null;
     const payload = { ...updates, updated_at: new Date().toISOString() };
     delete payload.rank_points;
+    delete payload.programme_limits;
     if ('fest_dates' in payload) {
       payload.fest_dates = normalizeFestDates(payload.fest_dates);
     }
     const client = this.isLive() ? await getSupabaseClient() : null;
-    if (hasRankPoints) {
+    if (hasRankPoints || hasProgrammeLimits) {
       let prevRes = (payload.site_restrictions && typeof payload.site_restrictions === 'object')
         ? payload.site_restrictions
         : null;
@@ -1298,11 +1393,16 @@ export const db = {
         const curLocal = safeParseJson(typeof localStorage !== 'undefined' ? localStorage.getItem('almurafaqa_settings') : null, null);
         prevRes = (curLocal?.site_restrictions && typeof curLocal.site_restrictions === 'object') ? curLocal.site_restrictions : {};
       }
-      payload.site_restrictions = { ...prevRes, _rank_points: normalizedRankPts };
+      payload.site_restrictions = {
+        ...prevRes,
+        ...(hasRankPoints ? { _rank_points: normalizedRankPts } : {}),
+        ...(hasProgrammeLimits ? { _programme_limits: normalizedLimits } : {}),
+      };
     }
     const attachRankPoints = (obj) => {
       const rp = normalizedRankPts || normalizeRankPoints(obj?.rank_points || obj?.site_restrictions?._rank_points);
-      return { ...obj, rank_points: rp };
+      const pl = normalizedLimits || normalizeProgrammeLimits(obj?.programme_limits || obj?.site_restrictions?._programme_limits);
+      return { ...obj, rank_points: rp, programme_limits: pl };
     };
     if (client) {
       try {
@@ -1433,6 +1533,12 @@ export const db = {
   async getRankPoints() {
     const settings = await this.getSettings();
     return normalizeRankPoints(settings?.rank_points || settings?.site_restrictions?._rank_points);
+  },
+
+  async saveProgrammeLimits(limits) {
+    const normalized = normalizeProgrammeLimits(limits);
+    const updated = await this.updateSettings({ programme_limits: normalized });
+    return normalizeProgrammeLimits(updated?.programme_limits || normalized);
   },
 
   async saveRankPoints(rankPts, applyToExistingEvents = true) {

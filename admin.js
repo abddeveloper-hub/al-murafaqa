@@ -41,6 +41,9 @@ import {
   PRODUCTION_BASE_URL,
   getStudentDivisionCategories,
   checkStudentProgrammeEligibility,
+  checkStudentProgrammeQuota,
+  normalizeProgrammeLimits,
+  DEFAULT_PROGRAMME_LIMITS,
   getProgrammeEligibilityBadgeText,
   normalizeZoneBucket,
   isGeneralTrackCategory,
@@ -449,6 +452,7 @@ function setupEventListeners() {
   setupCategoryControls();
   setupFestDatesControls();
   setupRankPointsSettings();
+  setupProgrammeLimitsSettings();
   setupJudgmentsControls();
   setupEnhancedAdminFeatures();
 
@@ -510,7 +514,7 @@ function renderCurrentTab(tabId = currentTab) {
   else if (tabId === 'scoring' || tabId === 'winners') { renderScoringTab(); renderWinnersTab(); }
   else if (tabId === 'judgments') renderJudgmentsTab();
   else if (tabId === 'analytics') renderAnalyticsTab();
-  else if (tabId === 'settings') { renderFestDatesManager(); renderRankPointsSettings(); renderAuditLog(); }
+  else if (tabId === 'settings') { renderFestDatesManager(); renderRankPointsSettings(); renderProgrammeLimitsSettings(); renderAuditLog(); }
   else if (tabId === 'restrictions') renderRestrictionsTab();
   else if (tabId === 'teamleaders') renderTeamLeadersTab();
   else renderOverview();
@@ -616,6 +620,7 @@ async function loadAllData() {
     renderCategoriesSettingsPreview();
     renderFestDatesManager();
     renderRankPointsSettings();
+    renderProgrammeLimitsSettings();
     updateAdminLiveDateBadges();
 
     if (db.isLive() && typeof db.syncLocalJudgeTokensToCloud === 'function') {
@@ -8487,18 +8492,22 @@ function renderAdminAssignChecklist(preselectIds = null) {
     selectedSet = new Set(existing?.student_ids || []);
   }
 
-  const evaluated = students.map((s) => ({
-    s,
-    elig: evtObj
+  const evaluated = students.map((s) => {
+    const elig = evtObj
       ? checkStudentProgrammeEligibility(s.category, evtObj.category, cachedCategories)
-      : { eligible: true, reason: '' },
-  }));
-  evaluated.sort((a, b) => Number(b.elig.eligible) - Number(a.elig.eligible));
+      : { eligible: true, reason: '' };
+    const quota = evtObj
+      ? checkStudentProgrammeQuota(s, evtObj, cachedEvents, cachedCategories, cachedSettings?.programme_limits)
+      : { reached: false, allowed: null, used: 0, reason: '' };
+    return { s, elig, quota };
+  });
+  evaluated.sort((a, b) => Number(b.elig.eligible && !b.quota.reached) - Number(a.elig.eligible && !a.quota.reached));
 
-  box.innerHTML = evaluated.map(({ s, elig }) => {
+  box.innerHTML = evaluated.map(({ s, elig, quota }) => {
     const checked = selectedSet.has(s.id) ? 'checked' : '';
-    const disabled = !elig.eligible && !checked ? 'disabled' : '';
-    const rowCls = elig.eligible
+    const isBlocked = (!elig.eligible || quota.reached) && !checked;
+    const disabled = isBlocked ? 'disabled' : '';
+    const rowCls = (elig.eligible && !quota.reached)
       ? 'bg-white border-slate-200 hover:border-[#7F011F]/40 cursor-pointer'
       : 'bg-slate-50 border-slate-200/80 opacity-65 ' + (disabled ? 'cursor-not-allowed' : 'cursor-pointer');
     return `
@@ -8511,6 +8520,9 @@ function renderAdminAssignChecklist(preselectIds = null) {
             ${elig.eligible
               ? '<span class="px-1 py-0.2 rounded bg-emerald-100 text-emerald-800 font-sans font-bold text-[9px]">Eligible</span>'
               : `<span class="px-1 py-0.2 rounded bg-amber-100 text-amber-900 font-sans font-bold text-[9px]">${escapeHtml(elig.reason)}</span>`}
+            ${quota.reached
+              ? `<span class="px-1 py-0.2 rounded bg-rose-100 text-rose-800 font-sans font-bold text-[9px]">${escapeHtml(quota.reason)}</span>`
+              : ''}
           </div>
         </div>
       </label>
@@ -8728,6 +8740,11 @@ function setupAdminAssignmentControls() {
         const elig = checkStudentProgrammeEligibility(stu.category, evtObj.category, cachedCategories);
         if (!elig.eligible) {
           showToast(`${stu.student_name} (${stu.category}) is not eligible for "${evtObj.title}": ${elig.reason}.`, 'warning');
+          return;
+        }
+        const quota = checkStudentProgrammeQuota(stu, evtObj, cachedEvents, cachedCategories, cachedSettings?.programme_limits);
+        if (quota.reached) {
+          showToast(`${stu.student_name}: ${quota.reason}.`, 'warning');
           return;
         }
       }
@@ -9295,6 +9312,7 @@ async function deleteCategoryAction(id, name, linkedCount) {
     renderCategoriesSettingsPreview();
     renderFestDatesManager();
     renderRankPointsSettings();
+    renderProgrammeLimitsSettings();
     updateAdminLiveDateBadges();
     showToast(`Category "${name}" deleted successfully`, 'success');
   } catch (err) {
@@ -9838,6 +9856,105 @@ function setupRankPointsSettings() {
     btnReset.addEventListener('click', async () => {
       const applyAll = document.getElementById('setting-rank-pts-apply-all')?.checked ?? true;
       await persistRankPoints({ first: 10, second: 5, third: 3 }, applyAll);
+    });
+  }
+}
+
+// ==============================================================================
+// PROGRAMME PARTICIPATION LIMITS SETTINGS MANAGER
+// ==============================================================================
+
+function getConfiguredProgrammeLimits() {
+  return normalizeProgrammeLimits(
+    cachedSettings?.programme_limits || cachedSettings?.site_restrictions?._programme_limits || DEFAULT_PROGRAMME_LIMITS
+  );
+}
+
+function toggleProgrammeLimitsInputsVisibility() {
+  const catMode = document.getElementById('setting-limit-category-mode')?.value || 'per_category';
+  const genMode = document.getElementById('setting-limit-general-mode')?.value || 'unlimited';
+  const catWrap = document.getElementById('setting-limit-category-max-wrap');
+  const genWrap = document.getElementById('setting-limit-general-max-wrap');
+  if (catWrap) catWrap.classList.toggle('hidden', catMode !== 'custom');
+  if (genWrap) genWrap.classList.toggle('hidden', genMode !== 'custom');
+}
+
+function renderProgrammeLimitsSettings() {
+  const limits = getConfiguredProgrammeLimits();
+  const catModeEl = document.getElementById('setting-limit-category-mode');
+  const catMaxEl = document.getElementById('setting-limit-category-max');
+  const genModeEl = document.getElementById('setting-limit-general-mode');
+  const genMaxEl = document.getElementById('setting-limit-general-max');
+  const badge = document.getElementById('programme-limits-saved-badge');
+
+  if (catModeEl) catModeEl.value = limits.category_mode;
+  if (catMaxEl) catMaxEl.value = String(limits.category_max);
+  if (genModeEl) genModeEl.value = limits.general_mode;
+  if (genMaxEl) genMaxEl.value = String(limits.general_max);
+  toggleProgrammeLimitsInputsVisibility();
+
+  if (badge) {
+    const catTxt = limits.category_mode === 'unlimited'
+      ? 'Unlimited'
+      : (limits.category_mode === 'custom' ? `${limits.category_max} max` : 'Per-Category');
+    const genTxt = limits.general_mode === 'custom' ? `${limits.general_max} max` : 'Unlimited';
+    badge.textContent = `Category: ${catTxt} • General: ${genTxt}`;
+  }
+}
+
+function setupProgrammeLimitsSettings() {
+  const form = document.getElementById('form-programme-limits-settings');
+  const btnReset = document.getElementById('btn-reset-programme-limits');
+  const catModeEl = document.getElementById('setting-limit-category-mode');
+  const genModeEl = document.getElementById('setting-limit-general-mode');
+
+  if (catModeEl) catModeEl.addEventListener('change', toggleProgrammeLimitsInputsVisibility);
+  if (genModeEl) genModeEl.addEventListener('change', toggleProgrammeLimitsInputsVisibility);
+
+  const persistLimits = async (limits) => {
+    const saveBtn = document.getElementById('btn-save-programme-limits');
+    if (saveBtn) saveBtn.disabled = true;
+    try {
+      const saved = await db.saveProgrammeLimits(limits);
+      cachedSettings = {
+        ...(cachedSettings || {}),
+        programme_limits: saved,
+        site_restrictions: { ...(cachedSettings?.site_restrictions || {}), _programme_limits: saved },
+      };
+      renderProgrammeLimitsSettings();
+      logAudit('PROGRAMME_LIMITS_UPDATED', `Updated programme limits (category: ${saved.category_mode}${saved.category_mode === 'custom' ? ':' + saved.category_max : ''}, general: ${saved.general_mode}${saved.general_mode === 'custom' ? ':' + saved.general_max : ''})`);
+      showToast('Programme participation limits saved!', 'success');
+    } catch (err) {
+      showToast('Failed to save programme limits: ' + err.message, 'error');
+    } finally {
+      if (saveBtn) saveBtn.disabled = false;
+    }
+  };
+
+  if (form) {
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const category_mode = catModeEl?.value || 'per_category';
+      const general_mode = genModeEl?.value || 'unlimited';
+      const category_max = parseInt(document.getElementById('setting-limit-category-max')?.value || '5', 10);
+      const general_max = parseInt(document.getElementById('setting-limit-general-max')?.value || '3', 10);
+
+      if (category_mode === 'custom' && (!Number.isFinite(category_max) || category_max < 1)) {
+        showToast('Please enter a valid positive number for Own-Category limit.', 'warning');
+        return;
+      }
+      if (general_mode === 'custom' && (!Number.isFinite(general_max) || general_max < 1)) {
+        showToast('Please enter a valid positive number for General category limit.', 'warning');
+        return;
+      }
+
+      await persistLimits({ category_mode, category_max, general_mode, general_max });
+    });
+  }
+
+  if (btnReset) {
+    btnReset.addEventListener('click', async () => {
+      await persistLimits({ ...DEFAULT_PROGRAMME_LIMITS });
     });
   }
 }

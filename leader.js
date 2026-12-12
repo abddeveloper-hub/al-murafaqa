@@ -13,6 +13,7 @@ import {
   getStudentDivisionCategories,
   getZoneEligibilitySummary,
   checkStudentProgrammeEligibility,
+  checkStudentProgrammeQuota,
   getProgrammeEligibilityBadgeText,
   isGeneralTrackCategory,
   normalizeZoneBucket
@@ -1111,20 +1112,18 @@ function openAllocationModal(eventId) {
   const evaluatedStudents = cachedStudents.map((student) => ({
     student,
     eligibility: checkStudentProgrammeEligibility(student.category, event.category, cachedCategories),
+    quota: checkStudentProgrammeQuota(student, event, cachedEvents, cachedCategories, cachedSettings?.programme_limits),
   }));
-  evaluatedStudents.sort((a, b) => Number(b.eligibility.eligible) - Number(a.eligibility.eligible));
+  evaluatedStudents.sort((a, b) => Number(b.eligibility.eligible && !b.quota.reached) - Number(a.eligibility.eligible && !a.quota.reached));
 
-  evaluatedStudents.forEach(({ student, eligibility }) => {
+  evaluatedStudents.forEach(({ student, eligibility, quota }) => {
     const isChecked = currentAssignedIds.includes(student.id);
     const otherAssigned = (student.assigned_events || []).filter((ae) => ae.event_id !== event.id);
-    const catMeta = (cachedCategories || []).find((c) => (c.name || '').toLowerCase() === (student.category || '').toLowerCase());
-    const catMax = catMeta?.max_events ? Number(catMeta.max_events) : null;
-    const hitCatMax = catMax !== null && otherAssigned.length >= catMax;
-    const isDisabled = isRegLocked || (!eligibility.eligible && !isChecked);
+    const isDisabled = isRegLocked || ((!eligibility.eligible || quota.reached) && !isChecked);
 
     const label = document.createElement('label');
     label.className = `flex items-center gap-3 p-3 rounded-xl border transition-colors ${
-      eligibility.eligible
+      eligibility.eligible && !quota.reached
         ? 'border-slate-200 hover:bg-slate-50 cursor-pointer'
         : 'border-slate-200/80 bg-slate-50/80 opacity-65 ' + (isDisabled ? 'cursor-not-allowed' : 'cursor-pointer')
     }`;
@@ -1147,8 +1146,8 @@ function openAllocationModal(eventId) {
             ? '<span class="px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[10px] font-bold">Eligible</span>'
             : `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">${escapeHtml(eligibility.reason)}</span>`}
           <span>•</span>
-          <span>${otherAssigned.length} other events assigned</span>
-          ${hitCatMax ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[10px] font-bold">Division Cap (${catMax})</span>` : ''}
+          <span>${quota.categoryCount} cat / ${quota.generalCount} gen (${otherAssigned.length} other)</span>
+          ${quota.reached ? `<span class="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-bold">${escapeHtml(quota.reason)}</span>` : ''}
         </div>
       </div>
     `;
@@ -1252,10 +1251,9 @@ async function handleConfirmAllocation() {
       showToast(`${stu.student_name} (${stu.category}) cannot join "${activeAllocEvent.title}": ${elig.reason}.`, 'warning');
       return;
     }
-    const otherEvs = (stu.assigned_events || []).filter((ae) => ae.event_id !== activeAllocEvent.id);
-    const catMeta = (cachedCategories || []).find((c) => (c.name || '').toLowerCase() === (stu.category || '').toLowerCase());
-    if (catMeta?.max_events && otherEvs.length >= Number(catMeta.max_events)) {
-      showToast(`${stu.student_name} has reached the ${stu.category} division cap (${catMeta.max_events} events).`, 'warning');
+    const quota = checkStudentProgrammeQuota(stu, activeAllocEvent, cachedEvents, cachedCategories, cachedSettings?.programme_limits);
+    if (quota.reached) {
+      showToast(`${stu.student_name}: ${quota.reason}.`, 'warning');
       return;
     }
   }
