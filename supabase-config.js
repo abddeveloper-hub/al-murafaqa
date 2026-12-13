@@ -79,6 +79,50 @@ function safeParseJson(raw, fallback = null) {
   }
 }
 
+const EVICTABLE_CACHE_KEYS = [
+  'almurafaqa_media_items',
+  'almurafaqa_audit_logs',
+  'almurafaqa_evaluation_history',
+  'almurafaqa_result_calculations',
+  'almurafaqa_published_results',
+  'almurafaqa_registrations',
+  'almurafaqa_team_students',
+  'almurafaqa_winners',
+  'almurafaqa_scores',
+  'almurafaqa_events',
+  'almurafaqa_announcements',
+];
+
+function safeSetLocalStorage(key, value) {
+  if (typeof localStorage === 'undefined') return false;
+  const serialized = typeof value === 'string' ? value : JSON.stringify(value);
+  try {
+    localStorage.setItem(key, serialized);
+    return true;
+  } catch (err) {
+    for (const cacheKey of EVICTABLE_CACHE_KEYS) {
+      if (cacheKey === key) continue;
+      try {
+        if (localStorage.getItem(cacheKey) !== null) {
+          localStorage.removeItem(cacheKey);
+        }
+      } catch (_) {}
+      try {
+        localStorage.setItem(key, serialized);
+        return true;
+      } catch (_) {}
+    }
+    try {
+      localStorage.removeItem(key);
+      localStorage.setItem(key, serialized);
+      return true;
+    } catch (_) {
+      console.warn(`[safeSetLocalStorage] Quota exceeded while caching "${key}":`, err?.message || err);
+      return false;
+    }
+  }
+}
+
 // Helper to generate RFC4122 v4 UUIDs
 export function generateUuid() {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
@@ -1484,7 +1528,7 @@ export const db = {
                   ...retryRes.data,
                   fest_dates: 'fest_dates' in payload ? payload.fest_dates : normalizeFestDates(retryRes.data.site_restrictions?._fest_dates),
                 });
-                localStorage.setItem('almurafaqa_settings', JSON.stringify(merged));
+                safeSetLocalStorage('almurafaqa_settings', merged);
                 return merged;
               }
             } catch (retryErr) {
@@ -1495,7 +1539,7 @@ export const db = {
           // Always persist full payload locally so UI succeeds and admin edits are preserved
           const current = (await this.getSettings()) || DEFAULT_SETTINGS;
           const updated = attachRankPoints({ ...DEFAULT_SETTINGS, ...current, ...payload });
-          localStorage.setItem('almurafaqa_settings', JSON.stringify(updated));
+          safeSetLocalStorage('almurafaqa_settings', updated);
           return updated;
         }
 
@@ -1504,7 +1548,7 @@ export const db = {
           console.warn('[Supabase updateSettings] No data returned from upsert (possibly RLS filtered). Persisting locally.');
           const current = (await this.getSettings()) || DEFAULT_SETTINGS;
           const updated = attachRankPoints({ ...DEFAULT_SETTINGS, ...current, ...payload });
-          localStorage.setItem('almurafaqa_settings', JSON.stringify(updated));
+          safeSetLocalStorage('almurafaqa_settings', updated);
           return updated;
         }
 
@@ -1513,20 +1557,20 @@ export const db = {
           updated.fest_dates = payload.fest_dates;
         }
         updated.fest_dates = normalizeFestDates(updated.fest_dates);
-        localStorage.setItem('almurafaqa_settings', JSON.stringify(updated));
+        safeSetLocalStorage('almurafaqa_settings', updated);
         return updated;
       } catch (liveErr) {
         console.warn('[Supabase updateSettings unexpected exception fallback]', liveErr.message);
         const current = (await this.getSettings()) || DEFAULT_SETTINGS;
         const updated = attachRankPoints({ ...DEFAULT_SETTINGS, ...current, ...payload });
-        localStorage.setItem('almurafaqa_settings', JSON.stringify(updated));
+        safeSetLocalStorage('almurafaqa_settings', updated);
         return updated;
       }
     }
 
     const current = await this.getSettings();
     const updated = attachRankPoints({ ...DEFAULT_SETTINGS, ...current, ...payload });
-    localStorage.setItem('almurafaqa_settings', JSON.stringify(updated));
+    safeSetLocalStorage('almurafaqa_settings', updated);
     return updated;
   },
 
@@ -1799,7 +1843,7 @@ export const db = {
             const idx = list.findIndex((e) => e.id === data.id);
             if (idx !== -1) list[idx] = data;
             else list.push(data);
-            localStorage.setItem('almurafaqa_events', JSON.stringify(sortEventsList(list)));
+            safeSetLocalStorage('almurafaqa_events', sortEventsList(list));
             return data;
           }
         } else {
@@ -1809,7 +1853,7 @@ export const db = {
           if (data) {
             const list = await this.getEvents();
             if (!list.some((e) => e.id === data.id)) list.push(data);
-            localStorage.setItem('almurafaqa_events', JSON.stringify(sortEventsList(list)));
+            safeSetLocalStorage('almurafaqa_events', sortEventsList(list));
             return data;
           }
         }
@@ -1831,7 +1875,7 @@ export const db = {
               const idx = list.findIndex((e) => e.id === fullData.id);
               if (idx !== -1) list[idx] = fullData;
               else list.push(fullData);
-              localStorage.setItem('almurafaqa_events', JSON.stringify(sortEventsList(list)));
+              safeSetLocalStorage('almurafaqa_events', sortEventsList(list));
               return fullData;
             }
           } else {
@@ -1842,7 +1886,7 @@ export const db = {
               const idx = list.findIndex((e) => e.id === fullData.id);
               if (idx !== -1) list[idx] = fullData;
               else list.push(fullData);
-              localStorage.setItem('almurafaqa_events', JSON.stringify(sortEventsList(list)));
+              safeSetLocalStorage('almurafaqa_events', sortEventsList(list));
               return fullData;
             }
           }
@@ -1864,7 +1908,7 @@ export const db = {
       eventData.created_at = new Date().toISOString();
       events.push(eventData);
     }
-    localStorage.setItem('almurafaqa_events', JSON.stringify(sortEventsList(events)));
+    safeSetLocalStorage('almurafaqa_events', sortEventsList(events));
     return eventData;
   },
 
@@ -1887,11 +1931,11 @@ export const db = {
       }
     }
     const events = (await this.getEvents()).filter((e) => e.id !== id);
-    localStorage.setItem('almurafaqa_events', JSON.stringify(events));
+    safeSetLocalStorage('almurafaqa_events', events);
     const registrations = await this.getRegistrations();
-    localStorage.setItem('almurafaqa_registrations', JSON.stringify(registrations.filter((r) => r.event_id !== id)));
+    safeSetLocalStorage('almurafaqa_registrations', registrations.filter((r) => r.event_id !== id));
     const winners = await this.getWinners();
-    localStorage.setItem('almurafaqa_winners', JSON.stringify(winners.filter((w) => w.event_id !== id)));
+    safeSetLocalStorage('almurafaqa_winners', winners.filter((w) => w.event_id !== id));
     return true;
   },
 
@@ -1950,7 +1994,7 @@ export const db = {
     const item = list.find((r) => r.id === id);
     if (item) {
       item.payment_status = payment_status;
-      localStorage.setItem('almurafaqa_registrations', JSON.stringify(list));
+      safeSetLocalStorage('almurafaqa_registrations', list);
     }
     return item;
   },
@@ -1975,7 +2019,7 @@ export const db = {
     if (item) {
       item.checked_in = checked_in;
       item.checked_in_at = timestamp;
-      localStorage.setItem('almurafaqa_registrations', JSON.stringify(list));
+      safeSetLocalStorage('almurafaqa_registrations', list);
     }
     return item;
   },
@@ -1999,7 +2043,7 @@ export const db = {
     const item = list.find((r) => r.id === id);
     if (item) {
       Object.assign(item, updates);
-      localStorage.setItem(STORAGE_KEYS.REGISTRATIONS, JSON.stringify(list));
+      safeSetLocalStorage(STORAGE_KEYS.REGISTRATIONS, list);
       return item;
     }
     throw new Error('Registration record not found.');
@@ -2025,7 +2069,7 @@ export const db = {
     regData.id = generateUuid();
     const list = await this.getRegistrations();
     list.unshift(regData);
-    localStorage.setItem(STORAGE_KEYS.REGISTRATIONS, JSON.stringify(list));
+    safeSetLocalStorage(STORAGE_KEYS.REGISTRATIONS, list);
     return regData;
   },
 
@@ -2093,7 +2137,7 @@ export const db = {
       data.created_at = new Date().toISOString();
       list.unshift(data);
     }
-    localStorage.setItem('almurafaqa_announcements', JSON.stringify(list));
+    safeSetLocalStorage('almurafaqa_announcements', list);
     return data;
   },
 
@@ -2107,7 +2151,7 @@ export const db = {
     }
     const list = await this.getAnnouncements();
     const filtered = list.filter((a) => a.id !== id);
-    localStorage.setItem('almurafaqa_announcements', JSON.stringify(filtered));
+    safeSetLocalStorage('almurafaqa_announcements', filtered);
     return true;
   },
 
@@ -2395,7 +2439,7 @@ export const db = {
       r.id = generateUuid();
       list.push(r);
     });
-    localStorage.setItem('almurafaqa_winners', JSON.stringify(list));
+    safeSetLocalStorage('almurafaqa_winners', list);
     return records;
   },
 
@@ -2692,7 +2736,7 @@ export const db = {
           const list = await this.getAuditLogs();
           if (!list.some((x) => x.id === data.id)) list.unshift(data);
           if (list.length > 500) list.length = 500;
-          localStorage.setItem('almurafaqa_audit_logs', JSON.stringify(list));
+          safeSetLocalStorage('almurafaqa_audit_logs', list);
           return data;
         }
         if (error && error.code !== 'PGRST205') {
@@ -2707,7 +2751,7 @@ export const db = {
     list.unshift(entry);
     // keep at most 500 latest entries
     if (list.length > 500) list.length = 500;
-    localStorage.setItem('almurafaqa_audit_logs', JSON.stringify(list));
+    safeSetLocalStorage('almurafaqa_audit_logs', list);
     return entry;
   },
 
