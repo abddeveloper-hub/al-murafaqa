@@ -7,7 +7,7 @@
   <title>Al Murafaqa Portal • Sign In</title>
   <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet">
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap" rel="stylesheet">
   
   <style>
     @layer base {
@@ -149,6 +149,7 @@
     };
   </script>
   <style id="fractul-font-face">@font-face { font-family: 'Fractul'; src: url('./fonts/FractulAlt-Bold.ttf') format('truetype'); font-weight: 100 900; font-style: normal; font-display: swap; }</style>
+  <link rel="icon" type="image/png" href="hero-emblem.png">
 </head>
 <body class="bg-[#F5EBD0] font-body-md text-on-surface flex flex-col min-h-screen justify-center items-center">
 
@@ -409,16 +410,14 @@
           const authResult = await db.signIn(identifier, password);
           const session = authResult?.session || await db.getSession();
           const user = session?.user;
-          const normalized = identifier.toLowerCase();
-          const isAdmin =
+          const isAdmin = Boolean(
             session?.isMasterAdmin ||
-            normalized.includes('admin') ||
             user?.id === 'demo-admin-id' ||
             user?.app_metadata?.role === 'admin' ||
-            user?.user_metadata?.role === 'admin';
+            user?.user_metadata?.role === 'admin'
+          );
 
           if (isAdmin) {
-            db.grantAdminAccess({ email: identifier || 'admin@almurafaqa.com' });
             window.location.href = 'admin.html';
           } else {
             window.location.href = 'home.html#open-pass';

@@ -1151,7 +1151,9 @@ function bindEvents() {
       btn.innerHTML = `<span class="material-symbols-outlined text-[15px]">${judgeBlindMode ? 'visibility' : 'visibility_off'}</span><span>Blind Mode: ${judgeBlindMode ? 'ON' : 'OFF'}</span>`;
     }
     renderScoringGrid();
-    showToast(judgeBlindMode ? 'Blind Mode ON: Institutions masked.' : 'Blind Mode OFF: Institutions visible.', 'info');
+    if (typeof renderScorecardCompetitorsList === 'function') renderScorecardCompetitorsList();
+    if (typeof renderScorecardForm === 'function') renderScorecardForm();
+    showToast(judgeBlindMode ? 'Blind Mode ON: Identities and institutions masked.' : 'Blind Mode OFF: Identities and institutions visible.', 'info');
   });
 
   document.getElementById('btn-load-rubric-preset')?.addEventListener('click', () => {
@@ -1369,13 +1371,20 @@ function renderScorecardCompetitorsList() {
 
   const filtered = combined.filter((c) => {
     if (!query) return true;
-    return (c.participant_name || '').toLowerCase().includes(query) ||
+    if (judgeBlindMode) {
+      if (c.code_letter) return c.code_letter.toLowerCase().includes(query);
+      return (c.participant_name || '').toLowerCase().includes(query);
+    }
+    return (c.code_letter || '').toLowerCase().includes(query) ||
+      (c.participant_name || '').toLowerCase().includes(query) ||
       (c.team_or_institution || '').toLowerCase().includes(query) ||
       (c.chest_number || '').toLowerCase().includes(query);
   });
 
   if (filtered.length === 0) {
-    box.innerHTML = '<div class="p-4 text-center text-xs text-slate-400 bg-white border border-dashed border-slate-200 rounded-xl">No participants/teams yet. Click "+ Add Contender" above to evaluate a contender.</div>';
+    box.innerHTML = query
+      ? '<div class="p-4 text-center text-xs text-slate-400 bg-white border border-dashed border-slate-200 rounded-xl">No matching contenders found.</div>'
+      : '<div class="p-4 text-center text-xs text-slate-400 bg-white border border-dashed border-slate-200 rounded-xl">No participants/teams yet. Click "+ Add Contender" above to evaluate a contender.</div>';
     return;
   }
 
@@ -1392,16 +1401,23 @@ function renderScorecardCompetitorsList() {
       PENDING: 'bg-slate-100 text-slate-500',
     };
     const instDisp = judgeBlindMode ? 'Masked (Blind Mode)' : (c.team_or_institution || 'Participant');
+    const codeBadge = c.code_letter
+      ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 border border-amber-300 font-mono font-extrabold text-[10px] shrink-0">Code ${escapeHtml(c.code_letter)}</span>`
+      : '';
+    const titleDisp = (judgeBlindMode && c.code_letter) ? 'Blind Contender' : c.participant_name;
     return `
       <button type="button" class="btn-sc-select-subject w-full text-left p-3 rounded-xl border transition-all cursor-pointer ${
         isSelected ? 'bg-indigo-50 border-indigo-500 shadow-xs' : 'bg-white border-slate-200 hover:border-slate-300'
       }" data-subject-key="${escapeHtml(c.subject_key)}">
         <div class="flex items-center justify-between gap-2">
-          <span class="font-bold text-xs text-slate-900 truncate">${escapeHtml(c.participant_name)}</span>
+          <div class="flex items-center gap-1.5 min-w-0">
+            ${codeBadge}
+            <span class="font-bold text-xs text-slate-900 truncate">${escapeHtml(titleDisp)}</span>
+          </div>
           <span class="px-1.5 py-0.5 rounded font-extrabold text-[9px] uppercase shrink-0 ${badgeMap[status] || badgeMap.PENDING}">${escapeHtml(status)}</span>
         </div>
         <div class="flex items-center justify-between gap-2 mt-1 text-[10px] text-slate-500">
-          <span class="truncate">${c.chest_number ? `<span class="font-mono font-bold text-slate-700 mr-1">${escapeHtml(c.chest_number)}</span>` : ''}${escapeHtml(instDisp)}</span>
+          <span class="truncate">${!judgeBlindMode && c.chest_number ? `<span class="font-mono font-bold text-slate-700 mr-1">${escapeHtml(c.chest_number)}</span>` : ''}${escapeHtml(instDisp)}</span>
           ${ev && ev.workflow_status !== 'PENDING' ? `<span class="font-mono font-bold text-indigo-800 shrink-0">${escapeHtml(String(ev.final_total_marks))}/${escapeHtml(String(ev.max_possible_marks || 100))}</span>` : ''}
         </div>
       </button>
@@ -1460,12 +1476,22 @@ function printJudgeScoringGrid(mode = 'filled') {
         const totalVal = isBlank ? '' : (ev && ev.workflow_status !== 'PENDING' ? `${ev.final_total_marks ?? '—'}` : '—');
         const remarksVal = isBlank ? '' : (ev?.remarks || comp._legacyRow?.remark || '');
 
+        const printChest = judgeBlindMode
+          ? (comp.code_letter ? `CODE ${comp.code_letter}` : '—')
+          : (comp.code_letter ? `${comp.code_letter} • ${comp.chest_number || '—'}` : (comp.chest_number || '—'));
+        const printName = judgeBlindMode
+          ? (comp.code_letter ? `Code ${comp.code_letter}` : 'Blind Contender')
+          : toNormalCase(comp.participant_name || 'Contender');
+        const printInst = judgeBlindMode
+          ? 'Masked (Blind Mode)'
+          : toNormalCase(comp.team_or_institution || '—');
+
         return `
           <tr style="height: 36px;">
             <td style="text-align: center; font-weight: 700; vertical-align: middle;">${idx + 1}</td>
-            <td style="font-family: monospace; font-weight: 700; text-align: center; white-space: nowrap; vertical-align: middle;">${escapeHtml(comp.chest_number || '—')}</td>
-            <td style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;">${escapeHtml(toNormalCase(comp.participant_name || 'Contender'))}</td>
-            <td style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;">${escapeHtml(toNormalCase(comp.team_or_institution || '—'))}</td>
+            <td style="font-family: monospace; font-weight: 700; text-align: center; white-space: nowrap; vertical-align: middle;">${escapeHtml(printChest)}</td>
+            <td style="font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;">${escapeHtml(printName)}</td>
+            <td style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis; vertical-align: middle;">${escapeHtml(printInst)}</td>
             ${criterionCells}
             <td style="height: 36px; text-align: center; font-family: monospace; vertical-align: middle;">${escapeHtml(String(penaltyVal))}</td>
             <td style="height: 36px; text-align: center; font-family: monospace; font-weight: 800; vertical-align: middle;">${escapeHtml(String(totalVal))}</td>
@@ -1618,11 +1644,16 @@ function renderScorecardForm() {
     } catch (_) {}
   }
 
-  document.getElementById('judge-sc-chest-pill').textContent = subject.chest_number || 'CONTENDER';
+  const pillText = subject.code_letter
+    ? (judgeBlindMode ? `CODE ${subject.code_letter}` : `CODE ${subject.code_letter} • ${subject.chest_number || 'CONTENDER'}`)
+    : (judgeBlindMode ? 'BLIND CONTENDER' : (subject.chest_number || 'CONTENDER'));
+  document.getElementById('judge-sc-chest-pill').textContent = pillText;
   document.getElementById('judge-sc-type-pill').textContent = subject.subject_type === 'team' ? 'Team' : 'Individual';
   document.getElementById('judge-sc-workflow-pill').textContent = workflowStatus;
   document.getElementById('judge-sc-version-pill').textContent = `v${existingEval?.version || 1}`;
-  document.getElementById('judge-sc-active-name').textContent = subject.participant_name;
+  document.getElementById('judge-sc-active-name').textContent = (judgeBlindMode && subject.code_letter)
+    ? `Code ${subject.code_letter}`
+    : subject.participant_name;
   document.getElementById('judge-sc-active-inst').textContent = judgeBlindMode
     ? 'Institution Masked (Blind Mode)'
     : (subject.team_or_institution || 'Festival Contender');
@@ -1879,10 +1910,13 @@ async function persistScorecardEvaluation(action, clientSubId = '') {
       'saved',
       false
     );
+    const savedLabel = judgeBlindMode
+      ? (subject.code_letter ? `Code ${subject.code_letter}` : 'Blind Contender')
+      : subject.participant_name;
     showToast(
       action === 'submit'
-        ? `Evaluation submitted for "${subject.participant_name}"!`
-        : `Draft saved for "${subject.participant_name}".`,
+        ? `Evaluation submitted for "${savedLabel}"!`
+        : `Draft saved for "${savedLabel}".`,
       'success'
     );
   } catch (err) {

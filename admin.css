@@ -847,3 +847,97 @@ tr:hover td {
   from { transform: translateX(100%); opacity: 0; }
   to { transform: translateX(0); opacity: 1; }
 }
+
+
+/* ================= MOBILE RESPONSIVE POLISH ================= */
+@media (max-width: 640px) {
+  .auth-overlay {
+    padding: 16px;
+  }
+
+  .auth-card {
+    padding: 28px 20px;
+  }
+
+  .search-box {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .checkin-search-bar {
+    flex-direction: column;
+  }
+
+  .checkin-hero-card {
+    padding: 24px 16px;
+  }
+
+  .modal-backdrop {
+    padding: 12px;
+  }
+
+  .modal-header {
+    padding: 16px;
+  }
+
+  .modal-body {
+    padding: 16px;
+  }
+
+  .modal-footer {
+    padding: 12px 16px;
+    flex-wrap: wrap;
+  }
+
+  /* Keep toast notifications nicely framed inside mobile viewports */
+  #toast-container {
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+  }
+
+  .toast {
+    width: 100%;
+    max-width: 100%;
+    padding: 12px 16px;
+    font-size: 0.84rem;
+    word-break: break-word;
+  }
+
+  /* Tighter table cell padding on mobile and keep empty states visible */
+  th {
+    padding: 10px 12px;
+    white-space: nowrap;
+  }
+
+  td, table td {
+    padding: 11px 12px;
+  }
+
+  .overflow-x-auto td[colspan] {
+    text-align: left !important;
+    padding-left: 16px !important;
+    padding-right: 16px !important;
+  }
+
+  .overflow-x-auto td[colspan] > div {
+    position: sticky;
+    left: 12px;
+    width: calc(100vw - 112px);
+    max-width: 100%;
+    margin-left: 0;
+    margin-right: 0;
+    white-space: normal;
+  }
+
+  /* Ensure native select text never collides with dropdown chevron */
+  select {
+    padding-right: 2rem;
+  }
+
+  /* Make file inputs shrink cleanly inside mobile flex/block cards */
+  input[type="file"] {
+    max-width: 100%;
+    width: 100%;
+  }
+}

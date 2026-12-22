@@ -562,5 +562,71 @@ GRANT ALL ON public.judgment_entries TO anon, authenticated, service_role;
 -- result_calculations, result_approvals, published_results), strict RLS,
 -- immutable audit triggers, and atomic evaluation/publication RPCs.
 
+-- ==============================================================================
+-- MEDIA GALLERY (matches migrations/20261208_add_media_gallery.sql)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.fest_media (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    title TEXT NOT NULL,
+    caption TEXT DEFAULT '',
+    media_type TEXT NOT NULL DEFAULT 'photo' CHECK (media_type IN ('photo', 'video', 'poster')),
+    media_url TEXT NOT NULL,
+    thumbnail_url TEXT DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'Highlights',
+    is_featured BOOLEAN NOT NULL DEFAULT false,
+    published BOOLEAN NOT NULL DEFAULT true,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+ALTER TABLE public.fest_media ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Public read published media" ON public.fest_media;
+CREATE POLICY "Public read published media"
+    ON public.fest_media FOR SELECT
+    USING (true);
+
+DROP POLICY IF EXISTS "Authenticated manage media" ON public.fest_media;
+CREATE POLICY "Authenticated manage media"
+    ON public.fest_media FOR ALL
+    USING (true)
+    WITH CHECK (true);
+
+GRANT ALL ON public.fest_media TO anon, authenticated, service_role;
+
+-- ==============================================================================
+-- RANDOM CODE LETTER PROVIDER (matches migrations/20261218_add_event_code_letters.sql)
+-- ==============================================================================
+CREATE TABLE IF NOT EXISTS public.event_code_letters (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    event_id UUID NOT NULL REFERENCES public.events(id) ON DELETE CASCADE,
+    subject_key TEXT NOT NULL,
+    code_letter TEXT NOT NULL,
+    participant_name TEXT DEFAULT '',
+    chest_number TEXT DEFAULT '',
+    institution TEXT DEFAULT '',
+    assigned_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
+    created_at TIMESTAMPTZ DEFAULT timezone('utc'::text, now()) NOT NULL,
+    CONSTRAINT uq_event_code_letters_subject UNIQUE (event_id, subject_key),
+    CONSTRAINT uq_event_code_letters_code UNIQUE (event_id, code_letter)
+);
+
+CREATE INDEX IF NOT EXISTS idx_event_code_letters_event
+    ON public.event_code_letters(event_id);
+
+CREATE INDEX IF NOT EXISTS idx_event_code_letters_event_subject
+    ON public.event_code_letters(event_id, subject_key);
+
+ALTER TABLE public.event_code_letters ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Allow all for event_code_letters" ON public.event_code_letters;
+CREATE POLICY "Allow all for event_code_letters"
+    ON public.event_code_letters FOR ALL
+    TO anon, authenticated, service_role
+    USING (true)
+    WITH CHECK (true);
+
+GRANT ALL ON public.event_code_letters TO anon, authenticated, service_role;
+
 
 

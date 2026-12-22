@@ -159,7 +159,75 @@ export const STORAGE_KEYS = {
   RESULT_APPROVALS: 'almurafaqa_result_approvals',
   RESULT_CALCULATIONS: 'almurafaqa_result_calculations',
   PUBLISHED_RESULTS: 'almurafaqa_published_results',
+  EVENT_CODE_LETTERS: 'almurafaqa_event_code_letters',
 };
+
+/**
+ * Convert a 0-based index into spreadsheet-style uppercase code letters:
+ * 0 -> A, 25 -> Z, 26 -> AA, 27 -> AB, ...
+ */
+export function indexToCodeLetter(index) {
+  let n = Number(index);
+  if (!Number.isFinite(n) || n < 0) n = 0;
+  let out = '';
+  do {
+    out = String.fromCharCode(65 + (n % 26)) + out;
+    n = Math.floor(n / 26) - 1;
+  } while (n >= 0);
+  return out;
+}
+
+/**
+ * Generate a sequential pool of `count` uppercase code letters (A..Z, AA..).
+ */
+export function generateCodeLetterPool(count) {
+  const pool = [];
+  for (let i = 0; i < count; i++) {
+    pool.push(indexToCodeLetter(i));
+  }
+  return pool;
+}
+
+/**
+ * Natural comparator for uppercase blind code letters (A..Z, then AA..AZ, then unassigned).
+ */
+export function compareCodeLetters(a, b) {
+  const ca = String(a || '').trim().toUpperCase();
+  const cb = String(b || '').trim().toUpperCase();
+  const validA = ca && ca !== '—' && ca !== '-';
+  const validB = cb && cb !== '—' && cb !== '-';
+  if (validA && !validB) return -1;
+  if (!validA && validB) return 1;
+  if (!validA && !validB) return 0;
+  if (ca.length !== cb.length) return ca.length - cb.length;
+  return ca.localeCompare(cb);
+}
+
+/**
+ * Cryptographically fair Fisher-Yates shuffle without modulo bias
+ * (falls back to Math.random if Web Crypto is unavailable).
+ */
+export function cryptoShuffle(items) {
+  const arr = [...items];
+  const hasCrypto = typeof globalThis !== 'undefined' && globalThis.crypto && typeof globalThis.crypto.getRandomValues === 'function';
+  const MAX_UINT32 = 0x100000000;
+  for (let i = arr.length - 1; i > 0; i--) {
+    const range = i + 1;
+    let j;
+    if (hasCrypto) {
+      const limit = MAX_UINT32 - (MAX_UINT32 % range);
+      const buf = new Uint32Array(1);
+      do {
+        globalThis.crypto.getRandomValues(buf);
+      } while (buf[0] >= limit);
+      j = buf[0] % range;
+    } else {
+      j = Math.floor(Math.random() * range);
+    }
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
 
 // Generate alphanumeric Team Leader access token, e.g. TL-8F2B-91C4
 export function generateLeaderToken() {
@@ -2163,7 +2231,7 @@ export const db = {
       return publishedOnly ? clean.filter((m) => m.published !== false) : clean;
     };
 
-    if (this.isLive()) {
+    if (!this.isOfflineTestMode() && this.isLive() && !this._festMediaMissing) {
       try {
         let data = null;
         let error = null;
@@ -2174,6 +2242,9 @@ export const db = {
             .order('created_at', { ascending: false }));
         } else {
           ({ data, error } = await restSelect('fest_media', 'select=*&order=created_at.desc'));
+        }
+        if (error && isMissingRelationOrFnError(error)) {
+          this._festMediaMissing = true;
         }
         if (!error && Array.isArray(data)) {
           try { localStorage.setItem(STORAGE_KEYS.MEDIA_ITEMS, JSON.stringify(data)); } catch (_) {}
@@ -2309,11 +2380,22 @@ export const db = {
 
   async uploadMediaFile(file) {
     if (!file) throw new Error('No file selected.');
+    const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
+    if (file.size > MAX_MEDIA_BYTES) {
+      throw new Error('File exceeds the 25 MB upload limit.');
+    }
+    const rawExt = (String(file.name || '').split('.').pop() || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const ALLOWED_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp', 'gif', 'avif', 'mp4', 'webm', 'ogg', 'mov']);
+    const mime = String(file.type || '').toLowerCase();
+    const isAllowedMime = !mime || /^(image\/(jpeg|jpg|png|webp|gif|avif)|video\/(mp4|webm|ogg|quicktime))$/.test(mime);
+    if (!ALLOWED_EXTS.has(rawExt) || !isAllowedMime) {
+      throw new Error('Unsupported file type. Allowed: JPG, PNG, WEBP, GIF, AVIF, MP4, WEBM, OGG, MOV.');
+    }
     if (this.isLive()) {
       try {
         const client = await getSupabaseClient();
         if (client?.storage) {
-          const ext = (file.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
+          const ext = rawExt || 'bin';
           const path = `uploads/${Date.now()}_${generateUuid().slice(0, 8)}.${ext}`;
           const { error: upErr } = await client.storage.from('fest-media').upload(path, file, {
             cacheControl: '3600',
@@ -2534,10 +2616,10 @@ export const db = {
           throw new Error(error.message || 'Failed to persist score in Supabase.');
         }
       } catch (err) {
-        if (!isMissingRelationOrFnError(err) && !/failed to fetch|networkerror|timed out/i.test(String(err?.message || ''))) {
-          throw err;
+        if (!isMissingRelationOrFnError(err)) {
+          throw new Error(err?.message || 'Database save failed: score was not persisted to Supabase.');
         }
-        console.warn('[Supabase saveScore exception]', err);
+        console.warn('[Supabase saveScore missing table]', err);
       }
     }
 
@@ -5303,6 +5385,17 @@ export const db = {
             data.assignedEntries = v.entries || [];
           } catch (_) {}
         }
+        const evId = data.programme?.id || data.fest?.id;
+        if (evId && Array.isArray(data.competitors) && data.competitors.length > 0) {
+          try {
+            const letters = await this.getEventCodeLetters(evId);
+            const letterMap = new Map(letters.map((l) => [l.subject_key, l.code_letter]));
+            data.competitors = data.competitors.map((c) => ({
+              ...c,
+              code_letter: letterMap.get(c.subject_key) || c.code_letter || '',
+            }));
+          } catch (_) {}
+        }
         return data;
       }
       if (error && !isMissingRelationOrFnError(error)) {
@@ -5381,7 +5474,9 @@ export const db = {
       competitors.push(c);
     };
 
-    (regs || []).filter((r) => r.event_id === eventId && !r.is_restricted).forEach((r) => {
+    (regs || [])
+      .filter((r) => r.event_id === eventId && !r.is_restricted && !String(r.ticket_code || '').startsWith('ALM-TL-'))
+      .forEach((r) => {
       pushComp({
         subject_key: `reg:${r.id}`,
         subject_type: r.team_name || cfg.competition_mode === 'team' ? 'team' : 'individual',
@@ -5426,6 +5521,13 @@ export const db = {
     });
 
     const myEvals = (evals || []).filter((ev) => ev.judge_token_id === legacy.tokenRecord.id);
+    try {
+      const letters = await this.getEventCodeLetters(eventId);
+      const letterMap = new Map(letters.map((l) => [l.subject_key, l.code_letter]));
+      competitors.forEach((c) => {
+        c.code_letter = letterMap.get(c.subject_key) || '';
+      });
+    } catch (_) {}
     const approval = (approvals || []).find((ap) => ap.event_id === eventId) || null;
     const assigns = await this.getJudgeAssignments(eventId);
     const myAssign = assigns.find((a) => a.judge_token_id === legacy.tokenRecord.id) || {
@@ -6210,6 +6312,272 @@ export const db = {
       String(r.participant_name || '').toLowerCase() === q ||
       String(r.subject_key || '').toLowerCase() === `reg:${q}`
     ));
+  },
+
+  // --------------------------------------------------------------------------
+  // RANDOM CODE LETTER PROVIDER (Per-Programme Blind Judging Codes)
+  // --------------------------------------------------------------------------
+  async getEventCodeLetters(eventId = null) {
+    const readLocal = () => {
+      try {
+        const list = JSON.parse(localStorage.getItem(STORAGE_KEYS.EVENT_CODE_LETTERS) || '[]');
+        const arr = Array.isArray(list) ? list : [];
+        const filtered = eventId ? arr.filter((r) => r.event_id === eventId) : arr;
+        return filtered.sort((a, b) => compareCodeLetters(a.code_letter, b.code_letter));
+      } catch (_) {
+        return [];
+      }
+    };
+
+    if (!this.isOfflineTestMode() && this.isLive() && !this._eventCodeLettersMissing) {
+      try {
+        const client = await getSupabaseClient(3000);
+        if (client) {
+          let q = client.from('event_code_letters').select('*').order('code_letter', { ascending: true });
+          if (eventId) q = q.eq('event_id', eventId);
+          const { data, error } = await q;
+          if (error && isMissingRelationOrFnError(error)) {
+            this._eventCodeLettersMissing = true;
+          }
+          if (!error && Array.isArray(data)) {
+            const sorted = [...data].sort((a, b) => compareCodeLetters(a.code_letter, b.code_letter));
+            if (!eventId) {
+              try { localStorage.setItem(STORAGE_KEYS.EVENT_CODE_LETTERS, JSON.stringify(sorted)); } catch (_) {}
+            } else {
+              try {
+                const all = JSON.parse(localStorage.getItem(STORAGE_KEYS.EVENT_CODE_LETTERS) || '[]');
+                const others = (Array.isArray(all) ? all : []).filter((r) => r.event_id !== eventId);
+                localStorage.setItem(STORAGE_KEYS.EVENT_CODE_LETTERS, JSON.stringify([...others, ...sorted]));
+              } catch (_) {}
+            }
+            return sorted;
+          }
+        }
+      } catch (_) {}
+    }
+    return readLocal();
+  },
+
+  async getEventCompetitorsForCodeLetters(eventId) {
+    if (!eventId) return [];
+    const [regs, assignments, students, groups, leaders] = await Promise.all([
+      this.getRegistrations(),
+      this.getTeamAssignments ? this.getTeamAssignments() : [],
+      this.getTeamStudents ? this.getTeamStudents() : [],
+      this.getTeamGroups ? this.getTeamGroups() : [],
+      this.getTeamLeaders ? this.getTeamLeaders() : [],
+    ]);
+
+    const leaderMap = new Map((leaders || []).map((l) => [l.id, l]));
+    const studentMap = new Map((students || []).map((s) => [s.id, s]));
+    const competitors = [];
+    const seenKeys = new Set();
+
+    const pushComp = (c) => {
+      if (!c?.participant_name || seenKeys.has(c.subject_key)) return;
+      seenKeys.add(c.subject_key);
+      competitors.push(c);
+    };
+
+    (regs || [])
+      .filter((r) => r.event_id === eventId && !r.is_restricted && !String(r.ticket_code || '').startsWith('ALM-TL-'))
+      .forEach((r) => {
+      pushComp({
+        subject_key: `reg:${r.id}`,
+        participant_name: r.team_name || r.leader_name || 'Participant',
+        institution: r.college_name || '',
+        chest_number: r.ticket_code || '',
+        checked_in: Boolean(r.checked_in),
+      });
+    });
+
+    (groups || []).filter((g) => g.event_id === eventId).forEach((g) => {
+      const leader = leaderMap.get(g.team_leader_id);
+      pushComp({
+        subject_key: `grp:${g.id}`,
+        participant_name: g.team_name || 'Squad',
+        institution: leader?.institution_name || leader?.team_name || '',
+        chest_number: 'TEAM',
+        checked_in: true,
+      });
+    });
+
+    (assignments || []).filter((a) => a.event_id === eventId).forEach((a) => {
+      const leader = leaderMap.get(a.team_leader_id);
+      const inst = leader?.institution_name || leader?.team_name || '';
+      (Array.isArray(a.student_ids) ? a.student_ids : []).forEach((sid) => {
+        const stu = studentMap.get(sid);
+        if (stu?.student_name) {
+          pushComp({
+            subject_key: `stu:${stu.id}`,
+            participant_name: stu.student_name,
+            institution: inst,
+            chest_number: stu.chest_number || stu.student_code || '',
+            checked_in: Boolean(stu.checked_in),
+          });
+        }
+      });
+    });
+
+    (students || []).forEach((stu) => {
+      const evList = Array.isArray(stu.assigned_events) ? stu.assigned_events : [];
+      if (evList.some((ev) => ev && ev.event_id === eventId) && stu.student_name) {
+        const leader = leaderMap.get(stu.team_leader_id);
+        pushComp({
+          subject_key: `stu:${stu.id}`,
+          participant_name: stu.student_name,
+          institution: leader?.institution_name || leader?.team_name || '',
+          chest_number: stu.chest_number || stu.student_code || '',
+          checked_in: Boolean(stu.checked_in),
+        });
+      }
+    });
+
+    return competitors;
+  },
+
+  async _persistEventCodeLetters(eventId, rows) {
+    const sortedRows = [...rows].sort((a, b) => compareCodeLetters(a.code_letter, b.code_letter));
+
+    if (!this.isOfflineTestMode() && this.isLive() && !this._eventCodeLettersMissing) {
+      const client = await getSupabaseClient(5000);
+      if (client) {
+        let backupRows = null;
+        try {
+          const { data: prevData, error: prevErr } = await client
+            .from('event_code_letters')
+            .select('*')
+            .eq('event_id', eventId);
+          if (prevErr && isMissingRelationOrFnError(prevErr)) {
+            this._eventCodeLettersMissing = true;
+          } else if (!prevErr && Array.isArray(prevData)) {
+            backupRows = prevData;
+          }
+        } catch (_) {}
+
+        if (!this._eventCodeLettersMissing) {
+          const { error: delErr } = await client.from('event_code_letters').delete().eq('event_id', eventId);
+          if (delErr && isMissingRelationOrFnError(delErr)) {
+            this._eventCodeLettersMissing = true;
+          } else if (delErr) {
+            throw new Error(delErr.message || 'Failed to update code letters in database.');
+          } else if (sortedRows.length > 0) {
+            const payload = sortedRows.map((r) => ({
+              id: r.id,
+              event_id: r.event_id,
+              subject_key: r.subject_key,
+              code_letter: r.code_letter,
+              participant_name: r.participant_name || '',
+              chest_number: r.chest_number || '',
+              institution: r.institution || '',
+              assigned_at: r.assigned_at,
+            }));
+            const { error: insErr } = await client.from('event_code_letters').insert(payload);
+            if (insErr && !isMissingRelationOrFnError(insErr)) {
+              // Attempt best-effort rollback so existing assignments are not lost
+              if (backupRows && backupRows.length > 0) {
+                try {
+                  await client.from('event_code_letters').insert(backupRows);
+                } catch (_) {}
+              }
+              throw new Error(insErr.message || 'Failed to save code letters in database.');
+            }
+          }
+        }
+      }
+    }
+
+    try {
+      const all = JSON.parse(localStorage.getItem(STORAGE_KEYS.EVENT_CODE_LETTERS) || '[]');
+      const others = (Array.isArray(all) ? all : []).filter((r) => r.event_id !== eventId);
+      localStorage.setItem(STORAGE_KEYS.EVENT_CODE_LETTERS, JSON.stringify([...others, ...sortedRows]));
+    } catch (_) {}
+    return sortedRows;
+  },
+
+  async assignRandomCodeLetters(eventId, { onlyCheckedIn = false, overwriteExisting = false } = {}) {
+    if (!eventId) throw new Error('Programme ID is required.');
+    const competitors = await this.getEventCompetitorsForCodeLetters(eventId);
+    const targets = onlyCheckedIn ? competitors.filter((c) => c.checked_in) : competitors;
+    if (targets.length === 0) {
+      throw new Error(onlyCheckedIn ? 'No checked-in participants found for this programme.' : 'No registered participants found for this programme.');
+    }
+
+    const existing = overwriteExisting ? [] : await this.getEventCodeLetters(eventId);
+    const existingBySubject = new Map(existing.map((r) => [r.subject_key, r]));
+    const usedLetters = new Set(existing.map((r) => r.code_letter));
+
+    const unassigned = targets.filter((c) => !existingBySubject.has(c.subject_key));
+    const pool = [];
+    let idx = 0;
+    while (pool.length < unassigned.length) {
+      const candidate = indexToCodeLetter(idx++);
+      if (!usedLetters.has(candidate)) pool.push(candidate);
+    }
+
+    const shuffledLetters = cryptoShuffle(pool);
+    const nowIso = new Date().toISOString();
+
+    const merged = targets.map((c) => {
+      const prev = existingBySubject.get(c.subject_key);
+      if (prev) {
+        return {
+          ...prev,
+          participant_name: c.participant_name,
+          chest_number: c.chest_number || '',
+          institution: c.institution || '',
+        };
+      }
+      const letter = shuffledLetters.shift();
+      return {
+        id: generateUuid(),
+        event_id: eventId,
+        subject_key: c.subject_key,
+        code_letter: letter,
+        participant_name: c.participant_name,
+        chest_number: c.chest_number || '',
+        institution: c.institution || '',
+        assigned_at: nowIso,
+      };
+    });
+
+    // Preserve any existing assignments for competitors not in `targets` (e.g. when onlyCheckedIn is toggled)
+    if (!overwriteExisting) {
+      const targetKeys = new Set(targets.map((t) => t.subject_key));
+      existing.forEach((ex) => {
+        if (!targetKeys.has(ex.subject_key)) merged.push(ex);
+      });
+    }
+
+    merged.sort((a, b) => compareCodeLetters(a.code_letter, b.code_letter));
+    return this._persistEventCodeLetters(eventId, merged);
+  },
+
+  async updateCodeLetterEntry(eventId, subjectKey, newCodeLetter) {
+    if (!eventId || !subjectKey) throw new Error('Programme and participant are required.');
+    const cleanLetter = sanitizePlainText(newCodeLetter || '', 12).toUpperCase().replace(/[^A-Z0-9-]/g, '');
+    if (!cleanLetter) throw new Error('Code letter cannot be empty.');
+
+    const existing = await this.getEventCodeLetters(eventId);
+    const target = existing.find((r) => r.subject_key === subjectKey);
+    if (!target) throw new Error('Participant does not have an assigned code letter yet.');
+
+    const conflict = existing.find((r) => r.code_letter === cleanLetter && r.subject_key !== subjectKey);
+    if (conflict) {
+      // Swap letters cleanly so uniqueness is always preserved
+      const oldLetter = target.code_letter;
+      conflict.code_letter = oldLetter;
+    }
+    target.code_letter = cleanLetter;
+    target.assigned_at = new Date().toISOString();
+
+    existing.sort((a, b) => compareCodeLetters(a.code_letter, b.code_letter));
+    return this._persistEventCodeLetters(eventId, existing);
+  },
+
+  async clearEventCodeLetters(eventId) {
+    if (!eventId) throw new Error('Programme ID is required.');
+    return this._persistEventCodeLetters(eventId, []);
   },
 };
 
@@ -7532,6 +7900,22 @@ export function computeScoringAnalytics({
 export function resolveMediaEmbed(rawUrl, mediaType = 'photo') {
   const url = String(rawUrl || '').trim();
   if (!url) return { kind: 'image', embedUrl: '', thumbUrl: '' };
+
+  // Block unsafe URL schemes (javascript:, vbscript:, data:text/html, data:image/svg+xml, etc.)
+  const isSafeUrl = (candidate) => {
+    const c = String(candidate || '').trim();
+    if (!c) return false;
+    if (/^https?:\/\//i.test(c)) return true;
+    if (/^(\.\/|\.\.\/|\/(?!\/))/.test(c)) return true;
+    if (/^data:(image\/(png|jpe?g|webp|gif|avif)|video\/(mp4|webm|ogg));base64,[a-z0-9+/=]+$/i.test(c)) return true;
+    if (c.startsWith('//')) return false;
+    // Plain relative filename without a scheme colon before first slash
+    if (!/^[a-zA-Z][a-zA-Z0-9+.-]*:/.test(c)) return true;
+    return false;
+  };
+  if (!isSafeUrl(url)) {
+    return { kind: 'image', embedUrl: '', thumbUrl: '' };
+  }
 
   const ytMatch = url.match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{6,})/i);
   if (ytMatch && ytMatch[1]) {

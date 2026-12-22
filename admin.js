@@ -8,6 +8,7 @@ import {
   isConfigured,
   generateLeaderToken,
   generateJudgeToken,
+  compareCodeLetters,
   getShareablePortalUrl,
   getSupabaseClient,
   evaluateFestLiveStatus,
@@ -639,7 +640,6 @@ async function loadAllData() {
     if (db.isLive() && typeof db.syncLocalTeamLeadersToCloud === 'function') {
       db.syncLocalTeamLeadersToCloud().then((res) => {
         if (res && res.synced > 0) {
-          console.log(`[Cloud Sync] Synced ${res.synced} local team leaders to Supabase.`);
           db.getTeamLeaders().then((refreshed) => {
             cachedTeamLeaders = refreshed || [];
             if (currentTab === 'teamleaders') renderTeamLeadersTab();
@@ -1850,6 +1850,9 @@ function renderEventsTab() {
                 : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50';
               return `<button type="button" class="h-8 px-2.5 rounded-lg border ${jCls} text-[11px] font-bold inline-flex items-center gap-1 transition-colors cursor-pointer" title="Assign Judges to this Programme" onclick="window.openAssignJudgesToProgrammeModal('${evt.id}')"><span class="material-symbols-outlined text-[15px]">gavel</span><span>Judges (${jCount})</span></button>`;
             })()}
+            <button class="w-8 h-8 rounded-lg bg-amber-50 border border-amber-200 hover:bg-amber-100 text-amber-800 flex items-center justify-center transition-colors cursor-pointer" title="Random Code Letter Provider" onclick="window.openCodeLettersModal('${evt.id}')">
+              <span class="material-symbols-outlined text-[16px]">shuffle</span>
+            </button>
             <button class="w-8 h-8 rounded-lg bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 flex items-center justify-center transition-colors" title="Edit Restrictions &amp; Embargo" onclick="window.openEventRestrictionsModal('${evt.id}')">
               <span class="material-symbols-outlined text-[16px]">shield_lock</span>
             </button>
@@ -2986,7 +2989,7 @@ function renderCheckInTab() {
           <span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">${escapeHtml(entry.kindLabel)}</span>
         </td>
         <td>${escapeHtml(entry.name)}</td>
-        <td>${escapeHtml(entry.programme)}</td>
+        <td class="min-w-[180px] max-w-[280px]"><div class="text-xs text-slate-600 line-clamp-3" title="${escapeHtml(entry.programme)}">${escapeHtml(entry.programme)}</div></td>
         <td>${escapeHtml(entry.institution)}</td>
         <td class="text-right">${formatTime(entry.checkedInAt)}</td>
       </tr>
@@ -3642,7 +3645,7 @@ function renderAuditLog(filterText = '') {
     tbody.innerHTML = `
       <tr>
         <td colspan="4" class="py-6 text-center text-slate-400">
-          No audit entries recorded yet. Administrative events appear here in real time.
+          <div class="whitespace-normal">No audit entries recorded yet. Administrative events appear here in real time.</div>
         </td>
       </tr>
     `;
@@ -6749,11 +6752,33 @@ async function handleJsonRestore() {
   }
 
   const file = fileInput.files[0];
+  if (!String(file.name || '').toLowerCase().endsWith('.json')) {
+    showToast('Backup file must have a .json extension.', 'warning');
+    return;
+  }
+  if (file.size > 25 * 1024 * 1024) {
+    showToast('Backup file exceeds the 25 MB limit.', 'warning');
+    return;
+  }
   const reader = new FileReader();
 
   reader.onload = async (e) => {
     try {
       const parsed = JSON.parse(e.target.result);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Invalid backup structure: expected a JSON object.');
+      }
+      // Strip dangerous prototype-pollution keys recursively
+      const hasUnsafeKeys = (obj) => {
+        if (!obj || typeof obj !== 'object') return false;
+        if (Object.prototype.hasOwnProperty.call(obj, '__proto__') ||
+            Object.prototype.hasOwnProperty.call(obj, 'constructor') ||
+            Object.prototype.hasOwnProperty.call(obj, 'prototype')) return true;
+        return Object.values(obj).some((v) => typeof v === 'object' && v !== null && hasUnsafeKeys(v));
+      };
+      if (hasUnsafeKeys(parsed)) {
+        throw new Error('Backup JSON rejected: contains unsafe property names.');
+      }
       if (!confirm('Are you sure you want to restore from this backup file? Existing data collections will be updated with the snapshot contents.')) {
         return;
       }
@@ -7295,7 +7320,7 @@ function renderBlacklistTable(filterText = '') {
     tbody.innerHTML = `
       <tr>
         <td colspan="6" class="py-8 text-center text-slate-400">
-          No restricted delegates found. All attendees in good administrative standing.
+          <div class="whitespace-normal">No restricted delegates found. All attendees in good administrative standing.</div>
         </td>
       </tr>
     `;
@@ -8124,15 +8149,15 @@ async function renderTeamLeadersTab() {
           </td>
           <td class="py-3 px-4">
             <div class="font-semibold text-slate-800">${escapeHtml(leader.leader_name)}</div>
-            <div class="text-[11px] text-slate-500 flex items-center gap-1.5 mt-0.5">
-              <span>${escapeHtml(leader.leader_phone || '')}</span>
-              ${leader.leader_email ? `<span>• ${escapeHtml(leader.leader_email)}</span>` : ''}
+            <div class="text-[11px] text-slate-500 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-0.5">
+              <span class="whitespace-nowrap">${escapeHtml(leader.leader_phone || '')}</span>
+              ${leader.leader_email ? `<span class="break-all">${leader.leader_phone ? '<span class="hidden sm:inline">• </span>' : ''}${escapeHtml(leader.leader_email)}</span>` : ''}
             </div>
           </td>
           <td class="py-3 px-4">
             <div class="flex items-center gap-2">
               <span 
-                class="btn-copy-leader-token px-2.5 py-1 rounded-md bg-purple-50 text-purple-900 border border-purple-200 font-mono font-bold text-xs cursor-pointer hover:bg-purple-100 transition-colors"
+                class="btn-copy-leader-token inline-block whitespace-nowrap px-2.5 py-1 rounded-md bg-purple-50 text-purple-900 border border-purple-200 font-mono font-bold text-xs cursor-pointer hover:bg-purple-100 transition-colors"
                 title="Click to copy token"
                 data-token="${escapeHtml(leader.token)}"
               >
@@ -8183,6 +8208,7 @@ async function renderTeamLeadersTab() {
               <a 
                 href="${escapeHtml(portalUrl)}" 
                 target="_blank" 
+                rel="noopener noreferrer"
                 class="p-1.5 rounded-lg text-purple-700 hover:bg-purple-50 transition-colors"
                 title="Open Leader Portal in new tab"
               >
@@ -10488,7 +10514,7 @@ function renderJudgeTokensTable() {
         </td>
         <td class="py-3 px-4 text-right whitespace-nowrap">
           <div class="inline-flex items-center gap-1.5">
-            <a href="${escapeHtml(localPortalHref)}" target="_blank" class="p-1.5 rounded-lg text-indigo-700 hover:bg-indigo-50" title="Open Judge Portal as this Judge">
+            <a href="${escapeHtml(localPortalHref)}" target="_blank" rel="noopener noreferrer" class="p-1.5 rounded-lg text-indigo-700 hover:bg-indigo-50" title="Open Judge Portal as this Judge">
               <span class="material-symbols-outlined text-[18px]">open_in_new</span>
             </a>
             <button type="button" class="btn-toggle-judge-token px-2.5 py-1 rounded-lg border font-bold text-[11px] transition-colors cursor-pointer ${toggleCls}" data-id="${escapeHtml(tok.id)}" data-active="${tok.is_active ? 'true' : 'false'}" data-name="${escapeHtml(tok.judge_name)}">
@@ -10730,7 +10756,7 @@ function renderJudgmentsReviewPanel() {
               </button>
             ` : ''}
             ${isPublished ? `
-              <a href="judgment.html?festId=${encodeURIComponent(festId)}" target="_blank" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center gap-1">
+              <a href="judgment.html?festId=${encodeURIComponent(festId)}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-bold text-xs flex items-center gap-1">
                 <span class="material-symbols-outlined text-[15px]">open_in_new</span>
                 <span>Public View</span>
               </a>
@@ -12752,3 +12778,283 @@ window.deleteMediaItem = async function (id) {
     showToast('Failed to delete media: ' + err.message, 'error');
   }
 };
+
+// ==============================================================================
+// RANDOM CODE LETTER PROVIDER (Events & Programmes Tab)
+// ==============================================================================
+let codeLettersModalState = {
+  eventId: '',
+  competitors: [],
+  assigned: [],
+};
+
+async function refreshCodeLettersModalData(eventId) {
+  const tbody = document.getElementById('code-letters-table-body');
+  const statsEl = document.getElementById('code-letters-stats');
+  if (!eventId) {
+    codeLettersModalState = { eventId: '', competitors: [], assigned: [] };
+    if (statsEl) statsEl.textContent = 'Select a programme to view or generate code letters.';
+    if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">Select a programme above.</td></tr>';
+    return;
+  }
+
+  if (tbody) {
+    tbody.innerHTML = '<tr><td colspan="5" class="py-8 text-center text-slate-400">Loading participants &amp; code letters...</td></tr>';
+  }
+
+  try {
+    const [competitors, assigned] = await Promise.all([
+      db.getEventCompetitorsForCodeLetters(eventId),
+      db.getEventCodeLetters(eventId),
+    ]);
+    codeLettersModalState = { eventId, competitors, assigned };
+    renderCodeLettersModalTable();
+  } catch (err) {
+    showToast('Failed to load code letters: ' + err.message, 'error');
+  }
+}
+
+function renderCodeLettersModalTable() {
+  const tbody = document.getElementById('code-letters-table-body');
+  const statsEl = document.getElementById('code-letters-stats');
+  const searchVal = (document.getElementById('code-letters-search-input')?.value || '').trim().toLowerCase();
+  if (!tbody) return;
+
+  const { competitors, assigned } = codeLettersModalState;
+  const letterBySubject = new Map((assigned || []).map((a) => [a.subject_key, a]));
+
+  const rows = (competitors || []).map((c) => {
+    const rec = letterBySubject.get(c.subject_key);
+    return {
+      ...c,
+      code_letter: rec?.code_letter || '',
+      assigned_at: rec?.assigned_at || null,
+    };
+  });
+
+  // Sort assigned code letters first (natural A..Z, AA..), then unassigned alphabetically
+  rows.sort((a, b) => {
+    const cmp = compareCodeLetters(a.code_letter, b.code_letter);
+    if (cmp !== 0) return cmp;
+    return (a.participant_name || '').localeCompare(b.participant_name || '');
+  });
+
+  const assignedCount = rows.filter((r) => Boolean(r.code_letter)).length;
+  if (statsEl) {
+    statsEl.textContent = `${rows.length} Registered • ${assignedCount} Assigned • ${Math.max(0, rows.length - assignedCount)} Pending`;
+  }
+
+  const filtered = searchVal
+    ? rows.filter((r) =>
+        (r.code_letter || '').toLowerCase().includes(searchVal) ||
+        (r.participant_name || '').toLowerCase().includes(searchVal) ||
+        (r.chest_number || '').toLowerCase().includes(searchVal) ||
+        (r.institution || '').toLowerCase().includes(searchVal)
+      )
+    : rows;
+
+  if (filtered.length === 0) {
+    tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-slate-400">${rows.length === 0 ? 'No registered participants found for this programme.' : 'No matching participants.'}</td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = filtered.map((r) => `
+    <tr class="hover:bg-slate-50/70">
+      <td class="py-2 px-3">
+        ${r.code_letter
+          ? `<input type="text" maxlength="12" value="${escapeHtml(r.code_letter)}" data-subject-key="${escapeHtml(r.subject_key)}" class="code-letter-inline-input w-20 h-8 px-2 text-center font-mono font-extrabold text-sm uppercase rounded-lg bg-amber-50 border border-amber-300 text-amber-950 focus:outline-none focus:border-[#7F011F]" title="Edit to swap or override code letter"/>`
+          : `<span class="inline-flex items-center px-2 py-1 rounded-md bg-slate-100 text-slate-500 font-semibold text-[11px]">Unassigned</span>`}
+      </td>
+      <td class="py-2 px-3 font-mono font-bold text-slate-700">${escapeHtml(r.chest_number || '—')}</td>
+      <td class="py-2 px-3 font-semibold text-slate-900">${escapeHtml(r.participant_name)}</td>
+      <td class="py-2 px-3 text-slate-600">${escapeHtml(r.institution || '—')}</td>
+      <td class="py-2 px-3 text-center">
+        ${r.checked_in
+          ? '<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-bold">Admitted</span>'
+          : '<span class="inline-flex items-center px-2 py-0.5 rounded-full bg-slate-100 text-slate-500 text-[10px] font-semibold">Pending</span>'}
+      </td>
+    </tr>
+  `).join('');
+
+  tbody.querySelectorAll('.code-letter-inline-input').forEach((inp) => {
+    inp.addEventListener('change', async () => {
+      const subjectKey = inp.getAttribute('data-subject-key');
+      const val = inp.value.trim().toUpperCase();
+      if (!val) {
+        renderCodeLettersModalTable();
+        return;
+      }
+      const prevConflict = (codeLettersModalState.assigned || []).find(
+        (a) => a.code_letter === val && a.subject_key !== subjectKey
+      );
+      try {
+        await db.updateCodeLetterEntry(codeLettersModalState.eventId, subjectKey, val);
+        await refreshCodeLettersModalData(codeLettersModalState.eventId);
+        showToast(
+          prevConflict
+            ? `Swapped code letter ${val} with ${prevConflict.participant_name || 'another participant'}.`
+            : `Updated code letter to ${val}`,
+          'success'
+        );
+      } catch (err) {
+        showToast(err.message || 'Failed to update code letter', 'error');
+        renderCodeLettersModalTable();
+      }
+    });
+  });
+}
+
+window.openCodeLettersModal = async function (eventId = '') {
+  const modal = document.getElementById('modal-code-letters');
+  const sel = document.getElementById('code-letters-event-select');
+  if (!modal || !sel) return;
+
+  sel.innerHTML = '<option value="">Select a Programme...</option>' +
+    (cachedEvents || []).map((e) => `<option value="${escapeHtml(e.id)}">${escapeHtml(e.title)} (${escapeHtml(e.category || 'General')})</option>`).join('');
+
+  const targetId = eventId || sel.value || (cachedEvents?.[0]?.id || '');
+  if (targetId) sel.value = targetId;
+
+  modal.classList.add('show');
+  await refreshCodeLettersModalData(sel.value);
+};
+
+function setupCodeLetterProviderControls() {
+  document.getElementById('btn-open-code-letters-modal')?.addEventListener('click', () => {
+    window.openCodeLettersModal();
+  });
+
+  document.getElementById('code-letters-event-select')?.addEventListener('change', (e) => {
+    refreshCodeLettersModalData(e.target.value);
+  });
+
+  document.getElementById('code-letters-search-input')?.addEventListener('input', () => {
+    renderCodeLettersModalTable();
+  });
+
+  document.getElementById('btn-code-letters-generate-missing')?.addEventListener('click', async () => {
+    const evtId = codeLettersModalState.eventId;
+    if (!evtId) return showToast('Select a programme first.', 'warning');
+    try {
+      await db.assignRandomCodeLetters(evtId, { onlyCheckedIn: false, overwriteExisting: false });
+      await refreshCodeLettersModalData(evtId);
+      showToast('Random code letters generated for unassigned participants.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Failed to generate code letters', 'error');
+    }
+  });
+
+  document.getElementById('btn-code-letters-reshuffle')?.addEventListener('click', async () => {
+    const evtId = codeLettersModalState.eventId;
+    if (!evtId) return showToast('Select a programme first.', 'warning');
+    if (codeLettersModalState.assigned.length > 0) {
+      if (!confirm('Re-shuffling will replace ALL existing code letters for this programme. Continue?')) return;
+    }
+    try {
+      await db.assignRandomCodeLetters(evtId, { onlyCheckedIn: false, overwriteExisting: true });
+      await refreshCodeLettersModalData(evtId);
+      showToast('All code letters re-shuffled randomly.', 'success');
+    } catch (err) {
+      showToast(err.message || 'Failed to re-shuffle code letters', 'error');
+    }
+  });
+
+  document.getElementById('btn-code-letters-clear')?.addEventListener('click', async () => {
+    const evtId = codeLettersModalState.eventId;
+    if (!evtId) return showToast('Select a programme first.', 'warning');
+    if (!confirm('Clear all assigned code letters for this programme?')) return;
+    try {
+      await db.clearEventCodeLetters(evtId);
+      await refreshCodeLettersModalData(evtId);
+      showToast('Code letters cleared for programme.', 'info');
+    } catch (err) {
+      showToast(err.message || 'Failed to clear code letters', 'error');
+    }
+  });
+
+  document.getElementById('btn-code-letters-csv')?.addEventListener('click', () => {
+    const evtId = codeLettersModalState.eventId;
+    if (!evtId) return showToast('Select a programme first.', 'warning');
+    const evt = (cachedEvents || []).find((e) => e.id === evtId);
+    const letterBySubject = new Map((codeLettersModalState.assigned || []).map((a) => [a.subject_key, a.code_letter]));
+    const rows = (codeLettersModalState.competitors || []).map((c) => ({
+      code_letter: letterBySubject.get(c.subject_key) || '',
+      chest_number: c.chest_number || '',
+      participant_name: c.participant_name || '',
+      institution: c.institution || '',
+      gate: c.checked_in ? 'Admitted' : 'Pending',
+    }));
+    rows.sort((a, b) => {
+      const cmp = compareCodeLetters(a.code_letter, b.code_letter);
+      if (cmp !== 0) return cmp;
+      return (a.participant_name || '').localeCompare(b.participant_name || '');
+    });
+    const headers = ['Code_Letter', 'Chest_or_Ticket', 'Participant_or_Team', 'Institution', 'Gate_Status'];
+    const csvLines = [
+      headers.join(','),
+      ...rows.map((r) => [r.code_letter, r.chest_number, r.participant_name, r.institution, r.gate].map((v) => `"${String(v || '').replace(/"/g, '""')}"`).join(',')),
+    ];
+    const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `code-letters-${(evt?.code || evt?.title || 'programme').toLowerCase().replace(/[^a-z0-9]+/g, '-')}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById('btn-code-letters-print')?.addEventListener('click', () => {
+    const evtId = codeLettersModalState.eventId;
+    if (!evtId) return showToast('Select a programme first.', 'warning');
+    const evt = (cachedEvents || []).find((e) => e.id === evtId);
+    const printArea = document.getElementById('admin-blank-grid-print-area');
+    if (!printArea) return window.print();
+
+    const letterBySubject = new Map((codeLettersModalState.assigned || []).map((a) => [a.subject_key, a.code_letter]));
+    const rows = (codeLettersModalState.competitors || []).map((c) => ({
+      ...c,
+      code_letter: letterBySubject.get(c.subject_key) || '—',
+    }));
+    rows.sort((a, b) => {
+      const cmp = compareCodeLetters(a.code_letter, b.code_letter);
+      if (cmp !== 0) return cmp;
+      return (a.participant_name || '').localeCompare(b.participant_name || '');
+    });
+
+    printArea.innerHTML = `
+      <div style="font-family: Inter, sans-serif; padding: 16px; color: #0F172A;">
+        <h2 style="margin: 0 0 4px 0; font-size: 18px;">Code Letter Master Sheet — ${escapeHtml(evt?.title || 'Programme')}</h2>
+        <p style="margin: 0 0 12px 0; font-size: 12px; color: #475569;">${escapeHtml(evt?.code ? `[${evt.code}] ` : '')}${escapeHtml(evt?.category || 'General')} • Confidential Stage Control Copy</p>
+        <table style="width: 100%; border-collapse: collapse; font-size: 12px;">
+          <thead>
+            <tr style="background: #F1F5F9; text-align: left;">
+              <th style="border: 1px solid #CBD5E1; padding: 6px 8px; width: 90px;">Code Letter</th>
+              <th style="border: 1px solid #CBD5E1; padding: 6px 8px; width: 110px;">Chest / Ticket</th>
+              <th style="border: 1px solid #CBD5E1; padding: 6px 8px;">Participant / Team</th>
+              <th style="border: 1px solid #CBD5E1; padding: 6px 8px;">Institution</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${rows.map((r) => `
+              <tr>
+                <td style="border: 1px solid #CBD5E1; padding: 6px 8px; font-family: monospace; font-weight: 800; font-size: 14px; text-align: center;">${escapeHtml(r.code_letter)}</td>
+                <td style="border: 1px solid #CBD5E1; padding: 6px 8px; font-family: monospace;">${escapeHtml(r.chest_number || '—')}</td>
+                <td style="border: 1px solid #CBD5E1; padding: 6px 8px; font-weight: 600;">${escapeHtml(r.participant_name)}</td>
+                <td style="border: 1px solid #CBD5E1; padding: 6px 8px;">${escapeHtml(r.institution || '—')}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+    printArea.classList.remove('hidden');
+    window.print();
+    setTimeout(() => printArea.classList.add('hidden'), 300);
+  });
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', setupCodeLetterProviderControls);
+} else {
+  setupCodeLetterProviderControls();
+}
