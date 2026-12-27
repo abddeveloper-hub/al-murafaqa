@@ -4,14 +4,12 @@
   <meta charset="utf-8"/>
   <meta content="width=device-width, initial-scale=1.0, viewport-fit=cover" name="viewport"/>
   <meta content="web_dashboard" name="shell-type"/>
-  <title>Delegation Command &amp; Team Leader Portal • Al Murafaqa QUINTA EDICION</title>
+  <title>Team Leader Portal • Al Murafaqa QUINTA EDICION</title>
 
   <!-- Typography & Icons -->
   <link href="https://fonts.googleapis.com" rel="preconnect"/>
   <link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
-
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
-  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@24,400,0,0&display=swap" rel="stylesheet"/>
   <script src="https://unpkg.com/lucide@latest"></script>
 
   <!-- Tailwind CSS CDN -->
@@ -42,7 +40,7 @@
             }
           },
           fontFamily: {
-            display: ['Fractul', 'Fractul', '"Noto Sans Arabic"', 'sans-serif'],
+            display: ['Fractul', '"Noto Sans Arabic"', 'sans-serif'],
             body: ['Fractul', '"Noto Sans Arabic"', 'system-ui', 'sans-serif'],
             sans: ['Fractul', '"Noto Sans Arabic"', 'system-ui', 'sans-serif'],
             arabic: ['"Noto Sans Arabic"', 'sans-serif'],
@@ -66,15 +64,10 @@
       }
     }
     .leader-metric-plate {
-      min-height: 112px;
+      min-height: 104px;
       height: 100%;
       border-radius: 1rem;
       transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
-    }
-    @media (min-width: 640px) {
-      .leader-metric-plate {
-        min-height: 142px;
-      }
     }
     .leader-metric-plate:hover {
       transform: translateY(-1px);
@@ -85,24 +78,9 @@
       border-radius: 1rem;
       transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease;
     }
-    @media (min-width: 768px) {
-      .leader-card-plate {
-        min-height: 296px;
-      }
-    }
     .leader-card-plate:hover {
       transform: translateY(-2px);
       box-shadow: 0 10px 24px -8px rgba(45, 16, 26, 0.12);
-    }
-    .leader-tab-btn {
-      height: 38px;
-      flex-shrink: 0;
-      white-space: nowrap;
-    }
-    @media (min-width: 640px) {
-      .leader-tab-btn {
-        height: 42px;
-      }
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -119,8 +97,11 @@
         background: #FFFFFF !important;
         color: #000000 !important;
       }
-      .no-print {
+      .no-print, #leader-sidebar, #leader-sidebar-backdrop, #leader-topbar {
         display: none !important;
+      }
+      .leader-shell-main {
+        padding-left: 0 !important;
       }
       .print-only {
         display: block !important;
@@ -151,21 +132,19 @@
   <style id="fractul-font-face">@font-face { font-family: 'Fractul'; src: url('./fonts/FractulAlt-Bold.ttf') format('truetype'); font-weight: 100 900; font-style: normal; font-display: swap; }</style>
   <link rel="icon" type="image/png" href="hero-emblem.png">
 </head>
-<body class="min-h-screen flex flex-col font-body selection:bg-brand-600 selection:text-white">
+<body class="min-h-screen flex flex-col font-body selection:bg-brand-600 selection:text-white overflow-x-hidden">
 
   <!-- TOAST NOTIFICATION CONTAINER -->
-  <div id="toast-container" class="fixed top-4 left-4 right-4 sm:left-auto sm:top-5 sm:right-5 z-[100] flex flex-col gap-2.5 sm:max-w-sm sm:w-full pointer-events-none"></div>
+  <div id="toast-container" class="fixed top-4 left-4 right-4 sm:left-auto sm:top-5 sm:right-5 z-[120] flex flex-col gap-2.5 sm:max-w-sm sm:w-full pointer-events-none"></div>
 
   <!-- ====================================================================== -->
   <!-- 1. TOKEN ACCESS VIEW (Shown when unauthenticated) -->
   <!-- ====================================================================== -->
   <section id="view-token-auth" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-[#F5EBD0] via-[#FAF5EA] to-[#E9D9B8]">
-    <div class="max-w-md w-full bg-white/95 backdrop-blur-md p-7 sm:p-9 rounded-3xl shadow-2xl border border-amber-900/10 text-center relative overflow-hidden">
-      <!-- Decorative Top Glow -->
+    <div class="max-w-md w-full bg-white/95 backdrop-blur-md p-6 sm:p-9 rounded-3xl shadow-2xl border border-amber-900/10 text-center relative overflow-hidden">
       <div class="absolute -top-16 -left-16 w-32 h-32 bg-brand-500/15 rounded-full blur-2xl pointer-events-none"></div>
       <div class="absolute -top-16 -right-16 w-32 h-32 bg-amber-500/20 rounded-full blur-2xl pointer-events-none"></div>
 
-      <!-- Cultural Emblem -->
       <div class="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-tr from-brand-700 to-brand-500 text-white flex items-center justify-center shadow-lg shadow-brand-700/25 border border-brand-200/30">
         <span class="material-symbols-outlined text-[32px]">shield_with_house</span>
       </div>
@@ -177,7 +156,7 @@
 
       <h1 class="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">Team Leader Access</h1>
       <p class="text-slate-600 text-xs sm:text-sm mt-1.5 mb-6">
-        Enter your official 10-character delegation token issued by the festival administration to manage your students and programme registrations.
+        Enter your official delegation token issued by the festival administration to manage your students and programme registrations.
       </p>
 
       <form id="form-token-login" class="space-y-4 text-left">
@@ -216,214 +195,256 @@
   </section>
 
   <!-- ====================================================================== -->
-  <!-- 2. AUTHENTICATED LEADER DASHBOARD -->
+  <!-- 2. AUTHENTICATED LEADER DASHBOARD WITH SIDEBAR MENU BAR -->
   <!-- ====================================================================== -->
-  <div id="view-dashboard" class="hidden flex-1 flex flex-col">
+  <div id="view-dashboard" class="hidden flex-1 flex flex-col min-h-screen">
 
-    <!-- TOP HEADER BAR -->
-    <header class="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-0 z-40 px-4 sm:px-6 py-3 no-print">
-      <div class="max-w-7xl mx-auto flex items-center justify-between gap-4">
-        
-        <!-- Delegation & Festival Info -->
-        <div class="flex items-center gap-3 min-w-0">
-          <div class="w-10 h-10 rounded-xl bg-brand-700 text-white flex items-center justify-center shrink-0 shadow-sm shadow-brand-700/20">
-            <span class="material-symbols-outlined text-[22px]">diversity_3</span>
-          </div>
-          <div class="min-w-0">
-            <div class="flex items-center gap-2 flex-wrap">
-              <h1 id="header-institution-name" class="font-bold text-sm sm:text-base text-slate-900 truncate">
-                Institution Delegation
-              </h1>
-              <span id="badge-token-chip" class="px-2 py-0.5 rounded-md bg-amber-50 border border-amber-200 text-amber-900 font-mono text-[11px] font-bold cursor-pointer hover:bg-amber-100" title="Click to copy token">
-                TL-XXXX-YYYY
-              </span>
+    <!-- MOBILE BACKDROP FOR SLIDE-OVER MENU -->
+    <div id="leader-sidebar-backdrop" class="fixed inset-0 bg-slate-900/40 backdrop-blur-[1px] z-40 hidden md:hidden no-print"></div>
+
+    <!-- SIDEBAR MENU BAR (Fixed on Desktop, Slide-Over Drawer on Mobile) -->
+    <aside id="leader-sidebar" class="fixed left-0 top-0 h-full w-72 md:w-64 bg-white border-r border-slate-200 z-50 flex flex-col justify-between transition-transform duration-200 -translate-x-full md:translate-x-0 shadow-xl md:shadow-none no-print">
+      <div class="flex flex-col flex-1 min-h-0 overflow-y-auto custom-scroll">
+
+        <!-- Brand Header -->
+        <div class="h-[64px] px-4 flex items-center justify-between border-b border-slate-200 shrink-0">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-brand-700 text-white flex items-center justify-center shrink-0 shadow-sm">
+              <span class="material-symbols-outlined text-[20px]">diversity_3</span>
             </div>
-            <div class="text-[11px] text-slate-500 flex items-center gap-2 flex-wrap">
-              <span>Leader: <strong id="header-leader-name" class="text-slate-700 font-semibold">Team Leader</strong></span>
-              <span>•</span>
-              <span id="header-team-title" class="text-slate-600">Delegation Team</span>
+            <div class="min-w-0">
+              <div class="text-[14px] font-bold text-slate-900 truncate leading-tight">Al Murafaqa</div>
+              <div class="text-[11px] font-medium text-slate-500 truncate">Leader Menu</div>
             </div>
           </div>
-        </div>
-
-        <!-- Right Quick Actions -->
-        <div class="flex items-center gap-2">
-          <!-- Copy Link Button -->
-          <button 
-            type="button" 
-            id="btn-copy-portal-link" 
-            class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold flex items-center gap-1.5 transition-colors"
-            title="Copy portal direct access link"
-          >
-            <span class="material-symbols-outlined text-[16px]">link</span>
-            <span class="hidden md:inline">Share Direct Link</span>
-          </button>
-
-          <!-- Sign Out Button -->
-          <button 
-            type="button" 
-            id="btn-leader-signout" 
-            class="px-3 py-1.5 rounded-xl border border-red-200 text-red-700 hover:bg-red-50 text-xs font-semibold flex items-center gap-1.5 transition-colors"
-            title="Exit Delegation Portal"
-          >
-            <span class="material-symbols-outlined text-[16px]">logout</span>
-            <span class="hidden sm:inline">Exit Portal</span>
+          <button type="button" id="btn-close-leader-menu" class="md:hidden w-8 h-8 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 flex items-center justify-center shrink-0" aria-label="Close menu">
+            <span class="material-symbols-outlined text-[20px]">close</span>
           </button>
         </div>
 
+        <!-- Delegation Identity Card -->
+        <div class="mx-3 mt-3 p-3 rounded-2xl bg-[#FAF5EA] border border-amber-200/80 space-y-1.5 shrink-0">
+          <div class="text-xs font-bold text-slate-900 leading-snug break-words" id="header-institution-name">Institution Delegation</div>
+          <div class="text-[11px] text-slate-600 flex flex-col gap-0.5">
+            <span>Leader: <strong id="header-leader-name" class="text-slate-800 font-semibold">Team Leader</strong></span>
+            <span id="header-team-title" class="text-slate-500 truncate">Delegation</span>
+          </div>
+          <button type="button" id="badge-token-chip" class="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-amber-300 text-amber-900 font-mono text-[11px] font-bold hover:bg-amber-50 transition-colors" title="Click to copy token">
+            TL-XXXX-YYYY
+          </button>
+        </div>
+
+        <!-- Menu Navigation Links -->
+        <nav class="flex-1 px-3 py-4 space-y-5 text-[13px]">
+          <div class="space-y-1">
+            <div class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Pages</div>
+
+            <button 
+              type="button" 
+              class="leader-tab-btn w-full px-3 py-2.5 rounded-xl font-bold text-xs flex items-center gap-2.5 transition-all bg-brand-700 text-white shadow-sm active text-left" 
+              data-tab="students"
+            >
+              <span class="material-symbols-outlined text-[18px] shrink-0">group</span>
+              <span class="flex-1 truncate">Students Roster</span>
+              <span id="tab-badge-students" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/20 text-white shrink-0">0</span>
+            </button>
+
+            <button 
+              type="button" 
+              class="leader-tab-btn w-full px-3 py-2.5 rounded-xl font-semibold text-xs text-slate-700 hover:text-slate-900 hover:bg-slate-100 flex items-center gap-2.5 transition-all text-left" 
+              data-tab="programmes"
+            >
+              <span class="material-symbols-outlined text-[18px] shrink-0">theater_comedy</span>
+              <span class="flex-1 truncate">All Programmes</span>
+              <span id="tab-badge-programmes" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700 shrink-0">0</span>
+            </button>
+
+            <button 
+              type="button" 
+              class="leader-tab-btn w-full px-3 py-2.5 rounded-xl font-semibold text-xs text-slate-700 hover:text-slate-900 hover:bg-slate-100 flex items-center gap-2.5 transition-all text-left" 
+              data-tab="groups"
+            >
+              <span class="material-symbols-outlined text-[18px] shrink-0">groups</span>
+              <span class="flex-1 truncate">Group Programmes</span>
+              <span id="tab-badge-groups" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-800 shrink-0">0</span>
+            </button>
+
+            <button 
+              type="button" 
+              class="leader-tab-btn w-full px-3 py-2.5 rounded-xl font-semibold text-xs text-slate-700 hover:text-slate-900 hover:bg-slate-100 flex items-center gap-2.5 transition-all text-left" 
+              data-tab="passes"
+            >
+              <span class="material-symbols-outlined text-[18px] shrink-0">badge</span>
+              <span class="flex-1 truncate">Passes &amp; Printouts</span>
+            </button>
+
+            <button 
+              type="button" 
+              class="leader-tab-btn w-full px-3 py-2.5 rounded-xl font-semibold text-xs text-slate-700 hover:text-slate-900 hover:bg-slate-100 flex items-center gap-2.5 transition-all text-left" 
+              data-tab="results"
+            >
+              <span class="material-symbols-outlined text-[18px] shrink-0">emoji_events</span>
+              <span class="flex-1 truncate">Results &amp; Check-In</span>
+            </button>
+          </div>
+
+          <!-- Every Action Option Lives Inside the Menu Bar -->
+          <div class="space-y-1 pt-3 border-t border-slate-100">
+            <div class="px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-1.5">Actions</div>
+
+            <button 
+              type="button" 
+              id="btn-menu-add-student" 
+              class="w-full px-3 py-2 rounded-xl text-xs font-semibold text-brand-800 bg-brand-50 hover:bg-brand-100 border border-brand-200/70 flex items-center gap-2.5 transition-colors text-left"
+            >
+              <span class="material-symbols-outlined text-[18px] shrink-0">person_add</span>
+              <span>Enroll Student</span>
+            </button>
+
+            <button 
+              type="button" 
+              id="btn-menu-import-csv" 
+              class="w-full px-3 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-2.5 transition-colors text-left"
+            >
+              <span class="material-symbols-outlined text-[18px] shrink-0 text-slate-500">upload_file</span>
+              <span>Import Students CSV</span>
+            </button>
+
+            <button 
+              type="button" 
+              id="btn-menu-print-grid" 
+              class="w-full px-3 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-2.5 transition-colors text-left"
+            >
+              <span class="material-symbols-outlined text-[18px] shrink-0 text-slate-500">grid_on</span>
+              <span>Print Allocation Grid</span>
+            </button>
+
+            <button 
+              type="button" 
+              id="btn-menu-print-sheet" 
+              class="w-full px-3 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-2.5 transition-colors text-left"
+            >
+              <span class="material-symbols-outlined text-[18px] shrink-0 text-slate-500">print</span>
+              <span>Print Delegation Sheet</span>
+            </button>
+
+            <button 
+              type="button" 
+              id="btn-copy-portal-link" 
+              class="w-full px-3 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-2.5 transition-colors text-left"
+            >
+              <span class="material-symbols-outlined text-[18px] shrink-0 text-slate-500">link</span>
+              <span>Share Direct Link</span>
+            </button>
+
+            <a 
+              href="results.html" 
+              target="_blank" 
+              rel="noopener noreferrer" 
+              class="w-full px-3 py-2 rounded-xl text-xs font-medium text-slate-700 hover:bg-slate-100 flex items-center gap-2.5 transition-colors text-left"
+            >
+              <span class="material-symbols-outlined text-[18px] shrink-0 text-slate-500">open_in_new</span>
+              <span>Open Public Results</span>
+            </a>
+          </div>
+        </nav>
       </div>
-    </header>
 
-    <!-- MAIN BODY CONTENT -->
-    <main class="flex-1 max-w-7xl w-full mx-auto p-3.5 sm:p-6 space-y-4 sm:space-y-6">
+      <!-- Bottom Exit Dock -->
+      <div class="p-3 border-t border-slate-200 bg-slate-50/70 shrink-0">
+        <button 
+          type="button" 
+          id="btn-leader-signout" 
+          class="w-full h-10 px-3 rounded-xl border border-red-200 bg-white text-red-700 hover:bg-red-50 text-xs font-bold flex items-center justify-center gap-2 transition-colors"
+        >
+          <span class="material-symbols-outlined text-[18px]">logout</span>
+          <span>Exit Portal</span>
+        </button>
+      </div>
+    </aside>
 
-      <!-- TELEMETRY & QUOTA METRIC CARDS -->
-      <section class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4 items-stretch no-print">
-        <!-- Metric 1: Students Enrolled -->
-        <div class="leader-metric-plate bg-white p-3.5 sm:p-5 border border-slate-200 shadow-sm flex flex-col justify-between min-w-0">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">Enrolled Students</span>
-            <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
-              <span class="material-symbols-outlined text-[16px] sm:text-[18px]">group</span>
-            </div>
-          </div>
-          <div class="mt-2.5 sm:mt-3">
-            <div class="flex items-baseline gap-1.5">
-              <span id="metric-student-count" class="text-xl sm:text-3xl font-extrabold text-slate-900 leading-none">0</span>
-              <span id="metric-quota-total" class="text-[11px] sm:text-xs text-slate-500 font-semibold">/ 50 Allowed</span>
-            </div>
-            <!-- Progress Bar -->
-            <div class="w-full bg-slate-100 h-1.5 rounded-full mt-2 overflow-hidden">
-              <div id="metric-quota-bar" class="bg-brand-600 h-full rounded-full transition-all" style="width: 0%"></div>
-            </div>
+    <!-- MAIN SHELL (Offset for sidebar on md+) -->
+    <div class="leader-shell-main flex-1 flex flex-col md:pl-64 min-w-0">
+
+      <!-- COMPACT TOP BAR -->
+      <header id="leader-topbar" class="bg-white/95 backdrop-blur border-b border-slate-200 sticky top-0 z-30 h-[60px] px-4 sm:px-6 flex items-center justify-between gap-3 no-print">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button 
+            type="button" 
+            id="btn-open-leader-menu" 
+            class="md:hidden h-9 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 flex items-center gap-1.5 text-xs font-bold shrink-0"
+            aria-label="Open menu"
+          >
+            <span class="material-symbols-outlined text-[20px]">menu</span>
+            <span>Menu</span>
+          </button>
+          <div class="min-w-0">
+            <h2 id="leader-topbar-title" class="font-bold text-sm sm:text-base text-slate-900 truncate leading-tight">Students Roster</h2>
+            <p id="leader-topbar-subtitle" class="text-[11px] text-slate-500 truncate hidden sm:block">Manage enrolled students and view assigned programmes</p>
           </div>
         </div>
 
-        <!-- Metric 2: Programmes Assigned -->
-        <div class="leader-metric-plate bg-white p-3.5 sm:p-5 border border-slate-200 shadow-sm flex flex-col justify-between min-w-0">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">Programmes</span>
-            <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
-              <span class="material-symbols-outlined text-[16px] sm:text-[18px]">event_available</span>
+        <span id="leader-topbar-token" class="hidden sm:inline-flex items-center px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 font-mono text-[11px] font-bold shrink-0">
+          TL-XXXX-YYYY
+        </span>
+      </header>
+
+      <!-- MAIN BODY CONTENT -->
+      <main class="flex-1 max-w-6xl w-full mx-auto p-4 sm:p-6 space-y-4 sm:space-y-5 min-w-0">
+
+        <!-- COMPACT SUMMARY STRIP (3 clean clickable cards) -->
+        <section class="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-4 items-stretch no-print">
+          <button type="button" data-jump-tab="students" class="leader-metric-plate text-left bg-white p-3.5 sm:p-4 border border-slate-200 shadow-sm flex flex-col justify-between min-w-0 cursor-pointer">
+            <div class="flex items-center justify-between gap-2 w-full">
+              <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">Students</span>
+              <div class="w-7 h-7 rounded-lg bg-blue-50 text-blue-700 flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[16px]">group</span>
+              </div>
             </div>
-          </div>
-          <div class="mt-2.5 sm:mt-3">
-            <span id="metric-events-assigned" class="text-xl sm:text-3xl font-extrabold text-slate-900 leading-none block">0</span>
-            <p class="text-[10px] sm:text-[11px] text-slate-500 mt-1 truncate">Competitions &amp; stages</p>
-          </div>
-        </div>
-
-        <!-- Metric 3: Passes Ready -->
-        <div class="leader-metric-plate col-span-2 sm:col-span-1 bg-white p-3.5 sm:p-5 border border-slate-200 shadow-sm flex flex-col justify-between min-w-0">
-          <div class="flex items-center justify-between gap-2">
-            <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">Official Passes</span>
-            <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center shrink-0">
-              <span class="material-symbols-outlined text-[16px] sm:text-[18px]">badge</span>
+            <div class="mt-2 w-full">
+              <div class="flex items-baseline gap-1.5">
+                <span id="metric-student-count" class="text-xl sm:text-2xl font-extrabold text-slate-900 leading-none">0</span>
+                <span id="metric-quota-total" class="text-[11px] text-slate-500 font-semibold">/ 50 Allowed</span>
+              </div>
+              <div class="w-full bg-slate-100 h-1.5 rounded-full mt-2 overflow-hidden">
+                <div id="metric-quota-bar" class="bg-brand-600 h-full rounded-full transition-all" style="width: 0%"></div>
+              </div>
             </div>
-          </div>
-          <div class="mt-2 sm:mt-3 flex sm:block items-baseline justify-between gap-2">
-            <span id="metric-passes-ready" class="text-xl sm:text-3xl font-extrabold text-emerald-700 leading-none block">Ready</span>
-            <p class="text-[11px] text-slate-500 sm:mt-1.5 truncate">Printable delegation passports</p>
-          </div>
-        </div>
+          </button>
 
-        <!-- Metric 4: Quick Action Desk -->
-        <div class="leader-metric-plate col-span-2 sm:col-span-1 bg-gradient-to-br from-brand-700 to-brand-800 p-3.5 sm:p-5 text-white shadow-md flex flex-col justify-between min-w-0">
-          <div>
-            <span class="text-[10px] font-bold uppercase tracking-wider text-brand-200">Quick Operations</span>
-            <h3 class="text-sm font-bold mt-0.5 text-white">Delegation Actions</h3>
-          </div>
-          <div class="mt-3 flex items-center gap-1.5">
-            <button 
-              type="button" 
-              id="btn-quick-add-student" 
-              class="flex-1 h-9 px-2.5 rounded-xl bg-white text-brand-900 font-bold text-[11px] hover:bg-brand-50 transition-colors flex items-center justify-center gap-1 shadow-sm whitespace-nowrap"
-            >
-              <span class="material-symbols-outlined text-[15px]">person_add</span>
-              <span>+ Student</span>
-            </button>
-            <button 
-              type="button" 
-              id="btn-quick-add-team" 
-              class="flex-1 h-9 px-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white font-bold text-[11px] transition-colors flex items-center justify-center gap-1 shadow-sm whitespace-nowrap"
-              title="Add New Team Squad"
-            >
-              <span class="material-symbols-outlined text-[15px]">group_add</span>
-              <span>+ Team</span>
-            </button>
-            <button 
-              type="button" 
-              id="btn-quick-print" 
-              class="w-9 h-9 shrink-0 rounded-xl bg-brand-600/80 hover:bg-brand-600 text-white font-bold text-xs transition-colors flex items-center justify-center"
-              title="Print Delegation Sheet"
-            >
-              <span class="material-symbols-outlined text-[16px]">print</span>
-            </button>
-          </div>
-        </div>
-      </section>
+          <button type="button" data-jump-tab="programmes" class="leader-metric-plate text-left bg-white p-3.5 sm:p-4 border border-slate-200 shadow-sm flex flex-col justify-between min-w-0 cursor-pointer">
+            <div class="flex items-center justify-between gap-2 w-full">
+              <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-slate-500 truncate">Assigned</span>
+              <div class="w-7 h-7 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[16px]">event_available</span>
+              </div>
+            </div>
+            <div class="mt-2">
+              <span id="metric-events-assigned" class="text-xl sm:text-2xl font-extrabold text-slate-900 leading-none block">0</span>
+              <p class="text-[11px] text-slate-500 mt-1 truncate">Total programmes joined</p>
+            </div>
+          </button>
 
-      <!-- PORTAL NAVIGATION TABS -->
-      <nav class="flex items-center gap-1.5 sm:gap-2 border-b border-slate-200 pb-2.5 no-print overflow-x-auto no-scrollbar">
-        <button 
-          type="button" 
-          class="leader-tab-btn px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm flex items-center gap-2 transition-all bg-brand-700 text-white shadow-sm active" 
-          data-tab="students"
-        >
-          <span class="material-symbols-outlined text-[18px]">group</span>
-          <span>Students Roster</span>
-          <span id="tab-badge-students" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/20 text-white">0</span>
-        </button>
+          <button type="button" data-jump-tab="groups" class="leader-metric-plate col-span-2 lg:col-span-1 text-left bg-white p-3.5 sm:p-4 border border-purple-200/80 shadow-sm flex flex-col justify-between min-w-0 cursor-pointer">
+            <div class="flex items-center justify-between gap-2 w-full">
+              <span class="text-[10px] sm:text-[11px] font-bold uppercase tracking-wider text-purple-700 truncate">Group Programmes</span>
+              <div class="w-7 h-7 rounded-lg bg-purple-50 text-purple-700 flex items-center justify-center shrink-0">
+                <span class="material-symbols-outlined text-[16px]">groups</span>
+              </div>
+            </div>
+            <div class="mt-2 flex lg:block items-baseline justify-between gap-2 w-full">
+              <span id="metric-groups-assigned" class="text-xl sm:text-2xl font-extrabold text-purple-800 leading-none block">0</span>
+              <p id="metric-groups-total-hint" class="text-[11px] text-slate-500 lg:mt-1 truncate">Tap to add group entries</p>
+            </div>
+          </button>
+        </section>
 
-        <button 
-          type="button" 
-          class="leader-tab-btn px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100 flex items-center gap-2 transition-all" 
-          data-tab="teams"
-        >
-          <span class="material-symbols-outlined text-[18px]">groups_3</span>
-          <span>Teams &amp; Squads</span>
-          <span id="tab-badge-teams" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">0</span>
-        </button>
-
-        <button 
-          type="button" 
-          class="leader-tab-btn px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100 flex items-center gap-2 transition-all" 
-          data-tab="programmes"
-        >
-          <span class="material-symbols-outlined text-[18px]">theater_comedy</span>
-          <span>Programme Allocation Desk</span>
-          <span id="tab-badge-programmes" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-700">0</span>
-        </button>
-
-        <button 
-          type="button" 
-          class="leader-tab-btn px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100 flex items-center gap-2 transition-all" 
-          data-tab="passes"
-        >
-          <span class="material-symbols-outlined text-[18px]">print</span>
-          <span>Delegation Passes &amp; Printouts</span>
-        </button>
-
-        <button 
-          type="button" 
-          class="leader-tab-btn px-4 py-2.5 rounded-xl font-semibold text-xs sm:text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100 flex items-center gap-2 transition-all" 
-          data-tab="results"
-        >
-          <span class="material-symbols-outlined text-[18px]">emoji_events</span>
-          <span>Results &amp; Check-In</span>
-        </button>
-      </nav>
-
-      <!-- ================================================================== -->
-      <!-- TAB 1: STUDENTS ROSTER DESK -->
-      <!-- ================================================================== -->
-      <section id="pane-students" class="leader-tab-pane space-y-4">
-        
-        <!-- Controls Bar -->
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-sm no-print">
-          <!-- Search & Filter -->
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1">
-            <div class="relative flex-1 sm:max-w-sm">
+        <!-- ================================================================== -->
+        <!-- TAB 1: STUDENTS ROSTER DESK -->
+        <!-- ================================================================== -->
+        <section id="pane-students" class="leader-tab-pane space-y-4">
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5 bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-sm no-print">
+            <div class="relative flex-1 min-w-0">
               <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">search</span>
               <input 
                 type="text" 
@@ -432,361 +453,219 @@
                 class="w-full h-10 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-600 focus:bg-white"
               />
             </div>
-            
+
             <select 
               id="filter-student-category" 
-              class="h-10 w-full sm:w-44 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 font-semibold focus:outline-none focus:border-brand-600"
+              class="h-10 w-full sm:w-48 px-3 pr-8 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 font-semibold focus:outline-none focus:border-brand-600"
             >
-              <option value="">All Categories</option>
-              <option value="Senior">Senior</option>
-              <option value="Junior">Junior</option>
-              <option value="Sub-Junior">Sub-Junior</option>
-              <option value="General">General</option>
+              <option value="">All Zones</option>
             </select>
           </div>
 
-          <!-- Bulk CSV & Add Student Buttons -->
-          <div class="grid grid-cols-2 sm:flex sm:items-center gap-2">
-            <button 
-              type="button" 
-              id="btn-open-bulk-csv-students" 
-              class="h-10 px-3 sm:px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer whitespace-nowrap"
-            >
-              <span class="material-symbols-outlined text-[17px]">upload_file</span>
-              <span>Import CSV</span>
-            </button>
-            <button 
-              type="button" 
-              id="btn-open-add-student-modal" 
-              class="h-10 px-3 sm:px-4 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-[0.98] whitespace-nowrap"
-            >
-              <span class="material-symbols-outlined text-[18px]">person_add</span>
-              <span>+ Enroll Student</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- Students List / Table Container -->
-        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <!-- Mobile Card List -->
-          <div id="students-mobile-list" class="md:hidden divide-y divide-slate-100">
-            <!-- Dynamically populated via leader.js -->
-          </div>
-
-          <!-- Desktop Table -->
-          <div class="hidden md:block overflow-x-auto custom-scroll">
-            <table class="w-full min-w-[760px] text-left border-collapse text-xs">
-              <thead>
-                <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
-                  <th class="py-3.5 px-4 w-32">Chest / Code</th>
-                  <th class="py-3.5 px-4 w-56">Student Details</th>
-                  <th class="py-3.5 px-4 w-40">Category &amp; Gender</th>
-                  <th class="py-3.5 px-4">Assigned Programmes</th>
-                  <th class="py-3.5 px-4 w-28 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody id="table-students-body" class="divide-y divide-slate-100 text-slate-700">
-                <!-- Dynamically populated via leader.js -->
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Empty State -->
-          <div id="students-empty-state" class="hidden p-12 text-center">
-            <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center">
-              <span class="material-symbols-outlined text-[28px]">group_off</span>
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <div class="hidden md:block overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[10px]">
+                    <th class="py-3 px-4">Chest / Code</th>
+                    <th class="py-3 px-4">Student Name</th>
+                    <th class="py-3 px-4">Zone</th>
+                    <th class="py-3 px-4">Assigned Programmes</th>
+                    <th class="py-3 px-4 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="table-students-body" class="divide-y divide-slate-100 text-slate-700"></tbody>
+              </table>
             </div>
-            <h3 class="text-sm font-bold text-slate-800">No Students Enrolled Yet</h3>
-            <p class="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-4">
-              Click the button below to add your delegation students. Once added, you can assign them to festival programmes.
-            </p>
-            <button 
-              type="button" 
-              class="px-4 py-2 rounded-xl bg-brand-700 text-white text-xs font-bold hover:bg-brand-800 transition-colors inline-flex items-center gap-1.5"
-              onclick="document.getElementById('btn-open-add-student-modal').click()"
-            >
-              <span class="material-symbols-outlined text-[16px]">person_add</span>
-              <span>Enroll First Student</span>
-            </button>
-          </div>
-        </div>
 
-      </section>
+            <div id="students-mobile-list" class="md:hidden divide-y divide-slate-100"></div>
 
-      <!-- ================================================================== -->
-      <!-- TAB 2: TEAMS & SQUADS DESK -->
-      <!-- ================================================================== -->
-      <section id="pane-teams" class="leader-tab-pane hidden space-y-4">
-        
-        <!-- Controls Bar -->
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2.5 sm:gap-3 bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-sm no-print">
-          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 flex-1">
-            <div class="relative flex-1 sm:max-w-xs">
-              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">search</span>
-              <input 
-                type="text" 
-                id="search-teams" 
-                placeholder="Search team or member..." 
-                class="w-full h-10 sm:h-9 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 focus:outline-none focus:border-brand-600 focus:bg-white"
-              />
+            <div id="students-empty-state" class="hidden py-14 px-4 text-center">
+              <div class="w-12 h-12 mx-auto mb-3 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center">
+                <span class="material-symbols-outlined text-[24px]">person_off</span>
+              </div>
+              <h4 class="font-bold text-slate-800 text-sm">No Students Enrolled Yet</h4>
+              <p class="text-xs text-slate-500 max-w-xs mx-auto mt-1">Open the Menu and choose <strong>Enroll Student</strong> or <strong>Import Students CSV</strong> to add your roster.</p>
             </div>
-            <select 
-              id="filter-team-category" 
-              class="h-10 sm:h-9 w-full sm:w-44 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold text-slate-700 focus:outline-none focus:border-brand-600"
-            >
-              <option value="">All Categories</option>
-              <option value="Senior">Senior</option>
-              <option value="Junior">Junior</option>
-              <option value="Sub-Junior">Sub-Junior</option>
-              <option value="General">General</option>
-            </select>
+          </div>
+        </section>
+
+        <!-- ================================================================== -->
+        <!-- TAB 2: PROGRAMMES & DIRECT GROUP ENTRIES -->
+        <!-- ================================================================== -->
+        <section id="pane-programmes" class="leader-tab-pane hidden space-y-4">
+          <div class="bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-sm space-y-3 no-print">
+            <!-- Quick Mode Switch Pills -->
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+              <div class="grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 rounded-xl bg-slate-100 border border-slate-200 w-full sm:w-auto">
+                <button type="button" class="prog-type-pill px-3 py-1.5 rounded-lg text-xs font-bold transition-all bg-white text-slate-900 shadow-xs text-center whitespace-nowrap" data-type="">All</button>
+                <button type="button" class="prog-type-pill px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900 text-center whitespace-nowrap" data-type="team">Group</button>
+                <button type="button" class="prog-type-pill px-3 py-1.5 rounded-lg text-xs font-semibold transition-all text-slate-600 hover:text-slate-900 text-center whitespace-nowrap" data-type="individual">Solo</button>
+              </div>
+              <span id="programmes-count-label" class="text-[11px] font-semibold text-slate-500">0 programmes</span>
+            </div>
+
+            <!-- Search & Filters -->
+            <div class="grid grid-cols-2 sm:flex sm:items-center gap-2">
+              <div class="relative col-span-2 sm:flex-1 min-w-0">
+                <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[18px]">search</span>
+                <input 
+                  type="text" 
+                  id="search-programmes" 
+                  placeholder="Search programme name or code..."
+                  class="w-full h-10 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-600 focus:bg-white"
+                />
+              </div>
+
+              <select 
+                id="filter-programme-day" 
+                class="h-10 w-full sm:w-32 px-3 pr-8 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 font-semibold focus:outline-none focus:border-brand-600"
+              >
+                <option value="">All Days</option>
+                <option value="1">Day 1</option>
+                <option value="2">Day 2</option>
+                <option value="3">Day 3</option>
+              </select>
+
+              <select 
+                id="filter-programme-category" 
+                class="h-10 w-full sm:w-44 px-3 pr-8 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 font-semibold focus:outline-none focus:border-brand-600"
+              >
+                <option value="">All Zones</option>
+              </select>
+            </div>
           </div>
 
-          <div class="grid grid-cols-2 sm:flex sm:items-center gap-2">
-            <button 
-              type="button" 
-              onclick="window.print()" 
-              class="h-10 sm:h-9 px-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all whitespace-nowrap"
-            >
-              <span class="material-symbols-outlined text-[16px]">print</span>
-              <span>Print Squads</span>
-            </button>
-            <button 
-              type="button" 
-              id="btn-open-add-team-modal" 
-              class="h-10 sm:h-9 px-4 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm transition-all active:scale-[0.98] whitespace-nowrap"
-            >
-              <span class="material-symbols-outlined text-[18px]">group_add</span>
-              <span>+ Add New Team / Squad</span>
-            </button>
-          </div>
-        </div>
+          <div id="grid-programmes-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch"></div>
+        </section>
 
-        <!-- Teams Cards Grid -->
-        <div id="teams-grid-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
-          <!-- Dynamically populated via leader.js -->
-        </div>
+        <!-- ================================================================== -->
+        <!-- TAB 3: DELEGATION PASSES & PRINTABLE ROSTER -->
+        <!-- ================================================================== -->
+        <section id="pane-passes" class="leader-tab-pane hidden space-y-5">
+          <div class="bg-white p-4 sm:p-8 rounded-3xl border border-slate-200 shadow-sm print-card">
+            <div class="border-b-2 border-slate-900 pb-5 mb-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div class="flex items-start sm:items-center gap-3 min-w-0">
+                <div class="w-12 h-12 shrink-0 rounded-xl bg-brand-700 text-white flex items-center justify-center font-bold text-lg">
+                  AM
+                </div>
+                <div class="min-w-0">
+                  <span class="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">Festival Operations Committee</span>
+                  <h1 class="text-lg sm:text-2xl font-black text-slate-900 tracking-tight leading-tight">AL MURAFAQA • QUINTA EDICION</h1>
+                  <p class="text-xs font-semibold text-brand-700 mt-0.5">Official Institutional Delegation Passport &amp; Participant Accreditation</p>
+                </div>
+              </div>
 
-        <!-- Empty State -->
-        <div id="teams-empty-state" class="hidden py-14 px-4 text-center bg-white rounded-3xl border border-dashed border-slate-300">
-          <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center">
-            <span class="material-symbols-outlined text-[28px]">groups_3</span>
-          </div>
-          <h4 class="font-bold text-slate-900 text-sm">No Delegation Teams Formed Yet</h4>
-          <p class="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-4">Create teams (such as Debate Teams, Quiz Squads, or Qawwali Ensembles) from your enrolled students and allocate them to group programmes.</p>
-          <button 
-            type="button" 
-            id="btn-empty-add-team" 
-            class="px-4 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white text-xs font-bold inline-flex items-center gap-1.5 shadow-sm"
-          >
-            <span class="material-symbols-outlined text-[16px]">add</span>
-            <span>Create First Team Squad</span>
-          </button>
-        </div>
+              <div class="text-left sm:text-right text-xs text-slate-600 shrink-0 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100">
+                <div>Token: <strong id="print-token" class="font-mono text-slate-900">---</strong></div>
+                <div>Issued: <strong id="print-date" class="text-slate-900">---</strong></div>
+                <div class="text-[10px] text-emerald-700 font-bold">STATUS: AUTHORIZED DELEGATION</div>
+              </div>
+            </div>
 
-      </section>
-
-      <!-- ================================================================== -->
-      <!-- TAB 3: PROGRAMME ALLOCATION DESK -->
-      <!-- ================================================================== -->
-      <section id="pane-programmes" class="leader-tab-pane hidden space-y-4">
-        
-        <!-- Controls Bar -->
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 bg-white p-3.5 sm:p-4 rounded-2xl border border-slate-200 shadow-sm no-print">
-          <div>
-            <h2 class="text-sm font-bold text-slate-900">Festival Programme Allocation</h2>
-            <p class="text-xs text-slate-500">Assign your enrolled students to represent your institution in festival competitions.</p>
-          </div>
-
-          <div class="grid grid-cols-2 sm:flex sm:items-center gap-2">
-            <select 
-              id="filter-programme-day" 
-              class="h-10 w-full sm:w-auto px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 font-semibold focus:outline-none focus:border-brand-600"
-            >
-              <option value="">All Days</option>
-              <option value="1">Day 1</option>
-              <option value="2">Day 2</option>
-              <option value="3">Day 3</option>
-            </select>
-
-            <select 
-              id="filter-programme-category" 
-              class="h-10 w-full sm:w-auto px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 font-semibold focus:outline-none focus:border-brand-600"
-            >
-              <option value="">All Categories</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Programmes Grid Container -->
-        <div id="grid-programmes-container" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 items-stretch">
-          <!-- Dynamically populated via leader.js -->
-        </div>
-
-      </section>
-
-      <!-- ================================================================== -->
-      <!-- TAB 3: DELEGATION PASSES & PRINTABLE ROSTER -->
-      <!-- ================================================================== -->
-      <section id="pane-passes" class="leader-tab-pane hidden space-y-6">
-        
-        <!-- Print Toolbar (screen only) -->
-        <div class="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 no-print">
-          <div>
-            <h2 class="text-sm font-bold text-slate-900">Official Delegation Passport &amp; Accreditation</h2>
-            <p class="text-xs text-slate-500">Formatted for standard A4 printing and submission at festival check-in.</p>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button 
-              type="button" 
-              id="btn-print-allocation-matrix" 
-              class="h-10 px-4 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all shrink-0"
-            >
-              <span class="material-symbols-outlined text-[18px]">grid_on</span>
-              <span>Print Allocation Grid</span>
-            </button>
-            <button 
-              type="button" 
-              onclick="window.print()" 
-              class="h-10 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all shrink-0"
-            >
-              <span class="material-symbols-outlined text-[18px]">print</span>
-              <span>Print Official Delegation Sheet</span>
-            </button>
-          </div>
-        </div>
-
-        <!-- PRINTABLE OFFICIAL DELEGATION PASSPORT SHEET -->
-        <div class="bg-white p-6 sm:p-8 rounded-3xl border border-slate-200 shadow-sm print-card">
-          <!-- Formal Header -->
-          <div class="border-b-2 border-slate-900 pb-5 mb-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-            <div class="flex items-center gap-3">
-              <div class="w-12 h-12 rounded-xl bg-brand-700 text-white flex items-center justify-center font-bold text-lg">
-                AM
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs mb-6">
+              <div>
+                <span class="text-[10px] uppercase font-bold text-slate-400">Institution</span>
+                <div id="print-institution" class="font-bold text-slate-900 mt-0.5">---</div>
               </div>
               <div>
-                <span class="text-[10px] font-extrabold uppercase tracking-widest text-slate-400">Festival Operations Committee</span>
-                <h1 class="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">AL MURAFAQA • QUINTA EDICION</h1>
-                <p class="text-xs font-semibold text-brand-700">Official Institutional Delegation Passport &amp; Participant Accreditation</p>
+                <span class="text-[10px] uppercase font-bold text-slate-400">Team Lead</span>
+                <div id="print-leader" class="font-bold text-slate-900 mt-0.5">---</div>
+              </div>
+              <div>
+                <span class="text-[10px] uppercase font-bold text-slate-400">Contact / Phone</span>
+                <div id="print-phone" class="font-semibold text-slate-800 mt-0.5">---</div>
+              </div>
+              <div>
+                <span class="text-[10px] uppercase font-bold text-slate-400">Total Delegation</span>
+                <div id="print-total-members" class="font-bold text-brand-700 mt-0.5">0 Students</div>
               </div>
             </div>
 
-            <div class="text-right sm:text-right text-xs text-slate-600">
-              <div>Token: <strong id="print-token" class="font-mono text-slate-900">---</strong></div>
-              <div>Issued: <strong id="print-date" class="text-slate-900">---</strong></div>
-              <div class="text-[10px] text-emerald-700 font-bold">STATUS: AUTHORIZED DELEGATION</div>
+            <div class="overflow-x-auto">
+              <table class="w-full min-w-[540px] print:min-w-0 text-left text-xs border border-slate-300">
+                <thead>
+                  <tr class="bg-slate-100 border-b border-slate-300 font-bold text-slate-700 text-[10px] uppercase whitespace-nowrap">
+                    <th class="p-2 border-r border-slate-300 w-10 text-center">#</th>
+                    <th class="p-2 border-r border-slate-300 w-24">Chest Code</th>
+                    <th class="p-2 border-r border-slate-300">Student Name</th>
+                    <th class="p-2 border-r border-slate-300 w-28">Zone</th>
+                    <th class="p-2">Assigned Programmes &amp; Stages</th>
+                  </tr>
+                </thead>
+                <tbody id="print-roster-body" class="divide-y divide-slate-200 text-slate-800"></tbody>
+              </table>
+            </div>
+
+            <div class="mt-8 pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-start sm:items-end justify-between gap-6 text-xs text-slate-500">
+              <div>
+                <p class="font-semibold text-slate-700">Declaration &amp; Accreditation Notice:</p>
+                <p class="text-[11px] text-slate-500 max-w-md mt-0.5">
+                  The participants listed above have been formally nominated by their institutional delegation lead. Entry to competition stages and gate ingress requires presentation of this document or digital QR accreditation.
+                </p>
+              </div>
+              <div class="text-center min-w-[160px]">
+                <div class="h-10 border-b border-slate-400 mb-1"></div>
+                <span class="text-[10px] font-bold text-slate-700 uppercase tracking-wider">Festival Registrar Stamp &amp; Sign</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ================================================================== -->
+        <!-- TAB 4: RESULTS & CHECK-IN STATUS -->
+        <!-- ================================================================== -->
+        <section id="pane-results" class="leader-tab-pane hidden space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-stretch">
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm min-h-[100px] h-full flex flex-col justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Delegation Championship Points</span>
+              <div id="leader-results-total-points" class="font-mono font-black text-2xl sm:text-3xl text-brand-700 mt-2 leading-none">0</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm min-h-[100px] h-full flex flex-col justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Podium Medals Won</span>
+              <div id="leader-results-medals" class="font-bold text-base sm:text-lg text-slate-900 mt-2 flex items-center gap-3">🥇 0 &nbsp;🥈 0 &nbsp;🥉 0</div>
+            </div>
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm min-h-[100px] h-full flex flex-col justify-between">
+              <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gate Admitted Contenders</span>
+              <div id="leader-results-checkin-ratio" class="font-mono font-black text-2xl sm:text-3xl text-emerald-700 mt-2 leading-none">0 / 0</div>
             </div>
           </div>
 
-          <!-- Delegation Credentials Box -->
-          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 p-4 bg-slate-50 rounded-2xl border border-slate-200 text-xs mb-6">
-            <div>
-              <span class="text-[10px] uppercase font-bold text-slate-400">Institution</span>
-              <div id="print-institution" class="font-bold text-slate-900 mt-0.5">---</div>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-bold text-sm text-slate-900">Published Delegation Podiums</h3>
+              <a href="results.html" class="text-xs font-bold text-brand-700 hover:underline whitespace-nowrap shrink-0">Open Full Results →</a>
             </div>
-            <div>
-              <span class="text-[10px] uppercase font-bold text-slate-400">Team Lead</span>
-              <div id="print-leader" class="font-bold text-slate-900 mt-0.5">---</div>
-            </div>
-            <div>
-              <span class="text-[10px] uppercase font-bold text-slate-400">Contact / Phone</span>
-              <div id="print-phone" class="font-semibold text-slate-800 mt-0.5">---</div>
-            </div>
-            <div>
-              <span class="text-[10px] uppercase font-bold text-slate-400">Total Delegation</span>
-              <div id="print-total-members" class="font-bold text-brand-700 mt-0.5">0 Students</div>
+            <div id="leader-results-winners-list" class="space-y-2 text-xs text-slate-600">
+              <div class="py-4 text-center text-slate-400">Checking live competition results...</div>
             </div>
           </div>
 
-          <!-- Tabular Roster -->
-          <div class="overflow-x-auto">
-            <table class="w-full text-left text-xs border border-slate-300">
-              <thead>
-                <tr class="bg-slate-100 border-b border-slate-300 font-bold text-slate-700 text-[10px] uppercase">
-                  <th class="p-2 border-r border-slate-300 w-12 text-center">#</th>
-                  <th class="p-2 border-r border-slate-300 w-24">Chest Code</th>
-                  <th class="p-2 border-r border-slate-300">Student Name</th>
-                  <th class="p-2 border-r border-slate-300 w-24">Category</th>
-                  <th class="p-2">Assigned Programmes &amp; Stages</th>
-                </tr>
-              </thead>
-              <tbody id="print-roster-body" class="divide-y divide-slate-200 text-slate-800">
-                <!-- Dynamically populated via leader.js -->
-              </tbody>
-            </table>
-          </div>
-
-          <!-- Official Authorization Footer -->
-          <div class="mt-8 pt-6 border-t border-slate-200 flex flex-col sm:flex-row items-start sm:items-end justify-between gap-6 text-xs text-slate-500">
-            <div>
-              <p class="font-semibold text-slate-700">Declaration &amp; Accreditation Notice:</p>
-              <p class="text-[11px] text-slate-500 max-w-md mt-0.5">
-                The participants listed above have been formally nominated by their institutional delegation lead. Entry to competition stages and gate ingress requires presentation of this document or digital QR accreditation.
-              </p>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-bold text-sm text-slate-900 min-w-0">Published Delegation Programme Scores &amp; Ranks</h3>
+              <span class="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold whitespace-nowrap shrink-0">Read-Only</span>
             </div>
-            <div class="text-center min-w-[160px]">
-              <div class="h-10 border-b border-slate-400 mb-1"></div>
-              <span class="text-[10px] font-bold text-slate-700 uppercase tracking-wider">Festival Registrar Stamp &amp; Sign</span>
+            <div id="leader-published-scores-list" class="space-y-2 text-xs text-slate-600">
+              <div class="py-4 text-center text-slate-400">No published programme scores for this delegation yet.</div>
             </div>
           </div>
-        </div>
 
-      </section>
+          <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+            <h3 class="font-bold text-sm text-slate-900">Student Gate Check-In Tracker</h3>
+            <div id="leader-checkin-status-list" class="divide-y divide-slate-100 text-xs"></div>
+          </div>
+        </section>
 
-      <!-- ================================================================== -->
-      <!-- TAB 4: MY DELEGATION RESULTS & CHECK-IN STATUS                     -->
-      <!-- ================================================================== -->
-      <section id="pane-results" class="leader-tab-pane hidden space-y-4">
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-stretch">
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm min-h-[104px] h-full flex flex-col justify-between">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Delegation Championship Points</span>
-            <div id="leader-results-total-points" class="font-mono font-black text-2xl sm:text-3xl text-brand-700 mt-2 leading-none">0</div>
-          </div>
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm min-h-[104px] h-full flex flex-col justify-between">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Podium Medals Won</span>
-            <div id="leader-results-medals" class="font-bold text-base sm:text-lg text-slate-900 mt-2 flex items-center gap-3">🥇 0 &nbsp;🥈 0 &nbsp;🥉 0</div>
-          </div>
-          <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm min-h-[104px] h-full flex flex-col justify-between">
-            <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Gate Admitted Contenders</span>
-            <div id="leader-results-checkin-ratio" class="font-mono font-black text-2xl sm:text-3xl text-emerald-700 mt-2 leading-none">0 / 0</div>
-          </div>
-        </div>
-
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <h3 class="font-bold text-sm text-slate-900">Published Delegation Podiums</h3>
-            <a href="results.html" class="text-xs font-bold text-brand-700 hover:underline">Open Full Results →</a>
-          </div>
-          <div id="leader-results-winners-list" class="space-y-2 text-xs text-slate-600">
-            <div class="py-4 text-center text-slate-400">Checking live competition results...</div>
-          </div>
-        </div>
-
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
-          <div class="flex items-center justify-between gap-2">
-            <h3 class="font-bold text-sm text-slate-900">Published Delegation Programme Scores &amp; Ranks</h3>
-            <span class="px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold">Read-Only</span>
-          </div>
-          <div id="leader-published-scores-list" class="space-y-2 text-xs text-slate-600">
-            <div class="py-4 text-center text-slate-400">No published programme scores for this delegation yet.</div>
-          </div>
-        </div>
-
-        <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
-          <h3 class="font-bold text-sm text-slate-900">Student Gate Check-In Tracker</h3>
-          <div id="leader-checkin-status-list" class="divide-y divide-slate-100 text-xs"></div>
-        </div>
-      </section>
-
-    </main>
-
+      </main>
+    </div>
   </div>
 
   <!-- ====================================================================== -->
-  <!-- MODAL: BULK CSV STUDENT IMPORT                                         -->
+  <!-- MODAL: BULK CSV STUDENT IMPORT -->
   <!-- ====================================================================== -->
   <div id="modal-bulk-students-csv" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 space-y-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 space-y-4">
       <div class="flex items-center justify-between gap-2">
         <div>
           <span class="text-[10px] font-extrabold uppercase tracking-wider text-brand-700">Roster Accelerator</span>
@@ -797,11 +676,11 @@
         </button>
       </div>
       <p class="text-xs text-slate-600 leading-relaxed">
-        Paste CSV rows formatted as <code class="font-mono bg-slate-100 px-1 rounded">Name, Zone/Division, Gender</code> (e.g., <code class="font-mono bg-slate-100 px-1 rounded">Student Name, HIGH ZONE, Male</code>). Students belong to a single Zone (<code class="font-mono bg-slate-100 px-1 rounded">HIGH ZONE</code>, <code class="font-mono bg-slate-100 px-1 rounded">MID ZONE</code>, <code class="font-mono bg-slate-100 px-1 rounded">LOW ZONE</code>); <strong>General A</strong>, <strong>General B</strong>, and <strong>All General</strong> unlock automatically by Zone.
+        Paste CSV rows formatted as <code class="font-mono bg-slate-100 px-1 rounded">Name, Zone, Gender</code> (e.g., <code class="font-mono bg-slate-100 px-1 rounded">Student Name, HIGH ZONE, Male</code>).
       </p>
       <div class="space-y-2">
         <input type="file" id="bulk-students-csv-file" accept=".csv,text/csv" class="block w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-brand-50 file:text-brand-700" />
-        <textarea id="bulk-students-csv-text" rows="6" placeholder="Student Name 1, Senior, Male&#10;Student Name 2, Junior, Male" class="w-full p-3 rounded-xl bg-slate-50 border border-slate-200 font-mono text-xs text-slate-900 focus:outline-none focus:border-brand-600"></textarea>
+        <textarea id="bulk-students-csv-text" rows="6" placeholder="Student Name 1, HIGH ZONE, Male&#10;Student Name 2, LOW ZONE, Male" class="w-full p-3 rounded-xl bg-slate-50 border border-slate-200 font-mono text-xs text-slate-900 focus:outline-none focus:border-brand-600"></textarea>
       </div>
       <div class="flex items-center justify-end gap-2">
         <button type="button" class="btn-close-modal px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs">Cancel</button>
@@ -814,10 +693,10 @@
   <!-- MODAL: ADD / EDIT STUDENT -->
   <!-- ====================================================================== -->
   <div id="modal-student" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200 relative animate-in fade-in zoom-in-95 duration-150">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl border border-slate-200 relative max-h-[92vh] overflow-y-auto custom-scroll">
       <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4">
         <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center">
+          <div class="w-8 h-8 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center shrink-0">
             <span class="material-symbols-outlined text-[18px]">person</span>
           </div>
           <h3 id="modal-student-title" class="font-bold text-base text-slate-900">Enroll New Student</h3>
@@ -841,8 +720,8 @@
           />
         </div>
 
-        <div class="grid grid-cols-2 gap-3">
-          <div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div class="min-w-0">
             <label class="block font-bold text-slate-700 mb-1">Chest / Roll No *</label>
             <input 
               type="text" 
@@ -853,15 +732,15 @@
             />
           </div>
 
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Student Zone / Category *</label>
+          <div class="min-w-0">
+            <label class="block font-bold text-slate-700 mb-1">Zone / Category *</label>
             <select 
               id="student-category" 
-              class="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:border-brand-600"
+              class="w-full h-10 px-3 pr-8 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:border-brand-600 truncate"
             >
-              <option value="Senior">Senior</option>
-              <option value="Junior">Junior</option>
-              <option value="Sub-Junior">Sub-Junior</option>
+              <option value="HIGH ZONE">HIGH ZONE</option>
+              <option value="MID ZONE">MID ZONE</option>
+              <option value="LOW ZONE">LOW ZONE</option>
             </select>
           </div>
         </div>
@@ -875,7 +754,7 @@
             <label class="block font-bold text-slate-700 mb-1">Gender</label>
             <select 
               id="student-gender" 
-              class="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:border-brand-600"
+              class="w-full h-10 px-3 pr-8 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:border-brand-600"
             >
               <option value="Male">Male</option>
               <option value="Female">Female</option>
@@ -904,17 +783,8 @@
         </div>
 
         <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2">
-          <button 
-            type="button" 
-            class="btn-close-modal px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold"
-          >
-            Cancel
-          </button>
-          <button 
-            type="submit" 
-            id="btn-save-student" 
-            class="px-5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold flex items-center gap-1.5 shadow-sm"
-          >
+          <button type="button" class="btn-close-modal px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold">Cancel</button>
+          <button type="submit" id="btn-save-student" class="px-5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold flex items-center gap-1.5 shadow-sm">
             <span class="material-symbols-outlined text-[18px]">save</span>
             <span>Save Student</span>
           </button>
@@ -924,179 +794,84 @@
   </div>
 
   <!-- ====================================================================== -->
-  <!-- MODAL: ADD / EDIT DELEGATION TEAM SQUAD -->
+  <!-- MODAL: DIRECT PROGRAMME & GROUP PICKER (One-Step, No Squad Needed!) -->
   <!-- ====================================================================== -->
-  <div id="modal-team-group" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 relative animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]">
-      <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4 shrink-0">
-        <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-lg bg-brand-50 text-brand-700 flex items-center justify-center">
-            <span class="material-symbols-outlined text-[18px]">groups_3</span>
-          </div>
-          <div>
-            <h3 id="modal-team-title" class="font-bold text-base text-slate-900">Assemble Delegation Team / Squad</h3>
-            <p class="text-xs text-slate-500">Group students together for team competitions and group allocations</p>
-          </div>
-        </div>
-        <button type="button" class="btn-close-modal p-1.5 text-slate-400 hover:text-slate-700 rounded-lg">
-          <span class="material-symbols-outlined text-[20px]">close</span>
-        </button>
-      </div>
+  <div id="modal-allocation" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-3xl max-w-lg w-full p-5 sm:p-6 shadow-2xl border border-slate-200 relative flex flex-col max-h-[92vh]">
 
-      <form id="form-team-group" class="flex-1 flex flex-col min-h-0 space-y-3.5 text-xs">
-        <input type="hidden" id="team-group-edit-id" value=""/>
-
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">Team / Squad Name *</label>
-          <input 
-            type="text" 
-            id="team-group-name" 
-            required 
-            placeholder="e.g. Debate Team / Delegation Squad" 
-            class="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:border-brand-600 focus:bg-white"
-          />
-        </div>
-
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Category *</label>
-            <select 
-              id="team-group-category" 
-              class="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl font-semibold text-slate-800 focus:outline-none focus:border-brand-600"
-            >
-              <option value="Senior">Senior</option>
-              <option value="Junior">Junior</option>
-              <option value="Sub-Junior">Sub-Junior</option>
-              <option value="General">General</option>
-            </select>
-          </div>
-
-          <div>
-            <label class="block font-bold text-slate-700 mb-1">Target Programme (Optional)</label>
-            <select 
-              id="team-group-event" 
-              class="w-full h-10 px-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-800 focus:outline-none focus:border-brand-600"
-            >
-              <option value="">General Team (Any event)</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- Student Checklist -->
-        <div class="flex-1 flex flex-col min-h-0">
-          <div class="flex items-center justify-between mb-1">
-            <label class="block font-bold text-slate-700">Select Team Members (Students) *</label>
-            <span id="team-selected-count-label" class="text-[11px] font-semibold text-brand-700">0 selected</span>
-          </div>
-          <div id="team-students-checklist" class="flex-1 overflow-y-auto custom-scroll p-2.5 bg-slate-50 border border-slate-200 rounded-xl space-y-1.5 max-h-48">
-            <!-- Dynamically rendered student checkboxes -->
-          </div>
-        </div>
-
-        <div>
-          <label class="block font-bold text-slate-700 mb-1">Team Notes / Roles</label>
-          <input 
-            type="text" 
-            id="team-group-notes" 
-            placeholder="e.g. Team roles or competition notes" 
-            class="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-xl text-slate-900 focus:outline-none focus:border-brand-600 focus:bg-white"
-          />
-        </div>
-
-        <div class="pt-3 border-t border-slate-100 flex items-center justify-end gap-2 shrink-0">
-          <button 
-            type="button" 
-            class="btn-close-modal px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold"
-          >
-            Cancel
-          </button>
-          <button 
-            type="submit" 
-            id="btn-save-team-group" 
-            class="px-5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold flex items-center gap-1.5 shadow-sm"
-          >
-            <span class="material-symbols-outlined text-[18px]">group_add</span>
-            <span>Save &amp; Assemble Team</span>
-          </button>
-        </div>
-      </form>
-    </div>
-  </div>
-
-  <!-- ====================================================================== -->
-  <!-- MODAL: PROGRAMME ALLOCATION PICKER -->
-  <!-- ====================================================================== -->
-  <div id="modal-allocation" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-lg w-full p-6 shadow-2xl border border-slate-200 relative animate-in fade-in zoom-in-95 duration-150 flex flex-col max-h-[90vh]">
-      
       <!-- Header -->
-      <div class="flex items-center justify-between pb-3 border-b border-slate-100 mb-4 shrink-0">
-        <div>
-          <span class="text-[10px] font-bold uppercase tracking-wider text-brand-700">Programme Desk</span>
-          <h3 id="modal-alloc-event-title" class="font-bold text-base text-slate-900">Assign Delegation Students</h3>
-          <p id="modal-alloc-event-rules" class="text-xs text-slate-500 mt-0.5">Rules: Select 1 participant</p>
+      <div class="flex items-start justify-between gap-2 pb-3 border-b border-slate-100 mb-3 shrink-0">
+        <div class="min-w-0">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span id="modal-alloc-type-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-100 text-purple-900 uppercase">Group</span>
+            <span id="alloc-eligibility-note-text" class="text-[11px] font-semibold text-emerald-700">All Zones Eligible</span>
+          </div>
+          <h3 id="modal-alloc-event-title" class="font-bold text-base text-slate-900 mt-1 leading-snug">Assign Students</h3>
+          <p id="modal-alloc-event-rules" class="text-xs text-slate-500 mt-0.5">Tap students below to add them</p>
         </div>
-        <button type="button" class="btn-close-modal p-1.5 text-slate-400 hover:text-slate-700 rounded-lg">
+        <button type="button" class="btn-close-modal p-1.5 text-slate-400 hover:text-slate-700 rounded-lg shrink-0">
           <span class="material-symbols-outlined text-[20px]">close</span>
         </button>
       </div>
 
       <input type="hidden" id="alloc-event-id" value=""/>
 
-      <!-- Team Auto-Fill Quick Selector -->
-      <div class="mb-3 p-2.5 bg-purple-50 border border-purple-200 rounded-xl flex items-center gap-2 shrink-0">
-        <span class="material-symbols-outlined text-[18px] text-purple-700">groups</span>
-        <span class="text-xs font-bold text-purple-900 shrink-0">Auto-Select Team:</span>
-        <select id="alloc-team-quick-select" class="flex-1 h-8 px-2 bg-white border border-purple-300 rounded-lg text-xs font-semibold text-purple-900 focus:outline-none">
-          <option value="">-- Choose Existing Team / Squad --</option>
-        </select>
+      <!-- Live Progress Card -->
+      <div id="alloc-progress-box" class="p-3 bg-amber-50 border border-amber-200 rounded-2xl mb-3 shrink-0 space-y-2">
+        <div class="flex items-center justify-between gap-2 text-xs">
+          <span id="alloc-selected-counter" class="font-bold text-amber-950">0 selected</span>
+          <span id="alloc-rule-hint" class="font-semibold text-[11px] text-amber-800 whitespace-nowrap">Required: 1</span>
+        </div>
+        <div class="w-full h-2 rounded-full bg-white/80 overflow-hidden border border-amber-200/70">
+          <div id="alloc-progress-bar" class="h-full rounded-full bg-amber-500 transition-all duration-200" style="width: 0%"></div>
+        </div>
+        <!-- Selected Student Chips (with quick × remove) -->
+        <div id="alloc-selected-chips" class="hidden pt-1 flex flex-wrap gap-1.5"></div>
       </div>
 
-      <!-- Zone Eligibility Banner -->
-      <div id="alloc-eligibility-note" class="px-3 py-2 bg-emerald-50 border border-emerald-200 rounded-xl text-[11px] font-semibold text-emerald-900 mb-2.5 shrink-0 flex items-center gap-1.5">
-        <span class="material-symbols-outlined text-[15px] text-emerald-700">verified_user</span>
-        <span id="alloc-eligibility-note-text">Checking eligible zones...</span>
-      </div>
-
-      <!-- Selection Notice -->
-      <div class="p-3 bg-amber-50 border border-amber-200 rounded-xl flex items-center justify-between text-xs text-amber-900 mb-3 shrink-0">
-        <span class="flex items-center gap-1.5">
-          <span class="material-symbols-outlined text-[16px] text-amber-600">info</span>
-          <span id="alloc-selected-counter">0 students selected</span>
-        </span>
-        <span id="alloc-rule-hint" class="font-semibold text-[11px]">Required: 1</span>
+      <!-- Fast Student Search & Clear -->
+      <div class="flex items-center gap-2 mb-2.5 shrink-0">
+        <div class="relative flex-1 min-w-0">
+          <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-[17px]">search</span>
+          <input 
+            type="text" 
+            id="alloc-student-search" 
+            placeholder="Search student name or code..."
+            class="w-full h-9 pl-9 pr-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:border-brand-600 focus:bg-white"
+          />
+        </div>
+        <button type="button" id="btn-alloc-clear" class="h-9 px-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold shrink-0 whitespace-nowrap">
+          Clear
+        </button>
       </div>
 
       <!-- Students Multi-Select List -->
-      <div class="flex-1 overflow-y-auto custom-scroll space-y-2 pr-1" id="alloc-students-list">
-        <!-- Dynamically populated via leader.js -->
-      </div>
+      <div class="flex-1 min-h-[160px] overflow-y-auto custom-scroll space-y-2 pr-1" id="alloc-students-list"></div>
 
       <!-- Footer Buttons -->
-      <div class="pt-4 mt-4 border-t border-slate-100 flex items-center justify-end gap-2 shrink-0">
+      <div class="pt-3.5 mt-3 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2 shrink-0">
         <button 
           type="button" 
           id="btn-remove-allocation" 
-          class="px-4 py-2 rounded-xl text-red-700 hover:bg-red-50 text-xs font-semibold mr-auto transition-colors"
+          class="px-3 py-2 rounded-xl text-red-700 hover:bg-red-50 text-[11px] sm:text-xs font-semibold mr-auto transition-colors whitespace-nowrap"
         >
-          Unassign All
+          Remove All
         </button>
         <button 
           type="button" 
-          class="btn-close-modal px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-xs"
+          class="btn-close-modal px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold text-[11px] sm:text-xs whitespace-nowrap"
         >
           Cancel
         </button>
         <button 
           type="button" 
           id="btn-confirm-allocation" 
-          class="px-5 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm"
+          class="px-4 py-2 rounded-xl bg-brand-700 hover:bg-brand-800 text-white font-bold text-[11px] sm:text-xs flex items-center gap-1.5 shadow-sm whitespace-nowrap disabled:opacity-50"
         >
-          <span class="material-symbols-outlined text-[16px]">check</span>
-          <span>Confirm Assignment</span>
+          <span class="material-symbols-outlined text-[16px] shrink-0">check</span>
+          <span id="btn-confirm-alloc-label">Save</span>
         </button>
       </div>
-
     </div>
   </div>
 
@@ -1104,8 +879,7 @@
   <!-- MODAL: DIGITAL STUDENT PASS & QR ACCREDITATION -->
   <!-- ====================================================================== -->
   <div id="modal-pass" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4">
-    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 text-center relative animate-in fade-in zoom-in-95 duration-150">
-      
+    <div class="bg-white rounded-3xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 text-center relative">
       <button type="button" class="btn-close-modal absolute top-4 right-4 p-1.5 text-slate-400 hover:text-slate-700 rounded-lg">
         <span class="material-symbols-outlined text-[20px]">close</span>
       </button>
@@ -1122,7 +896,6 @@
       <p id="pass-institution" class="text-xs text-slate-500 font-medium">Institution Delegation</p>
 
       <div class="my-4 p-4 bg-slate-50 rounded-2xl border border-slate-200 flex flex-col items-center">
-        <!-- QR Code -->
         <div id="pass-qr-box" class="w-36 h-36 bg-white p-2 rounded-xl border border-slate-200 flex items-center justify-center shadow-inner">
           <img id="pass-qr-img" src="" alt="QR Pass" class="w-full h-full object-contain"/>
         </div>
@@ -1132,9 +905,7 @@
         <span class="text-[10px] text-slate-400">Scan at Ingress &amp; Stage Control</span>
       </div>
 
-      <div id="pass-events-container" class="text-left text-xs space-y-1.5 max-h-36 overflow-y-auto custom-scroll p-2 bg-slate-50/70 rounded-xl border border-slate-100">
-        <!-- Assigned event chips -->
-      </div>
+      <div id="pass-events-container" class="text-left text-xs space-y-1.5 max-h-36 overflow-y-auto custom-scroll p-2 bg-slate-50/70 rounded-xl border border-slate-100"></div>
 
       <div class="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-xs">
         <span class="text-slate-400 text-[11px]">Al Murafaqa QUINTA EDICION</span>
@@ -1142,7 +913,6 @@
           Print Pass
         </button>
       </div>
-
     </div>
   </div>
 

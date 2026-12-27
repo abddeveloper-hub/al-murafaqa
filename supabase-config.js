@@ -3664,7 +3664,10 @@ export const db = {
 
   // Assign students to a festival event, and synchronize with registrations desk
   async saveTeamAssignment(teamLeaderId, eventId, studentIds) {
-    if (!Array.isArray(studentIds) || studentIds.length === 0) {
+    const cleanStudentIds = Array.isArray(studentIds)
+      ? Array.from(new Set(studentIds.filter(Boolean)))
+      : [];
+    if (cleanStudentIds.length === 0) {
       await this.removeTeamAssignment(teamLeaderId, eventId);
       return null;
     }
@@ -3679,15 +3682,34 @@ export const db = {
     ]);
     const leader = leaders.find((l) => l.id === teamLeaderId);
     const event = events.find((e) => e.id === eventId);
-    const assignedStudents = allStudents.filter((s) => studentIds.includes(s.id));
+    const assignedStudents = allStudents.filter((s) => cleanStudentIds.includes(s.id));
 
     if (!leader || !event) throw new Error('Invalid leader or event reference.');
+    if (assignedStudents.length === 0) {
+      throw new Error('None of the selected students were found in this delegation. Please refresh and try again.');
+    }
 
+    const validStudentIds = assignedStudents.map((s) => s.id);
     for (const stu of assignedStudents) {
       const eligibility = checkStudentProgrammeEligibility(stu.category, event.category, categories);
       if (!eligibility.eligible) {
         throw new Error(`${stu.student_name} (${stu.category}) cannot join "${event.title}": ${eligibility.reason}.`);
       }
+    }
+
+    const minSize = Number(event.team_size_min || 1);
+    const maxSize = Number(event.team_size_max || 1);
+    const maxInst = Number(event.max_teams_per_institution || 1);
+    const isTeam = maxSize > 1 || event.participation_type === 'team';
+    const maxAllowedTotal = isTeam ? (maxSize * maxInst) : maxInst;
+    if (validStudentIds.length < minSize) {
+      throw new Error(`"${event.title}" requires at least ${minSize} participant${minSize === 1 ? '' : 's'} (selected ${validStudentIds.length}).`);
+    }
+    if (validStudentIds.length > maxAllowedTotal) {
+      throw new Error(`"${event.title}" allows at most ${maxAllowedTotal} participant${maxAllowedTotal === 1 ? '' : 's'} (${maxInst} ${maxInst === 1 ? 'entry' : 'entries'} per institution).`);
+    }
+    if (isTeam && minSize === maxSize && maxInst > 1 && validStudentIds.length % minSize !== 0) {
+      throw new Error(`"${event.title}" requires complete squads of ${minSize} members (select a multiple of ${minSize}, e.g. ${minSize}, ${minSize * 2}, ...).`);
     }
 
     const existingAssignment = existingAssignments.find((a) => a.team_leader_id === teamLeaderId && a.event_id === eventId);
@@ -3696,7 +3718,8 @@ export const db = {
       : null;
 
     // 1. Sync or reuse festival registration record for the assigned students
-    const ticketCode = existingReg?.ticket_code || `ALM-TL-${Math.floor(1000 + Math.random() * 9000)}`;
+    const generateTicketCode = () => `ALM-TL-${Math.random().toString(36).slice(2, 6).toUpperCase()}${Math.floor(10 + Math.random() * 90)}`;
+    const ticketCode = existingReg?.ticket_code || generateTicketCode();
     const teamMembersList = assignedStudents.map((s) => ({
       name: s.student_name,
       code: s.student_code,
@@ -3718,6 +3741,7 @@ export const db = {
     };
 
     let savedReg = null;
+    let regSyncWarning = null;
     try {
       if (existingReg?.id) {
         savedReg = await this.updateRegistration(existingReg.id, {
@@ -3736,39 +3760,63 @@ export const db = {
       try {
         savedReg = await this.addRegistration(regPayload);
       } catch (regErr) {
-        console.warn('[Sync Registration for Team Assignment]', regErr);
+        // Retry once with a fresh ticket code in case of duplicate ticket_code collision
+        try {
+          regPayload.ticket_code = generateTicketCode();
+          savedReg = await this.addRegistration(regPayload);
+        } catch (retryErr) {
+          regSyncWarning = `Registration pass sync warning: ${retryErr?.message || regErr?.message || 'failed to link registration'}`;
+          console.warn('[Sync Registration for Team Assignment]', retryErr || regErr);
+        }
       }
     }
 
-    // 2. Save team assignment record
+    // 2. Save team assignment record atomically (update existing row in place to never lose data)
     const assignmentRecord = {
       id: existingAssignment?.id || generateUuid(),
       team_leader_id: teamLeaderId,
       event_id: eventId,
-      student_ids: studentIds,
+      student_ids: validStudentIds,
       registration_id: savedReg ? savedReg.id : (existingAssignment?.registration_id || null),
       created_at: existingAssignment?.created_at || new Date().toISOString(),
     };
 
     const client = this.isLive() ? await getSupabaseClient() : null;
     if (client) {
-      const { error: delErr } = await client
-        .from('team_assignments')
-        .delete()
-        .eq('team_leader_id', teamLeaderId)
-        .eq('event_id', eventId);
-      if (delErr) throw new Error(`Failed to update assignment: ${delErr.message}`);
-
-      const payload = { ...assignmentRecord };
-      delete payload.id;
-      const { data: insData, error: insErr } = await client
-        .from('team_assignments')
-        .insert([payload])
-        .select()
-        .maybeSingle();
-
-      if (insErr) throw new Error(`Failed to save assignment: ${insErr.message}`);
-      if (insData) assignmentRecord.id = insData.id;
+      const payload = {
+        team_leader_id: teamLeaderId,
+        event_id: eventId,
+        student_ids: validStudentIds,
+        registration_id: assignmentRecord.registration_id,
+      };
+      if (existingAssignment?.id && isUuid(existingAssignment.id)) {
+        const { data: updData, error: updErr } = await client
+          .from('team_assignments')
+          .update(payload)
+          .eq('id', existingAssignment.id)
+          .select()
+          .maybeSingle();
+        if (updErr) throw new Error(`Failed to update assignment: ${updErr.message}`);
+        if (updData) {
+          assignmentRecord.id = updData.id;
+        } else {
+          const { data: insData, error: insErr } = await client
+            .from('team_assignments')
+            .insert([payload])
+            .select()
+            .maybeSingle();
+          if (insErr) throw new Error(`Failed to save assignment: ${insErr.message}`);
+          if (insData) assignmentRecord.id = insData.id;
+        }
+      } else {
+        const { data: insData, error: insErr } = await client
+          .from('team_assignments')
+          .insert([payload])
+          .select()
+          .maybeSingle();
+        if (insErr) throw new Error(`Failed to save assignment: ${insErr.message}`);
+        if (insData) assignmentRecord.id = insData.id;
+      }
     }
 
     const assignments = await this.getTeamAssignments();
@@ -3778,7 +3826,7 @@ export const db = {
 
     // 3. Update only student records whose assignment to this event changed
     for (const student of allStudents) {
-      const isAssigned = studentIds.includes(student.id);
+      const isAssigned = validStudentIds.includes(student.id);
       const prevEvents = Array.isArray(student.assigned_events) ? student.assigned_events : [];
       const wasAssigned = prevEvents.some((ev) => ev.event_id === eventId);
       if (!wasAssigned && !isAssigned) continue;
@@ -3792,13 +3840,13 @@ export const db = {
           day_number: event.day_number,
           time_slot: event.time_slot,
           venue: event.venue,
-          ticket_code: savedReg?.ticket_code || ticketCode,
+          ticket_code: savedReg?.ticket_code || regPayload.ticket_code,
         });
       }
       await this.updateTeamStudent(student.id, { assigned_events: studentEvents });
     }
 
-    return assignmentRecord;
+    return regSyncWarning ? { ...assignmentRecord, _regSyncWarning: regSyncWarning } : assignmentRecord;
   },
 
   // Remove assignment for a programme
@@ -3877,49 +3925,72 @@ export const db = {
     const list = await this.getTeamGroups();
     let record = null;
     const now = new Date().toISOString();
+    const cleanStudentIds = Array.isArray(teamData.student_ids)
+      ? Array.from(new Set(teamData.student_ids.filter(Boolean)))
+      : [];
     const client = this.isLive() ? await getSupabaseClient() : null;
 
     if (teamData.id) {
-      // Update
+      // Update existing squad
       const index = list.findIndex((g) => g.id === teamData.id);
-      if (index !== -1) {
-        record = {
-          ...list[index],
-          ...teamData,
-          student_ids: teamData.student_ids || list[index].student_ids || [],
-          updated_at: now,
-        };
-        list[index] = record;
-      }
-      if (client) {
-        try {
-          const payload = { ...record };
-          await client.from('team_groups').update(payload).eq('id', teamData.id);
-        } catch (err) {
-          console.warn('[Supabase saveTeamGroup update]', err);
-        }
-      }
-    } else {
-      // Create new
+      const base = index !== -1 ? list[index] : { id: teamData.id };
       record = {
-        id: generateUuid(),
-        team_leader_id: teamData.team_leader_id,
-        team_name: teamData.team_name,
-        category: teamData.category || 'Senior',
+        ...base,
+        team_leader_id: teamData.team_leader_id || base.team_leader_id,
+        team_name: String(teamData.team_name || base.team_name || '').trim(),
+        category: teamData.category || base.category || 'General',
         event_id: teamData.event_id || null,
-        student_ids: teamData.student_ids || [],
-        notes: teamData.notes || '',
-        created_at: now,
+        student_ids: cleanStudentIds,
+        notes: teamData.notes ?? base.notes ?? '',
+        updated_at: now,
       };
       if (client) {
-        try {
-          const payload = { ...record };
-          delete payload.id;
-          const { data, error } = await client.from('team_groups').insert([payload]).select().single();
-          if (!error && data) record = data;
-        } catch (err) {
-          console.warn('[Supabase saveTeamGroup insert]', err);
-        }
+        const payload = {
+          team_leader_id: record.team_leader_id,
+          team_name: record.team_name,
+          category: record.category,
+          event_id: record.event_id,
+          student_ids: cleanStudentIds,
+          notes: record.notes,
+          updated_at: now,
+        };
+        const { data, error } = await client
+          .from('team_groups')
+          .update(payload)
+          .eq('id', teamData.id)
+          .select()
+          .single();
+        if (error) throw new Error(`Failed to update team squad: ${error.message}`);
+        if (data) record = data;
+      }
+      if (index !== -1) {
+        list[index] = record;
+      } else {
+        list.unshift(record);
+      }
+    } else {
+      // Create new squad
+      const payload = {
+        team_leader_id: teamData.team_leader_id,
+        team_name: String(teamData.team_name || '').trim(),
+        category: teamData.category || 'General',
+        event_id: teamData.event_id || null,
+        student_ids: cleanStudentIds,
+        notes: teamData.notes || '',
+        created_at: now,
+        updated_at: now,
+      };
+      if (client) {
+        const { data, error } = await client
+          .from('team_groups')
+          .insert([payload])
+          .select()
+          .single();
+        if (error) throw new Error(`Failed to save team squad: ${error.message}`);
+        if (!data) throw new Error('Team squad save did not return a record from cloud.');
+        record = data;
+      } else {
+        record = { id: generateUuid(), ...payload };
       }
       list.unshift(record);
     }
@@ -3931,11 +4002,8 @@ export const db = {
   async deleteTeamGroup(teamGroupId) {
     const client = this.isLive() ? await getSupabaseClient() : null;
     if (client) {
-      try {
-        await client.from('team_groups').delete().eq('id', teamGroupId);
-      } catch (err) {
-        console.warn('[Supabase deleteTeamGroup]', err);
-      }
+      const { error } = await client.from('team_groups').delete().eq('id', teamGroupId);
+      if (error) throw new Error(`Failed to delete team squad: ${error.message}`);
     }
     const list = await this.getTeamGroups();
     const filtered = list.filter((g) => g.id !== teamGroupId);
